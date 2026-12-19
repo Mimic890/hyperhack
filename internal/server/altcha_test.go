@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -110,5 +111,32 @@ func TestAltchaRejects(t *testing.T) {
 	time.Sleep(1100 * time.Millisecond)
 	if err := g.verify(altcha.Payload{Challenge: ch2, Solution: *sol2}); err == nil || !strings.Contains(err.Error(), "expired") {
 		t.Errorf("expired = %v", err)
+	}
+}
+
+func TestAltchaReplayMapEvictsSoonestExpiry(t *testing.T) {
+	g := newAltchaGuard("0123456789abcdef0123456789abcdef", 1000, 5*time.Minute)
+	ch, _ := g.challenge()
+	sol, _ := altcha.SolveChallenge(altcha.SolveChallengeOptions{Challenge: ch, DeriveKey: altcha.DeriveKeySHA()})
+	p := altcha.Payload{Challenge: ch, Solution: *sol}
+
+	// A full map of unexpired entries: a flood must not make the guard refuse every solution.
+	exp := g.now().Add(time.Hour).Unix()
+	g.used = make(map[string]int64, maxUsedAltcha)
+	for i := range maxUsedAltcha - 1 {
+		g.used[fmt.Sprintf("sig-%d", i)] = exp
+	}
+	g.used["kept"] = exp + 3600 // expires last, so it must survive
+	if err := g.verify(p); err != nil {
+		t.Fatalf("verify with a full replay map = %v", err)
+	}
+	if _, ok := g.used["kept"]; !ok {
+		t.Error("entry expiring last was dropped")
+	}
+	if _, ok := g.used[p.Challenge.Signature]; !ok {
+		t.Error("accepted solution is not recorded")
+	}
+	if err := g.verify(p); err == nil || !strings.Contains(err.Error(), "already used") {
+		t.Fatalf("replay while the map is full = %v", err)
 	}
 }

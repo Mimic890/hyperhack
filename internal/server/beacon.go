@@ -25,7 +25,7 @@ const (
 	maxViewSeconds  = 4 * 60 * 60 // time-on-page clamp, applied to the sum of a view's deltas
 	maxOutboundSend = 20
 	maxCopiesSend   = 100
-	maxViews        = 100000 // open page views tracked in memory
+	maxViews        = 100000 // open page views tracked in memory; when full, the oldest is dropped
 	maxSeen         = 200000 // visitor × post entries per day
 	viewTTL         = 24 * time.Hour
 )
@@ -175,13 +175,22 @@ func (v *visitors) apply(b *beacon, p *content.Post, ip netip.Addr, ua string) (
 		v.lastPurge = now
 	}
 
+	if _, ok := v.views[b.View]; !ok && b.First && len(v.views) >= maxViews {
+		// Full: drop the oldest view so a flood of page views cannot silence new ones.
+		var oldest string
+		var oldestAt time.Time
+		for id, st := range v.views {
+			if oldest == "" || st.created.Before(oldestAt) {
+				oldest, oldestAt = id, st.created
+			}
+		}
+		delete(v.views, oldest)
+		v.warnFull("page views")
+	}
 	vs := v.views[b.View]
 	switch {
 	case vs == nil && !b.First:
 		return v.day, nil // unknown view (expired, restart): a view starts only with its first delta
-	case vs == nil && len(v.views) >= maxViews:
-		v.warnFull("page views")
-		return v.day, nil
 	case vs == nil:
 		vs = &viewState{slug: p.Slug, created: now}
 		v.views[b.View] = vs

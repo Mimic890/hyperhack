@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"math"
 	"math/big"
 	"sync"
 	"time"
@@ -19,10 +20,8 @@ import (
 const (
 	altchaAlgorithm = "SHA-256"
 	altchaCost      = 1
-	maxUsedAltcha   = 100000 // replay map cap; past it new solutions are refused
+	maxUsedAltcha   = 100000 // replay map cap; when full, the entries expiring first are dropped
 )
-
-var errAltchaBusy = errors.New("too many open challenges")
 
 // altchaGuard creates challenges and verifies solutions once (replay protection).
 type altchaGuard struct {
@@ -101,8 +100,16 @@ func (g *altchaGuard) verify(p altcha.Payload) error {
 	if _, ok := g.used[p.Challenge.Signature]; ok {
 		return errors.New("challenge already used")
 	}
-	if len(g.used) >= maxUsedAltcha {
-		return errAltchaBusy
+	for len(g.used) >= maxUsedAltcha {
+		// Full of unexpired entries: drop the one that expires first, so a flood of
+		// challenges cannot refuse every new solution until its own challenges expire.
+		oldest, minExp := "", int64(math.MaxInt64)
+		for sig, exp := range g.used {
+			if exp < minExp {
+				oldest, minExp = sig, exp
+			}
+		}
+		delete(g.used, oldest)
 	}
 	g.used[p.Challenge.Signature] = params.ExpiresAt
 	return nil

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"net/http/httptest"
 	"net/netip"
 	"strings"
@@ -167,4 +168,33 @@ func FuzzBeacon(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestVisitorsViewsCapEvictsOldest(t *testing.T) {
+	now := time.Date(2026, 11, 4, 10, 0, 0, 0, time.UTC)
+	v := newVisitors("visitor-secret-visitor-secret-32b", nil)
+	v.now = func() time.Time { return now }
+	v.views = make(map[string]*viewState, maxViews+1)
+	var oldest string
+	for i := range maxViews {
+		id := fmt.Sprintf("%032x", i)
+		// i=0 is the newest and maxViews-1 the oldest; all well inside the 24 h TTL.
+		v.views[id] = &viewState{slug: "p", created: now.Add(-time.Duration(i) * 500 * time.Millisecond)}
+		oldest = id
+	}
+	p := &content.Post{Slug: "p"}
+	const view3 = "33333333333333333333333333333333"
+	_, incs := v.apply(firstBeacon(view3), p, netip.MustParseAddr("192.0.2.1"), "UA")
+	if sum(incs, store.View, "") != 1 {
+		t.Fatalf("new view not counted when the map is full: %+v", incs)
+	}
+	if _, ok := v.views[oldest]; ok {
+		t.Error("oldest view was not evicted")
+	}
+	if _, ok := v.views[view3]; !ok {
+		t.Error("new view was not stored")
+	}
+	if _, incs := v.apply(&beacon{Slug: "p", View: oldest, Time: 5}, p, netip.MustParseAddr("192.0.2.1"), "UA"); incs != nil {
+		t.Errorf("delta for the evicted view counted: %+v", incs)
+	}
 }
