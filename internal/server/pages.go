@@ -651,7 +651,13 @@ func (p *pages) notFound(w http.ResponseWriter, r *http.Request) {
 }
 
 // prefs handles the top-bar form: it sets the theme or lang cookie and goes back.
+// A cross-site form must not change a visitor's preferences, so it has the same Origin check as /api/*.
 func (p *pages) prefs(w http.ResponseWriter, r *http.Request) {
+	if !p.sameOrigin(r) {
+		p.log.Warn("origin check failed", "endpoint", "prefs")
+		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)

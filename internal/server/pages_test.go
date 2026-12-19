@@ -340,13 +340,35 @@ func TestCookies(t *testing.T) {
 }
 
 func TestPrefs(t *testing.T) {
-	s := newSite(t, testConfig(), testIndex(1))
+	cfg := testConfig()
+	s := newSite(t, cfg, testIndex(1))
 	post := func(form url.Values) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("POST", "/prefs", strings.NewReader(form.Encode()))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Origin", cfg.SiteURL.Scheme+"://"+cfg.SiteURL.Host)
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
 		rec := httptest.NewRecorder()
 		s.h.ServeHTTP(rec, r)
 		return rec
+	}
+	// A cross-site form must not change the visitor's theme or language.
+	for _, h := range []map[string]string{
+		{},
+		{"Origin": "https://evil.example"},
+		{"Origin": "https://example.com", "Sec-Fetch-Site": "cross-site"},
+		{"Origin": "https://example.com", "Sec-Fetch-Site": "same-site"},
+		{"Origin": "null"},
+	} {
+		r := httptest.NewRequest("POST", "/prefs", strings.NewReader("theme=dark"))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		for k, v := range h {
+			r.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		s.h.ServeHTTP(rec, r)
+		if rec.Code != http.StatusForbidden || rec.Header().Get("Set-Cookie") != "" {
+			t.Errorf("cross-site prefs with %v = %d %q", h, rec.Code, rec.Header().Get("Set-Cookie"))
+		}
 	}
 	rec := post(url.Values{"theme": {"dark"}, "back": {"/posts/xss?x=1"}})
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/posts/xss?x=1" {
@@ -369,7 +391,7 @@ func TestPrefs(t *testing.T) {
 	if rec := post(url.Values{"back": {strings.Repeat("a", 5000)}}); rec.Code != 400 {
 		t.Errorf("oversized body = %d", rec.Code)
 	}
-	cfg := testConfig()
+	cfg = testConfig()
 	cfg.SiteURL, _ = url.Parse("http://localhost:8080")
 	s = newSite(t, cfg, testIndex(1))
 	if c := post(url.Values{"theme": {"light"}}).Header().Get("Set-Cookie"); strings.Contains(c, "Secure") {
