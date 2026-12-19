@@ -519,6 +519,7 @@ Rules:
 - Prometheus labels must have bounded values: post slug, fixed source list, fixed device list. Never raw URLs, referrers or queries as labels.
 - Search queries are stored in SQLite (normalized, lower case). `/metrics` exposes only the top `N` as a gauge, refreshed periodically.
 - The script sends one beacon request per hide (`visibilitychange` / `pagehide`) with what changed since its last send, tagged with the page-view id. The view is counted once. Rate-limited by `RATE_LIMIT_BEACON`.
+- In-memory state is capped: open page views at 100 000 (when full, the oldest view is dropped, so new views still count) and daily visitor hashes at 200 000 (past it new visitors are not counted).
 
 ## Monitoring
 
@@ -588,7 +589,7 @@ Trust boundaries: internet → Caddy → service; bucket → service (semi-trust
 | `/reindex` | POST | private network | Caddy block, `REINDEX_ALLOW`, `REINDEX_TOKEN` |
 | `/metrics` | GET | private network | Caddy block, `METRICS_ALLOW` |
 | `/healthz` | GET | public | constant body, no data |
-| `/prefs` | POST | public | form body ≤ 4 KB, enum check for `theme` / `lang`, redirect only to a local path |
+| `/prefs` | POST | public | same-origin `Origin` / `Sec-Fetch-Site`, form body ≤ 4 KB, enum check for `theme` / `lang`, redirect only to a local path |
 | `/favicon.ico` | GET | public | built-in SVG mark, or `302` to the favicon from `home.md` / `/assets/logo.svg`; never `404` |
 | `/static/*` | GET | public | embedded CSS, JS and fonts, and `/static/theme/<hash>.css` built from validated colors (unknown hash → `404`); no directory listing |
 | `/assets/*` | GET | public | only with `LOCAL_VAULT_DIR`; extension allowlist, sandbox CSP, `os.Root` on the mirror; other paths → `404` |
@@ -631,6 +632,7 @@ Other methods → `405`. Unknown paths → `404`.
 
 - No CORS headers.
 - `/api/*` requires `Content-Type: application/json` (a cross-site form cannot send it without a preflight) and same-origin `Origin` / `Sec-Fetch-Site`.
+- The `/prefs` form uses the same same-origin `Origin` / `Sec-Fetch-Site` check: a cross-site form must not change a visitor's theme or language. Refused with `403`.
 
 ### Votes and visitor identity
 
@@ -644,7 +646,7 @@ Other methods → `405`. Unknown paths → `404`.
 - Library: `github.com/altcha-org/altcha-lib-go/v2` (v2 challenges). Invisible: the post script solves the challenge on click with its own small solver (`static/altcha.js`), no widget.
 - `ALTCHA_HMAC_KEY` ≥ 32 random bytes.
 - Challenge expiry `ALTCHA_EXPIRES` (default 5 min). Expired → reject.
-- Replay protection in the service: used challenges stay in memory until expiry; reuse → reject. The library does not track this.
+- Replay protection in the service: used challenges stay in memory until expiry; reuse → reject. The library does not track this. The map is capped at 100 000; when full, expired entries are dropped first and then the entries that expire soonest, so a flood of challenges cannot refuse every new solution.
 - Difficulty: `ALTCHA_MAX_NUMBER`.
 
 ### Rate limiting (service)
@@ -810,3 +812,4 @@ Other methods → `405`. Unknown paths → `404`.
 - 2026-11-07 — Logos in `home.md`: `logo` sets the top bar logo for the light and the dark theme and a separate favicon, as paths inside `assets/`. `assets/logo.svg` stays as the fallback, so existing sites do not change. The icon link loses `type="image/svg+xml"`, since the favicon can now be a PNG.
 - 2026-11-07 — Social links in `home.md`: `github`, `x` and `telegram` add Telegram and X buttons with their marks and move the GitHub link out of `.env`; a missing field hides its button. `GITHUB_URL` stays as the fallback when `home.md` sets none of the three. Icon buttons narrow to 36px at ≤ 30rem so the bar keeps one row.
 - 2026-11-08 — Local folder as a second content source, in explicit mode only: `LOCAL_VAULT_DIR`, never inferred from an empty `S3_ENDPOINT`; set with S3 values it is a config error. It is another `Bucket` copied into the mirror, polled by the same ticker with `ETag` = size + mtime. An empty or missing folder is an error and keeps the mirror. In this mode the service serves `/assets/*`, and over plain `http` drops `upgrade-insecure-requests`. S3 behavior is unchanged. One-command demo in `demo/`. Caddy plugins are recommended, not required, with `Caddyfile.minimal.example` for the stock image. Secrets and S3 keys containing `change-me` are rejected at startup.
+- 2026-12-19 — Security hardening: `POST /prefs` checks same-origin `Origin` / `Sec-Fetch-Site` like `/api/*` (`403` otherwise). When an in-memory cap is reached the service drops the oldest entry instead of refusing input: ALTCHA replay entries expiring first at 100 000, and the oldest open page view at 100 000. Without `TRUSTED_PROXIES` set to the proxy address (the Compose network gateway with Caddy on the host), every client shares one address and all service limits are global. No new endpoints or settings.
