@@ -34,6 +34,8 @@
 <script type="application/ld+json">{{.}}</script>
 {{- end}}
 <link rel="icon" href="{{with .Site.Logo.Favicon}}{{asset .}}{{else}}/favicon.ico{{end}}">
+<link rel="preload" href="/static/fonts/onest-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{.CSS}}">
 {{- with .ThemeCSS}}
 <link rel="stylesheet" href="{{.}}">

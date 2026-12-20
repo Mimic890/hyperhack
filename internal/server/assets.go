@@ -37,5 +37,6 @@ func (p *pages) asset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Security-Policy", assetCSP)
+	w.Header().Set("Cache-Control", "public, max-age=300") // dev: the vault changes under the same name
 	http.ServeContent(w, r, fi.Name(), fi.ModTime(), f)
 }

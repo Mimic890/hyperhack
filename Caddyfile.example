@@ -52,6 +52,8 @@ example.com {
 			header {
 				X-Content-Type-Options nosniff
 				Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+				# Lighthouse wants a long lifetime; assets keep their names, so 30 days.
+				Cache-Control "public, max-age=2592000"
 			}
 			file_server
 		}

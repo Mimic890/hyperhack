@@ -442,6 +442,13 @@ func (p *pages) home(w http.ResponseWriter, r *http.Request) {
 			if hb.Title == "" && hb.Text == "" {
 				continue
 			}
+			// The home page describes itself with the intro: text first, the title otherwise.
+			if d.Desc == "" {
+				d.Desc = metaDesc(hb.Text)
+				if d.Desc == "" {
+					d.Desc = metaDesc(hb.Title)
+				}
+			}
 			if hb.Title != "" && d.HiddenH1 {
 				hb.H1, d.HiddenH1 = true, false
 			}
@@ -523,6 +530,7 @@ func (p *pages) tag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.Tag = tag
+	d.Desc = "#" + tag + " — " + p.cfg.SiteName
 	p.render(w, http.StatusOK, "tag", d)
 }
 
@@ -720,6 +728,15 @@ func (p *pages) speculationRules(w http.ResponseWriter, _ *http.Request) {
 
 // assetPath is the escaped URL path of a vault asset key.
 func assetPath(key string) string { return (&url.URL{Path: "/" + key}).EscapedPath() }
+
+// metaDesc cuts a description to the length search engines show (about 160 characters).
+func metaDesc(s string) string {
+	r := []rune(strings.Join(strings.Fields(s), " "))
+	if len(r) <= 160 {
+		return string(r)
+	}
+	return strings.TrimSpace(string(r[:159])) + "…"
+}
 
 func (p *pages) script(w http.ResponseWriter, r *http.Request) {
 	s, ok := p.scripts[r.PathValue("script")]

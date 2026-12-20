@@ -520,3 +520,23 @@ func TestSocialLinks(t *testing.T) {
 		t.Error("GITHUB_URL shown although home.md sets the links")
 	}
 }
+
+// The home page describes itself with the intro text (title when there is no text), and a tag
+// page with its tag: search engines flag pages without a meta description.
+func TestMetaDescription(t *testing.T) {
+	empty := content.NewIndex(nil, slog.New(slog.DiscardHandler))
+	body := homeSite(t, "  - {type: intro, title: {en: Plain title}, text: {en: Intro text}}\n", empty).get("/").Body.String()
+	mustContain(t, body, `<meta name="description" content="Intro text">`, `<meta property="og:description" content="Intro text">`)
+	body = homeSite(t, "  - {type: intro, title: {en: Plain title}}\n", empty).get("/").Body.String()
+	mustContain(t, body, `<meta name="description" content="Plain title">`)
+	body = homeSite(t, "  - {type: tags, limit: 2}\n", empty).get("/").Body.String()
+	if strings.Contains(body, `name="description"`) {
+		t.Error("a description without an intro or a tag")
+	}
+	tagged := seoSite(t).get("/tags/go").Body.String()
+	mustContain(t, tagged, `name="description" content="#go — `)
+	long := strings.Repeat("word ", 60)
+	if got := metaDesc(long); len([]rune(got)) != 160 || !strings.HasSuffix(got, "…") {
+		t.Errorf("metaDesc length %d: %q", len([]rune(got)), got)
+	}
+}
