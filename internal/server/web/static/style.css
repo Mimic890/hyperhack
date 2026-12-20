@@ -479,10 +479,13 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 
   /* Answer a click: buttons, pills and cards dip a little, colours ease in and out. */
   .tools button, .tools .icon, .tools .search-field, .tag, .post-card, .pager a, .search button, .copy, .toc a, .row h3 a, .card h2 a, .featured h2 a, .brand span, .toc-details summary {
-    transition: transform var(--press) var(--ease-out), color var(--fast) ease, background-color var(--fast) ease, border-color var(--fast) ease;
+    transition: transform 90ms var(--ease-out), color var(--fast) ease, background-color var(--fast) ease, border-color var(--fast) ease;
   }
-  .tools button:active, .tools .icon:active, .tools .search-field:active, .tag:active, .post-card:active, .pager a:active, .search button:active, .copy:active { transform: scale(0.96); }
-  .pager a:active { transform: translateY(1px); }
+  .tools button:active, .tools .icon:active, .tools .search-field:active { transform: scale(0.92); }
+  .tag:active, .copy:active, .search button:active, .pager a:active { transform: scale(0.94); }
+  .post-card:active { transform: scale(0.985); }
+  .tools button:active, .tools .icon:active, .tools .search-field:active, .tag:active, .copy:active, .search button:active { background-color: var(--uv-soft); color: var(--text); }
+  .tag:active, .post-card:active { border-color: var(--uv); }
 
   /* List to post. transition.js names the title and the cover. */
   @view-transition { navigation: auto; }
