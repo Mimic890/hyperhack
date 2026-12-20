@@ -6,7 +6,7 @@
 {{define "main"}}
 {{- $d := .}}
 {{- with .Post}}
-<article class="post" data-slug="{{.Slug}}" data-copy="{{t "copy"}}" data-copied="{{t "copied"}}">
+<article class="post" data-slug="{{.Slug}}" data-copy="{{t "copy"}}" data-copied="{{t "copied"}}" data-to-top="{{t "to_top"}}">
   <header class="post-head">
     {{- template "tags" .Tags}}
     <h1>{{.Title}}</h1>

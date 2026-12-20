@@ -295,6 +295,19 @@ main > .post { max-width: none; }
 .post-grid { margin-top: 2rem; }
 .post-body { max-width: 680px; }
 
+/* Back to top. post.js adds the button and toggles .on; hidden until then. */
+.to-top {
+  position: fixed; right: max(var(--gutter), (100vw - 1180px) / 2); bottom: 24px; z-index: 15;
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--raise); color: var(--muted);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); cursor: pointer; opacity: 0; visibility: hidden;
+}
+.to-top::before {
+  content: ""; width: 18px; height: 18px; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.to-top.on { opacity: 1; visibility: visible; }
+
 /* Contents: a sticky column from 1000px, <details> above the text below it. */
 .toc ul { margin: 0; padding: 0; list-style: none; }
 .toc a { display: flex; align-items: center; padding: 0.3rem 0 0.3rem 14px; border-left: 2px solid var(--line); color: var(--muted); font-size: 0.875rem; line-height: 1.4; text-decoration: none; }
@@ -479,6 +492,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .post-card:hover, .featured:hover { border-color: var(--uv); }
   .row:hover::before { opacity: 1; }
   .pager a:hover { color: var(--uv); }
+  .to-top:hover { color: var(--text); border-color: var(--uv); }
 }
 
 /* Press colour: not motion, so it stays with reduced motion on. */
@@ -509,6 +523,8 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   ::view-transition-old(.cover), ::view-transition-new(.cover) { height: 100%; object-fit: cover; overflow: clip; }
 
   .media { transition: opacity var(--fast) ease; }
+  .to-top { transition: opacity var(--fast) ease, visibility var(--fast), transform var(--press) var(--ease-out), color var(--fast) ease, border-color var(--fast) ease; }
+  .to-top:active { transform: scale(0.94); }
   .row::before { transition: opacity var(--fast) ease; }
   .featured { transition: border-color var(--fast) ease; }
 

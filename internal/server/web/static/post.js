@@ -231,6 +231,26 @@
     });
   }
 
+  // Back to top: a button in the corner once the reader is well past the first screen.
+  const toTop = document.createElement("button");
+  toTop.type = "button";
+  toTop.className = "to-top";
+  toTop.setAttribute("aria-label", article.dataset.toTop);
+  toTop.title = article.dataset.toTop;
+  article.after(toTop);
+  const onScroll = () => toTop.classList.toggle("on", scrollY > innerHeight * 1.5);
+  toTop.addEventListener("click", () => {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    const h1 = article.querySelector("h1");
+    if (h1) {
+      h1.tabIndex = -1;
+      h1.focus({ preventScroll: true });
+    }
+  });
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
   // The post title shows in the top bar only after the page title has scrolled under it.
   const bar = document.querySelector(".topbar");
   const h1 = article.querySelector("h1");
