@@ -34,6 +34,44 @@ func seoSite(t *testing.T) *testSite {
 	return newSite(t, cfg, content.NewIndex(posts, slog.New(slog.DiscardHandler)))
 }
 
+// SPEC → Prefetch: an HTML page names the rules file in a header (inline scripts are
+// forbidden by the CSP); the file prefetches same-origin pages on hover and skips private paths.
+func TestSpeculationRules(t *testing.T) {
+	s := seoSite(t)
+	if got := s.get("/").Header().Get("Speculation-Rules"); got != `"/speculation-rules.json"` {
+		t.Errorf("header = %q", got)
+	}
+	rec := s.get("/speculation-rules.json")
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("rules: %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	var doc struct {
+		Prefetch []struct {
+			Source    string `json:"source"`
+			Eagerness string `json:"eagerness"`
+		} `json:"prefetch"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
+		t.Fatalf("rules JSON: %v", err)
+	}
+	if len(doc.Prefetch) != 1 || doc.Prefetch[0].Source != "document" || doc.Prefetch[0].Eagerness != "moderate" {
+		t.Errorf("rules = %+v", doc.Prefetch)
+	}
+	body := rec.Body.String()
+	for _, skip := range []string{`"/prefs"`, `"/search*"`, `"/metrics*"`, `"/reindex*"`, `"/rss.xml"`} {
+		if !strings.Contains(body, skip) {
+			t.Errorf("rules do not skip %s: %s", skip, body)
+		}
+	}
+	if rec := s.get("/static/nav.js"); rec.Code != 200 || rec.Header().Get("Content-Type") != "text/javascript; charset=utf-8" {
+		t.Errorf("nav.js = %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	page := s.get("/").Body.String()
+	if !strings.Contains(page, `nav.js?v=`) {
+		t.Error("nav.js is not loaded by the page")
+	}
+}
+
 func TestPostHead(t *testing.T) {
 	s := seoSite(t)
 	rec := s.get("/posts/go-script-tips")

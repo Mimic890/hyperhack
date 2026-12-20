@@ -77,6 +77,9 @@ a { color: var(--uv); text-underline-offset: 0.18em; text-decoration-thickness: 
 :focus-visible { outline: 2px solid var(--uv); outline-offset: 2px; border-radius: 4px; }
 img { max-width: 100%; height: auto; }
 
+/* Loading bar for a slow navigation; nav.js adds it only after a short wait. */
+.nav-bar { position: fixed; inset: 0 0 auto; height: 2px; z-index: 20; background: var(--uv); transform-origin: 0 50%; pointer-events: none; }
+
 .skip { position: absolute; left: -9999px; top: 0.5rem; padding: 0.5rem 0.75rem; background: var(--bg); z-index: 20; }
 .skip:focus { left: 0.5rem; }
 
@@ -503,6 +506,10 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
     }
     @keyframes read-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
   }
+
+  /* Slow navigation: the bar creeps to 90% and stays until the next page takes over. */
+  .nav-bar { animation: nav-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) both; }
+  @keyframes nav-progress { from { transform: scaleX(0.08); } to { transform: scaleX(0.9); } }
 
   /* Search palette. */
   .palette[open] { animation: palette-in 160ms var(--ease-out); }

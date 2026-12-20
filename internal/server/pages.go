@@ -127,6 +127,7 @@ type pages struct {
 	cssV      string
 	mark      []byte            // built-in mark, for /favicon.ico
 	scripts   map[string]script // file name → script
+	specRules []byte            // JSON for the Speculation-Rules header
 	fonts     fs.FS
 
 	origin   string // SITE_URL origin, for the Origin check
@@ -189,7 +190,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	p.css = append(css, themedChromaCSS()...)
 	p.cssV = versioned("/static/style.css", p.css)
 	p.scripts = map[string]script{}
-	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "pele.js", "diagram.js"} {
+	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "pele.js", "diagram.js"} {
 		b, err := webFS.ReadFile("web/static/" + name)
 		if err != nil {
 			panic(err)
@@ -197,6 +198,9 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 		p.scripts[name] = script{body: b, url: versioned("/static/"+name, b)}
 	}
 	if p.mark, err = webFS.ReadFile("web/static/favicon.svg"); err != nil {
+		panic(err)
+	}
+	if p.specRules, err = webFS.ReadFile("web/static/speculation-rules.json"); err != nil {
 		panic(err)
 	}
 	p.fonts, err = fs.Sub(webFS, "web/static/fonts")
@@ -340,7 +344,7 @@ func (p *pages) data(r *http.Request) pageData {
 		CSS:          p.cssV,
 		Site:         site{Name: p.cfg.SiteName, Links: content.Links{GitHub: p.cfg.GitHubURL}},
 		OGType:       "website",
-		JS:           []string{p.scripts["search.js"].url},
+		JS:           []string{p.scripts["nav.js"].url, p.scripts["search.js"].url},
 		TransitionJS: p.scripts["transition.js"].url,
 	}
 	if p.cfg.DefaultOGImage != "" {
@@ -374,6 +378,8 @@ func (p *pages) render(w http.ResponseWriter, status int, name string, d pageDat
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// Prefetch on hover, so a click opens a page already in the cache.
+	w.Header().Set("Speculation-Rules", `"/speculation-rules.json"`)
 	w.WriteHeader(status)
 	_, _ = w.Write(buf.Bytes())
 }
@@ -699,6 +705,14 @@ func localPath(back string) string {
 		}
 	}
 	return back
+}
+
+// speculationRules serves the prefetch rules named by the Speculation-Rules header.
+// Inline <script type="speculationrules"> would violate the CSP.
+func (p *pages) speculationRules(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	_, _ = w.Write(p.specRules)
 }
 
 // assetPath is the escaped URL path of a vault asset key.

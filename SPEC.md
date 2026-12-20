@@ -128,6 +128,11 @@ Everything is inside `@media (prefers-reduced-motion: no-preference)`. New CSS f
 
 No other animations on load or on card hover.
 
+### Prefetch and loading bar
+
+- Every HTML page sends `Speculation-Rules: "/speculation-rules.json"`; the file is fetched by the browser. Inline `<script type="speculationrules">` is not possible, the CSP forbids it. The rules prefetch same-origin pages on hover (`eagerness: moderate`) and skip `/prefs`, `/search*`, `/metrics*`, `/reindex*` and `/rss.xml`. The response is `application/json`, cached for an hour.
+- `nav.js` (deferred, all pages) shows a 2px `--uv` bar at the very top of the viewport only when a same-origin link click is still waiting after 160ms; the bar creeps to 90% over 8s and disappears with the next page or on `pageshow`. External links, links with a target or download, `Ctrl`/`Cmd`/Shift/Alt clicks, `/prefs` and `/api/*` do nothing. With reduced motion the bar is a plain line without the creep. Most clicks never show it: the page is already prefetched.
+
 ### Responsive layout and accessibility
 
 - Checked at widths 375, 768, 1280 and 1440.
@@ -596,6 +601,7 @@ Trust boundaries: internet → Caddy → service; bucket → service (semi-trust
 | `/static/*` | GET | public | embedded CSS, JS and fonts, and `/static/theme/<hash>.css` built from validated colors (unknown hash → `404`); no directory listing |
 | `/assets/*` | GET | public | only with `LOCAL_VAULT_DIR`; extension allowlist, sandbox CSP, `os.Root` on the mirror; other paths → `404` |
 | `/<INDEXNOW_KEY>.txt` | GET | public | only if `INDEXNOW_KEY` is set; body is the key |
+| `/speculation-rules.json` | GET | public | static JSON with the prefetch rules that the `Speculation-Rules` header points to; unknown paths still `404` |
 
 Other methods → `405`. Unknown paths → `404`.
 
@@ -814,6 +820,7 @@ Other methods → `405`. Unknown paths → `404`.
 - 2026-11-07 — Logos in `home.md`: `logo` sets the top bar logo for the light and the dark theme and a separate favicon, as paths inside `assets/`. `assets/logo.svg` stays as the fallback, so existing sites do not change. The icon link loses `type="image/svg+xml"`, since the favicon can now be a PNG.
 - 2026-11-07 — Social links in `home.md`: `github`, `x` and `telegram` add Telegram and X buttons with their marks and move the GitHub link out of `.env`; a missing field hides its button. `GITHUB_URL` stays as the fallback when `home.md` sets none of the three. Icon buttons narrow to 36px at ≤ 30rem so the bar keeps one row.
 - 2026-11-08 — Local folder as a second content source, in explicit mode only: `LOCAL_VAULT_DIR`, never inferred from an empty `S3_ENDPOINT`; set with S3 values it is a config error. It is another `Bucket` copied into the mirror, polled by the same ticker with `ETag` = size + mtime. An empty or missing folder is an error and keeps the mirror. In this mode the service serves `/assets/*`, and over plain `http` drops `upgrade-insecure-requests`. S3 behavior is unchanged. One-command demo in `demo/`. Caddy plugins are recommended, not required, with `Caddyfile.minimal.example` for the stock image. Secrets and S3 keys containing `change-me` are rejected at startup.
+- 2026-12-20 — Prefetch and loading bar: HTML pages send `Speculation-Rules: "/speculation-rules.json"` (inline rules are blocked by the CSP); the rules prefetch same-origin documents on hover, skipping `/prefs`, `/search*`, `/metrics*`, `/reindex*` and `/rss.xml`. A new deferred `nav.js` shows a 2px top bar only when a link click waits more than 160ms; it never shows for external links, modified clicks, `/prefs` or `/api/*`. New endpoint `/speculation-rules.json`, everything else unchanged.
 - 2026-12-20 — Motion pass: shared `--ease-out` `cubic-bezier(0.23, 1, 0.32, 1)` and duration tokens (`--press` 120ms, `--fast` 160ms, `--enter` 280ms) inside the reduced-motion block; press states dip buttons, icon buttons, tags, post cards and pager links to `scale(0.96)` (pager moves 1px); colour and border hover changes ease over 160ms; every `:hover` rule sits in `@media (hover: hover) and (pointer: fine)` so a tap on a phone leaves no sticky state; the frosted banner layer is hidden below 640px where the blur is costly.
 - 2026-12-20 — `DEV_MODE` (default `false`): two modes. Production requires an `https` `SITE_URL` at startup and always sends `upgrade-insecure-requests`. `DEV_MODE=true` allows a plain `http` `SITE_URL` (local or VPN dev site) and drops the directive for it. The old rule dropped it for any `http` `SITE_URL` with `LOCAL_VAULT_DIR`.
 - 2026-12-19 — Security hardening: `POST /prefs` checks same-origin `Origin` / `Sec-Fetch-Site` like `/api/*` (`403` otherwise). When an in-memory cap is reached the service drops the oldest entry instead of refusing input: ALTCHA replay entries expiring first at 100 000, and the oldest open page view at 100 000. Without `TRUSTED_PROXIES` set to the proxy address (the Compose network gateway with Caddy on the host), every client shares one address and all service limits are global. No new endpoints or settings.
