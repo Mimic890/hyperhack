@@ -34,7 +34,7 @@
   </nav>
 {{- else if eq .Type "featured"}}{{with .Featured}}<article class="featured">
     {{- if .Cover}}
-    <img src="{{asset .Cover}}" alt=""{{if .CoverW}} width="{{.CoverW}}" height="{{.CoverH}}"{{end}}>
+    <img src="{{asset .Cover}}" alt=""{{if .CoverW}} width="{{.CoverW}}" height="{{.CoverH}}"{{end}} fetchpriority="high" decoding="async">
     {{- end}}
     <div class="featured-body">
       <p class="label">{{t "new_post"}}</p>

@@ -190,7 +190,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	p.css = append(css, themedChromaCSS()...)
 	p.cssV = versioned("/static/style.css", p.css)
 	p.scripts = map[string]script{}
-	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "pele.js", "diagram.js"} {
+	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "media.js", "pele.js", "diagram.js"} {
 		b, err := webFS.ReadFile("web/static/" + name)
 		if err != nil {
 			panic(err)
@@ -344,7 +344,7 @@ func (p *pages) data(r *http.Request) pageData {
 		CSS:          p.cssV,
 		Site:         site{Name: p.cfg.SiteName, Links: content.Links{GitHub: p.cfg.GitHubURL}},
 		OGType:       "website",
-		JS:           []string{p.scripts["nav.js"].url, p.scripts["search.js"].url},
+		JS:           []string{p.scripts["nav.js"].url, p.scripts["media.js"].url, p.scripts["search.js"].url},
 		TransitionJS: p.scripts["transition.js"].url,
 	}
 	if p.cfg.DefaultOGImage != "" {

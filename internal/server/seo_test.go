@@ -70,6 +70,11 @@ func TestSpeculationRules(t *testing.T) {
 	if !strings.Contains(page, `nav.js?v=`) {
 		t.Error("nav.js is not loaded by the page")
 	}
+	if !strings.Contains(page, `media.js?v=`) {
+		t.Error("media.js is not loaded by the page")
+	}
+	// The cover is the largest paint: high priority, explicit size, faded in by media.js.
+	mustContain(t, s.get("/posts/go-script-tips").Body.String(), `fetchpriority="high"`, `decoding="async"`, `media.js?v=`)
 }
 
 func TestPostHead(t *testing.T) {
@@ -85,7 +90,7 @@ func TestPostHead(t *testing.T) {
 		`<meta property="og:image" content="https://example.com/assets/c.png">`,
 		`<meta name="twitter:card" content="summary_large_image">`,
 		`<link rel="alternate" type="application/rss+xml"`,
-		`<img class="cover" src="/assets/c.png" alt="" width="1200" height="630">`,
+		`<img class="cover" src="/assets/c.png" alt="" width="1200" height="630" fetchpriority="high" decoding="async">`,
 		`href="/tags/dev/tools"><span>#</span>dev/tools</a>`,
 	)
 	m := regexp.MustCompile(`(?s)<script type="application/ld\+json">(.*?)</script>`).FindStringSubmatch(body)

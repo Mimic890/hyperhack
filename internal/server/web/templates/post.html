@@ -1,6 +1,6 @@
 {{define "title"}}{{.Post.Title}} — {{.Site.Name}}{{end}}
 {{define "banner"}}{{with .Post}}{{if .Cover}}
-<div class="banner"><img class="cover" src="{{asset .Cover}}" alt=""{{if .CoverW}} width="{{.CoverW}}" height="{{.CoverH}}"{{end}}></div>
+<div class="banner"><img class="cover" src="{{asset .Cover}}" alt=""{{if .CoverW}} width="{{.CoverW}}" height="{{.CoverH}}"{{end}} fetchpriority="high" decoding="async"></div>
 {{- end}}{{end}}{{end}}
 {{define "toc"}}<ul>{{range .}}<li class="l{{.Level}}"><a href="#{{.ID}}">{{.Title}}</a></li>{{end}}</ul>{{end}}
 {{define "main"}}

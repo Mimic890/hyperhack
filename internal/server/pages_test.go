@@ -212,7 +212,7 @@ func TestHomeBlocks(t *testing.T) {
 
 	t.Run("featured cover", func(t *testing.T) {
 		body := homeSite(t, "  - {type: featured}\n", tagged()).get("/").Body.String()
-		mustContain(t, body, `<img src="/assets/c.png" alt="" width="800" height="600">`, "New post")
+		mustContain(t, body, `<img src="/assets/c.png" alt="" width="800" height="600" fetchpriority="high" decoding="async">`, "New post")
 	})
 
 	t.Run("posts by year and limit", func(t *testing.T) {

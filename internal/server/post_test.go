@@ -49,7 +49,7 @@ func TestPostLayout(t *testing.T) {
 		body := s.get("/posts/full").Body.String()
 		inOrder(body,
 			`class="brand"`, `<span class="bar-title" aria-hidden="true">Full &lt;b&gt;post&lt;/b&gt;</span>`, `<nav class="tools"`,
-			`<div class="banner"><img class="cover" src="/assets/c.png" alt="">`, `<main id="main">`,
+			`<div class="banner"><img class="cover" src="/assets/c.png" alt="" fetchpriority="high" decoding="async">`, `<main id="main">`,
 			`<header class="post-head">`, `class="tag"`, `<h1>Full &lt;b&gt;post&lt;/b&gt;</h1>`,
 			`datetime="2026-11-03"`, "Updated November 5, 2026", "1 min read", "Views: 0", `</header>`,
 			`<details class="toc toc-details" lang="en">`, `<summary>Contents</summary>`, `</details>`,
