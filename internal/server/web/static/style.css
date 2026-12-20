@@ -31,6 +31,11 @@
   --ember: #2563EB;
   --uv-soft: rgba(37,99,235,.10);
   --gutter: 32px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --press: 120ms;
+  --fast: 160ms;
+  --enter: 280ms;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -69,7 +74,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 a { color: var(--uv); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
-a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid var(--uv); outline-offset: 2px; border-radius: 4px; }
 img { max-width: 100%; height: auto; }
 
@@ -88,7 +92,6 @@ img { max-width: 100%; height: auto; }
 }
 .brand { display: inline-flex; align-items: center; gap: 0.6rem; min-width: 0; color: var(--text); text-decoration: none; font-weight: 750; font-size: 1.3125rem; letter-spacing: -0.01em; }
 .brand span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.brand:hover span { text-decoration: underline; text-underline-offset: 0.2em; }
 .progress { display: none; }
 /* Post title in the middle of the bar: small, up to two lines, shown by post.js once the page title is out of view. */
 .bar-title {
@@ -116,7 +119,6 @@ svg.logo path { stroke: var(--bg); }
   border: 0; border-radius: 12px; background: transparent; color: var(--muted);
   font: inherit; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; cursor: pointer; text-decoration: none;
 }
-.tools button:hover, .tools .icon:hover { color: var(--text); background: var(--uv-soft); }
 
 /* Search button on the main page. Its shortcut needs JS, so without JS the hint stays hidden. */
 .tools .search-field {
@@ -125,7 +127,6 @@ svg.logo path { stroke: var(--bg); }
   border: 1px solid var(--line); border-radius: 12px; background: var(--raise); color: var(--muted);
   font-size: 0.9375rem; text-decoration: none;
 }
-.tools .search-field:hover { color: var(--text); border-color: var(--uv); }
 .search-field kbd { display: none; margin-left: auto; font: inherit; font-size: 0.75rem; }
 @media (scripting: enabled) {
   .search-field kbd { display: inline; }
@@ -182,7 +183,6 @@ main > .home { max-width: none; }
 .featured .label { margin: 0 0 0.25rem; color: var(--ember); font-size: 0.875rem; font-weight: 650; }
 .featured h2 { margin: 0; font-size: 1.875rem; line-height: 1.15; font-weight: 750; letter-spacing: -0.02em; }
 .featured h2 a { color: var(--text); text-decoration: none; }
-.featured h2 a:hover { color: var(--uv); }
 .year { display: flex; align-items: baseline; gap: 0.75rem; margin: 2.5rem 0 0.5rem; font-size: 2.5rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; }
 .post-list > .year:first-child { margin-top: 0; }
 .year .n { color: var(--muted); font-size: 1rem; font-weight: 500; letter-spacing: 0; }
@@ -191,14 +191,12 @@ main > .home { max-width: none; }
 .year ~ .row time { white-space: nowrap; }
 .row h3 { margin: 0; font-size: 1.3125rem; line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; }
 .row h3 a { color: var(--text); text-decoration: none; }
-.row h3 a:hover { color: var(--uv); }
 .row .desc { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.9375rem; }
 .section-title { margin: 0 0 1.25rem; font-size: 1.125rem; font-weight: 650; color: var(--muted); }
 .card { padding: 1.25rem 0; border-top: 1px solid var(--line); }
 .card:first-of-type { border-top: 0; padding-top: 0; }
 .card h2 { margin: 0; font-size: 1.375rem; line-height: 1.3; font-weight: 650; letter-spacing: -0.015em; }
 .card h2 a { color: var(--text); text-decoration: none; }
-.card h2 a:hover { color: var(--uv); }
 .meta { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.35rem 0 0; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .desc { margin: 0.5rem 0 0; }
 .empty { color: var(--muted); }
@@ -214,7 +212,6 @@ main > .home { max-width: none; }
   font-size: 0.8125rem; font-weight: 550; line-height: 1.6; text-decoration: none;
 }
 .tag span { color: var(--uv); }
-.tag:hover { border-color: var(--uv); }
 @media (pointer: coarse) {
   .tag { min-height: 44px; }
 }
@@ -271,6 +268,7 @@ main > .post { max-width: none; }
 .banner img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--raise); }
 .banner::before, .banner::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; }
 .banner::before { top: 55%; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); mask-image: linear-gradient(to bottom, transparent, #000 70%); }
+@media (max-width: 640px) { .banner::before { display: none; } }
 .banner::after { top: 0; background: linear-gradient(to bottom, transparent 30%, var(--bg) 100%); }
 .banner + main { padding-top: 0; }
 .banner + main .post-head { position: relative; margin-top: -100px; }
@@ -290,7 +288,7 @@ main > .post { max-width: none; }
 .toc a { display: flex; align-items: center; padding: 0.3rem 0 0.3rem 14px; border-left: 2px solid var(--line); color: var(--muted); font-size: 0.875rem; line-height: 1.4; text-decoration: none; }
 .toc .l3 a { padding-left: 30px; }
 .toc .l4 a { padding-left: 46px; font-size: 0.8125rem; }
-.toc a:hover, .toc a.parent { color: var(--text); }
+.toc a.parent { color: var(--text); }
 .toc a:focus-visible { outline-offset: -2px; }
 .toc a[aria-current] { border-left-color: var(--uv); color: var(--text); font-weight: 600; }
 .toc-side { display: none; }
@@ -325,7 +323,6 @@ main > .post { max-width: none; }
   }
   .prose > h2::before { content: "##"; content: "##" / ""; line-height: calc(1.8125rem * 1.3); opacity: 0.6; }
   .prose > h3::before { content: "###"; content: "###" / ""; line-height: calc(1.375rem * 1.3); opacity: 0.45; }
-  .prose > h2:hover::before, .prose > h3:hover::before { opacity: 1; }
 }
 @media (min-width: 1000px) and (scripting: enabled) {
   .prose > h2::before, .prose > h3::before { cursor: pointer; }
@@ -387,7 +384,6 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   display: inline-flex; align-items: center; gap: 0.35rem; height: 44px; padding: 0 1rem;
   border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer;
 }
-.copy:hover { color: var(--text); background: var(--uv-soft); }
 .copy:focus-visible { outline-offset: -2px; }
 .copy.done { color: var(--text); }
 .copy.done::before {
@@ -402,7 +398,6 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   border: 1px solid var(--line); border-radius: 12px; background: var(--raise); color: var(--muted);
   font: inherit; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
 }
-.vote:hover:not(:disabled) { color: var(--text); background: var(--uv-soft); }
 .vote[aria-pressed="true"] { border-color: var(--uv); background: var(--uv-soft); color: var(--text); }
 .vote[aria-pressed="true"] svg { color: var(--uv); }
 .vote:disabled { cursor: default; }
@@ -421,7 +416,6 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 /* Cards below the votes. */
 .post-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 1.5rem; }
 .post-card { display: flex; flex-direction: column; justify-content: center; min-height: 64px; padding: 12px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--raise); color: var(--text); text-decoration: none; }
-.post-card:hover { border-color: var(--uv); }
 .post-card .label { color: var(--muted); font-size: 0.875rem; }
 .post-card strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-weight: 650; line-height: 1.3; }
 
@@ -459,6 +453,20 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   /* With all three social links the top bar still fits 375px: icon buttons narrow to 36px, still above the 24px target minimum. */
   .tools .icon, .tools .search-field { min-width: 36px; padding: 0; }
 }
+/* Hover only on devices with a real pointer, so a tap on a phone leaves no sticky state. */
+@media (hover: hover) and (pointer: fine) {
+  a:hover { text-decoration-thickness: 2px; }
+  .brand:hover span { text-decoration: underline; text-underline-offset: 0.2em; }
+  .tools button:hover, .tools .icon:hover { color: var(--text); background: var(--uv-soft); }
+  .tools .search-field:hover { color: var(--text); border-color: var(--uv); }
+  .featured h2 a:hover, .row h3 a:hover, .card h2 a:hover { color: var(--uv); }
+  .tag:hover { border-color: var(--uv); }
+  .toc a:hover { color: var(--text); }
+  .prose > h2:hover::before, .prose > h3:hover::before { opacity: 1; }
+  .copy:hover, .vote:hover:not(:disabled) { color: var(--text); background: var(--uv-soft); }
+  .post-card:hover { border-color: var(--uv); }
+}
+
 /* Motion. TestMotionGated keeps all of it in this block. */
 @media (prefers-reduced-motion: no-preference) {
   /* Contents bar: the leading edge moves first, the trailing one 90 ms later. */
@@ -466,8 +474,15 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .toc-ink.down { transition-delay: 90ms, 0ms, 0ms; }
   .toc-ink.up { transition-delay: 0ms, 90ms, 0ms; }
   .toc-ink.jump { transition: none; }
-  .bar-title { transition: opacity 160ms ease-out, visibility 160ms; }
+  .bar-title { transition: opacity var(--fast) var(--ease-out), visibility var(--fast); }
   html { scroll-behavior: smooth; }
+
+  /* Answer a click: buttons, pills and cards dip a little, colours ease in and out. */
+  .tools button, .tools .icon, .tools .search-field, .tag, .post-card, .pager a, .search button, .copy, .toc a, .row h3 a, .card h2 a, .featured h2 a, .brand span, .toc-details summary {
+    transition: transform var(--press) var(--ease-out), color var(--fast) ease, background-color var(--fast) ease, border-color var(--fast) ease;
+  }
+  .tools button:active, .tools .icon:active, .tools .search-field:active, .tag:active, .post-card:active, .pager a:active, .search button:active, .copy:active { transform: scale(0.96); }
+  .pager a:active { transform: translateY(1px); }
 
   /* List to post. transition.js names the title and the cover. */
   @view-transition { navigation: auto; }
@@ -485,20 +500,20 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   }
 
   /* Search palette. */
-  .palette[open] { animation: palette-in 160ms ease-out; }
-  .palette[open]::backdrop { animation: fade-in 120ms ease-out; }
+  .palette[open] { animation: palette-in 160ms var(--ease-out); }
+  .palette[open]::backdrop { animation: fade-in 120ms var(--ease-out); }
   @keyframes palette-in { from { opacity: 0; transform: scale(0.98); } }
   @keyframes fade-in { from { opacity: 0; } }
 
   /* Like and dislike. */
-  .vote[data-vote] { transition: transform 120ms ease-out; }
+  .vote[data-vote] { transition: transform var(--press) var(--ease-out), color var(--fast) ease, background-color var(--fast) ease, border-color var(--fast) ease; }
   .vote[data-vote]:active:not(:disabled) { transform: scale(0.94); }
   .vote .n { display: inline-block; }
-  .vote .n.changed { animation: count-up 160ms ease-out; }
+  .vote .n.changed { animation: count-up 160ms var(--ease-out); }
   @keyframes count-up { from { opacity: 0; transform: translateY(0.6em); } }
 
   /* Language menu. */
-  .lang-menu:popover-open { animation: fade-in 120ms ease-out; }
+  .lang-menu:popover-open { animation: fade-in 120ms var(--ease-out); }
 }
 
 /* Code highlighting (chroma) is appended below at startup. */
