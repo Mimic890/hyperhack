@@ -211,7 +211,7 @@ main > .home { max-width: none; }
 .card h2 a { color: var(--text); text-decoration: none; }
 .meta { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.35rem 0 0; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .desc { margin: 0.5rem 0 0; }
-.empty { color: var(--muted); }
+.empty { margin: 1.5rem 0; color: var(--muted); }
 .pager { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .pager a { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; text-decoration: none; font-weight: 600; }
 .pager [rel="next"] { justify-self: end; }
@@ -453,7 +453,15 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 .popular .stat { display: inline-flex; align-items: center; gap: 0.3rem; }
 .popular .stat svg { width: 1em; height: 1em; flex: none; }
 
-.error h1 { margin: 0 0 0.75rem; font-size: 2rem; letter-spacing: -0.02em; }
+.error { max-width: 520px; padding: 2rem 0; }
+.error h1 { margin: 0 0 0.75rem; font-size: 2.25rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+.error p { margin: 0 0 1.5rem; color: var(--muted); font-size: 1.0625rem; }
+.error p:last-child { margin: 0; }
+.error a {
+  display: inline-flex; align-items: center; height: 44px; padding: 0 1.125rem;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--raise); color: var(--text);
+  font-weight: 600; text-decoration: none;
+}
 
 @media (max-width: 640px) {
   :root { --gutter: 16px; }
@@ -493,6 +501,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .row:hover::before { opacity: 1; }
   .pager a:hover { color: var(--uv); }
   .to-top:hover { color: var(--text); border-color: var(--uv); }
+  .error a:hover { border-color: var(--uv); background: var(--uv-soft); }
 }
 
 /* Press colour: not motion, so it stays with reduced motion on. */
@@ -510,10 +519,10 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   html { scroll-behavior: smooth; }
 
   /* Answer a click: buttons, pills and cards dip a little, colours ease in and out. */
-  .tools button, .tools .icon, .tools .search-field, .tag, .post-card, .pager a, .search button, .copy, .toc a, .row h3 a, .card h2 a, .featured h2 a, .brand span, .toc-details summary {
+  .tools button, .tools .icon, .tools .search-field, .tag, .post-card, .pager a, .search button, .copy, .toc a, .row h3 a, .card h2 a, .featured h2 a, .brand span, .toc-details summary, .error a {
     transition: transform 90ms var(--ease-out), color var(--fast) ease, background-color var(--fast) ease, border-color var(--fast) ease;
   }
-  .tools button:active, .tools .icon:active, .tools .search-field:active { transform: scale(0.92); }
+  .tools button:active, .tools .icon:active, .tools .search-field:active, .error a:active { transform: scale(0.92); }
   .tag:active, .copy:active, .search button:active, .pager a:active { transform: scale(0.94); }
   .post-card:active { transform: scale(0.985); }
 
