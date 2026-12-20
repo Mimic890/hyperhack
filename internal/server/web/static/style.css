@@ -344,7 +344,7 @@ main > .post { max-width: none; }
   .prose > h2, .prose > h3 { position: relative; }
   .prose > h2::before, .prose > h3::before {
     position: absolute; right: 100%; margin-right: 6px;
-    color: var(--uv); font: 500 0.875rem "JetBrains Mono", ui-monospace, monospace; letter-spacing: 0;
+    color: var(--uv); font: 500 1rem "JetBrains Mono", ui-monospace, monospace; letter-spacing: 0;
   }
   .prose > h2::before { content: "##"; content: "##" / ""; line-height: calc(1.8125rem * 1.3); opacity: 0.6; }
   .prose > h3::before { content: "###"; content: "###" / ""; line-height: calc(1.375rem * 1.3); opacity: 0.45; }
