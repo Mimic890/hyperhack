@@ -502,11 +502,11 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .pager a:hover { color: var(--uv); }
   .to-top:hover { color: var(--text); border-color: var(--uv); }
   .error a:hover { border-color: var(--uv); background: var(--uv-soft); }
+  /* Press colour: not motion, so it stays with reduced motion on. Mouse only: after a tap a
+     touch browser keeps :active and the tint would stay on the button. */
+  .tools button:active, .tools .icon:active, .tools .search-field:active, .tag:active, .copy:active, .search button:active { background-color: var(--uv-soft); color: var(--text); }
+  .tag:active, .post-card:active { border-color: var(--uv); }
 }
-
-/* Press colour: not motion, so it stays with reduced motion on. */
-.tools button:active, .tools .icon:active, .tools .search-field:active, .tag:active, .copy:active, .search button:active { background-color: var(--uv-soft); color: var(--text); }
-.tag:active, .post-card:active { border-color: var(--uv); }
 
 /* Motion. TestMotionGated keeps all of it in this block. */
 @media (prefers-reduced-motion: no-preference) {
@@ -522,9 +522,11 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .tools button, .tools .icon, .tools .search-field, .tag, .post-card, .pager a, .search button, .copy, .toc a, .row h3 a, .card h2 a, .featured h2 a, .brand span, .toc-details summary, .error a {
     transition: transform 90ms var(--ease-out), color var(--fast) ease, background-color var(--fast) ease, border-color var(--fast) ease;
   }
-  .tools button:active, .tools .icon:active, .tools .search-field:active, .error a:active { transform: scale(0.92); }
-  .tag:active, .copy:active, .search button:active, .pager a:active { transform: scale(0.94); }
-  .post-card:active { transform: scale(0.985); }
+  @media (hover: hover) and (pointer: fine) {
+    .tools button:active, .tools .icon:active, .tools .search-field:active, .error a:active { transform: scale(0.92); }
+    .tag:active, .copy:active, .search button:active, .pager a:active { transform: scale(0.94); }
+    .post-card:active { transform: scale(0.985); }
+  }
 
   /* List to post. transition.js names the title and the cover. */
   @view-transition { navigation: auto; }
@@ -533,7 +535,6 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 
   .media { transition: opacity var(--fast) ease; }
   .to-top { transition: opacity var(--fast) ease, visibility var(--fast), transform var(--press) var(--ease-out), color var(--fast) ease, border-color var(--fast) ease; }
-  .to-top:active { transform: scale(0.94); }
   .row::before { transition: opacity var(--fast) ease; }
 
   /* Reading progress. */
@@ -558,7 +559,9 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 
   /* Like and dislike. */
   .vote[data-vote] { transition: transform var(--press) var(--ease-out), color var(--fast) ease, background-color var(--fast) ease, border-color var(--fast) ease; }
-  .vote[data-vote]:active:not(:disabled) { transform: scale(0.94); }
+  @media (hover: hover) and (pointer: fine) {
+    .to-top:active, .vote[data-vote]:active:not(:disabled) { transform: scale(0.94); }
+  }
   .vote .n { display: inline-block; }
   .vote .n.changed { animation: count-up 160ms var(--ease-out); }
   @keyframes count-up { from { opacity: 0; transform: translateY(0.6em); } }
