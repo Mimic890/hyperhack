@@ -467,6 +467,10 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .post-card:hover { border-color: var(--uv); }
 }
 
+/* Press colour: not motion, so it stays with reduced motion on. */
+.tools button:active, .tools .icon:active, .tools .search-field:active, .tag:active, .copy:active, .search button:active { background-color: var(--uv-soft); color: var(--text); }
+.tag:active, .post-card:active { border-color: var(--uv); }
+
 /* Motion. TestMotionGated keeps all of it in this block. */
 @media (prefers-reduced-motion: no-preference) {
   /* Contents bar: the leading edge moves first, the trailing one 90 ms later. */
@@ -484,8 +488,6 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .tools button:active, .tools .icon:active, .tools .search-field:active { transform: scale(0.92); }
   .tag:active, .copy:active, .search button:active, .pager a:active { transform: scale(0.94); }
   .post-card:active { transform: scale(0.985); }
-  .tools button:active, .tools .icon:active, .tools .search-field:active, .tag:active, .copy:active, .search button:active { background-color: var(--uv-soft); color: var(--text); }
-  .tag:active, .post-card:active { border-color: var(--uv); }
 
   /* List to post. transition.js names the title and the cover. */
   @view-transition { navigation: auto; }
