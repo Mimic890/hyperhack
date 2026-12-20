@@ -47,7 +47,7 @@
     --muted: #A3A3A3;
     --uv: #3B82F6;
     --ember: #3B82F6;
-    --uv-soft: rgba(59,130,246,.14);
+    --uv-soft: rgba(59,130,246,.18);
     color-scheme: dark;
   }
 }
@@ -59,7 +59,7 @@
   --muted: #A3A3A3;
   --uv: #3B82F6;
   --ember: #3B82F6;
-  --uv-soft: rgba(59,130,246,.14);
+  --uv-soft: rgba(59,130,246,.18);
   color-scheme: dark;
 }
 
@@ -76,6 +76,9 @@ body {
 a { color: var(--uv); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
 :focus-visible { outline: 2px solid var(--uv); outline-offset: 2px; border-radius: 4px; }
 img { max-width: 100%; height: auto; }
+::selection { background: color-mix(in srgb, var(--uv) 30%, transparent); }
+/* Native scrollbars follow the theme instead of staying light on a dark page. */
+html { scrollbar-color: color-mix(in srgb, var(--text) 25%, transparent) transparent; }
 /* media.js fades an image in once it has loaded; without JS it is simply visible. */
 .media { opacity: 0; }
 .media.in { opacity: 1; }
