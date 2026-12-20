@@ -188,7 +188,7 @@ main > .home { max-width: none; }
   border: 1px solid var(--line);
   background: var(--raise);
 }
-.featured img { flex: none; align-self: flex-start; width: 25%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: var(--raise); }
+.featured img { flex: none; align-self: flex-start; width: 25%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
 .featured-body { flex: 1; min-width: 0; }
 .featured .label { margin: 0 0 0.25rem; color: var(--ember); font-size: 0.875rem; font-weight: 600; }
 .featured h2 { margin: 0; font-size: 1.875rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; text-wrap: balance; }
@@ -497,7 +497,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .toc a:hover { color: var(--text); }
   .prose > h2:hover::before, .prose > h3:hover::before { opacity: 1; }
   .copy:hover, .vote:hover:not(:disabled) { color: var(--text); background: var(--uv-soft); }
-  .post-card:hover, .featured:hover { border-color: var(--uv); }
+  .post-card:hover { border-color: var(--uv); }
   .row:hover::before { opacity: 1; }
   .pager a:hover { color: var(--uv); }
   .to-top:hover { color: var(--text); border-color: var(--uv); }
@@ -535,7 +535,6 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .to-top { transition: opacity var(--fast) ease, visibility var(--fast), transform var(--press) var(--ease-out), color var(--fast) ease, border-color var(--fast) ease; }
   .to-top:active { transform: scale(0.94); }
   .row::before { transition: opacity var(--fast) ease; }
-  .featured { transition: border-color var(--fast) ease; }
 
   /* Reading progress. */
   @supports (animation-timeline: scroll()) {
