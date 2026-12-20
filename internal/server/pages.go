@@ -128,6 +128,7 @@ type pages struct {
 	mark      []byte            // built-in mark, for /favicon.ico
 	scripts   map[string]script // file name → script
 	specRules []byte            // JSON for the Speculation-Rules header
+	thumbs    *thumbs           // small WebP covers under /thumb/
 	fonts     fs.FS
 
 	origin   string // SITE_URL origin, for the Origin check
@@ -171,13 +172,14 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 		altcha:  newAltchaGuard(cfg.AltchaHMACKey, cfg.AltchaMaxNumber, cfg.AltchaExpires),
 		metrics: newRegistry(),
 	}
+	p.thumbs = newThumbs(cfg.VaultDir, cfg.DataDir)
 	p.visitors = newVisitors(cfg.VisitorSecret, func(what string) {
 		p.mlog.Warn("view tracking full for today, new entries are not counted", "map", what)
 	})
 	for _, l := range langs {
 		p.tmpl[l] = map[string]*template.Template{}
 		for _, name := range []string{"home", "post", "error", "search", "tag"} {
-			t := template.Must(template.New("").Funcs(funcs(msgs[l], cfg.ReadingWPM)).
+			t := template.Must(template.New("").Funcs(funcs(msgs[l], cfg.ReadingWPM, p.thumbs.URL)).
 				ParseFS(webFS, "web/templates/layout.html", "web/templates/"+name+".html"))
 			p.tmpl[l][name] = t
 		}
@@ -234,7 +236,7 @@ func versioned(path string, b []byte) string {
 	return path + "?v=" + hex.EncodeToString(sum[:6])
 }
 
-func funcs(msgs map[string]string, wpm int) template.FuncMap {
+func funcs(msgs map[string]string, wpm int, thumb func(key, size string) string) template.FuncMap {
 	t := func(key string, kv ...any) string {
 		s, ok := msgs[key]
 		if !ok {
@@ -256,6 +258,7 @@ func funcs(msgs map[string]string, wpm int) template.FuncMap {
 		"plural":  func(key string, n int) string { return t(key+"_"+pluralForm(msgs, key, n), "n", n) },
 		"minutes": func(words int) int { return max(1, (words+wpm-1)/wpm) },
 		"asset":   assetPath,
+		"thumb":   thumb,
 		"add":     func(a, b int) int { return a + b },
 		"tagPath": tagPath,
 		"pageURL": pageURL,

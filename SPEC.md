@@ -449,6 +449,12 @@ The service stores per-post metrics only. Storage: SQLite.
 - Pele writes `style="…"` attributes, which the CSP blocks. `diagram.js` renames them before parsing and sets the same styles through CSSOM, which the CSP allows. Pele zoom is off: its buttons set style attributes.
 - Frame like a code block; colors from the theme tokens through the `--pele-*` variables. The layout adapts to the column width.
 
+### Thumbnails
+
+- The service serves `/thumb/{s|l}/{assets path}?v=<version>`: WebP copies of image assets made on first request and cached in `DATA_DIR/thumbs` (`<size>-<hash of key>-<version>.webp`). `s` = 480px wide, `l` = 1600px; a smaller cover is never upscaled. The version is the source file's mtime and size, so a changed asset gets a new URL and the old copies are removed. With `?v=` equal to the current version the answer is `Cache-Control: public, max-age=31536000, immutable` with an `ETag`; without it, 300s. `If-None-Match` → `304`.
+- Encoding: `github.com/gen2brain/webp` (libwebp compiled to Go, no cgo) built with `-tags nodynamic`, otherwise on unix it dlopens the system libwebp and the binary stops being static; quality 80, method 4; scaling with `golang.org/x/image/draw` (bilinear pass first for covers wider than twice the target, then CatmullRom). Sources: PNG, JPEG, GIF, WebP. AVIF, SVG, files above 40 megapixels or a failed encode → `302` to the original `/assets/` file. Unknown size, non-image or a path outside `assets/` → `404`. At most two encodes run at once.
+- Templates: the featured card uses `s`; the post banner has `src` = `l` and `srcset` 480w/1600w with `sizes="100vw"`. Without a local vault (tests, S3-only dev) the `thumb` template func falls back to the plain asset path.
+
 ### Search
 
 Goal: the best search possible without an extra service.
@@ -602,6 +608,7 @@ Trust boundaries: internet → Caddy → service; bucket → service (semi-trust
 | `/assets/*` | GET | public | only with `LOCAL_VAULT_DIR`; extension allowlist, sandbox CSP, `os.Root` on the mirror; other paths → `404` |
 | `/<INDEXNOW_KEY>.txt` | GET | public | only if `INDEXNOW_KEY` is set; body is the key |
 | `/speculation-rules.json` | GET | public | static JSON with the prefetch rules that the `Speculation-Rules` header points to; unknown paths still `404` |
+| `/thumb/{s\|l}/{path}` | GET | public | WebP copy of an `assets/` image from `DATA_DIR/thumbs`, made on demand; `assets/` only, image extensions only, 40 MP source cap, 2 encodes at once; failures `302` to the original, bad paths `404` |
 
 Other methods → `405`. Unknown paths → `404`.
 
@@ -715,7 +722,7 @@ Other methods → `405`. Unknown paths → `404`.
         - ./data:/data
         - ./vault:/vault
       env_file: .env
-      mem_limit: 256m
+      mem_limit: 512m
       pids_limit: 128
       logging:
         options: { max-size: "10m", max-file: "3" }
@@ -820,6 +827,7 @@ Other methods → `405`. Unknown paths → `404`.
 - 2026-11-07 — Logos in `home.md`: `logo` sets the top bar logo for the light and the dark theme and a separate favicon, as paths inside `assets/`. `assets/logo.svg` stays as the fallback, so existing sites do not change. The icon link loses `type="image/svg+xml"`, since the favicon can now be a PNG.
 - 2026-11-07 — Social links in `home.md`: `github`, `x` and `telegram` add Telegram and X buttons with their marks and move the GitHub link out of `.env`; a missing field hides its button. `GITHUB_URL` stays as the fallback when `home.md` sets none of the three. Icon buttons narrow to 36px at ≤ 30rem so the bar keeps one row.
 - 2026-11-08 — Local folder as a second content source, in explicit mode only: `LOCAL_VAULT_DIR`, never inferred from an empty `S3_ENDPOINT`; set with S3 values it is a config error. It is another `Bucket` copied into the mirror, polled by the same ticker with `ETag` = size + mtime. An empty or missing folder is an error and keeps the mirror. In this mode the service serves `/assets/*`, and over plain `http` drops `upgrade-insecure-requests`. S3 behavior is unchanged. One-command demo in `demo/`. Caddy plugins are recommended, not required, with `Caddyfile.minimal.example` for the stock image. Secrets and S3 keys containing `change-me` are rejected at startup.
+- 2026-12-20 — Thumbnails: covers get WebP copies at `/thumb/{s|l}/assets/...?v=<mtime-size>`, made on first request and cached in `DATA_DIR/thumbs`; `s` 480px for the featured card and the phone banner, `l` 1600px for the desktop banner, never upscaled. Encoder `github.com/gen2brain/webp` (pure Go, no cgo), quality 80; scaling `x/image/draw`. Failed or oversized (over 40 MP) encodes `302` to the original asset. The old copies of an asset are pruned when it changes. `mem_limit` in the Compose example goes from 256m to 512m: decoding a 33 MP cover takes about 130 MB.
 - 2026-12-20 — Images: the post cover and the featured card carry `fetchpriority="high"` and `decoding="async"`; a new deferred `media.js` sets `.media` on images that are not loaded yet and adds `.in` on load, and the CSS fades opacity over 160ms (no fade with reduced motion). Image boxes use `--raise` as background. Sizes already come from the attributes.
 - 2026-12-20 — Prefetch and loading bar: HTML pages send `Speculation-Rules: "/speculation-rules.json"` (inline rules are blocked by the CSP); the rules prefetch same-origin documents on hover, skipping `/prefs`, `/search*`, `/metrics*`, `/reindex*` and `/rss.xml`. A new deferred `nav.js` shows a 2px top bar only when a link click waits more than 160ms; it never shows for external links, modified clicks, `/prefs` or `/api/*`. New endpoint `/speculation-rules.json`, everything else unchanged.
 - 2026-12-20 — Motion pass: shared `--ease-out` `cubic-bezier(0.23, 1, 0.32, 1)` and duration tokens (`--press` 120ms, `--fast` 160ms, `--enter` 280ms) inside the reduced-motion block; press states dip buttons, icon buttons, tags, post cards and pager links to `scale(0.96)` (pager moves 1px); colour and border hover changes ease over 160ms; every `:hover` rule sits in `@media (hover: hover) and (pointer: fine)` so a tap on a phone leaves no sticky state; the frosted banner layer is hidden below 640px where the blur is costly.

@@ -90,7 +90,7 @@ func TestPostHead(t *testing.T) {
 		`<meta property="og:image" content="https://example.com/assets/c.png">`,
 		`<meta name="twitter:card" content="summary_large_image">`,
 		`<link rel="alternate" type="application/rss+xml"`,
-		`<img class="cover" src="/assets/c.png" alt="" width="1200" height="630" fetchpriority="high" decoding="async">`,
+		`<img class="cover" src="/assets/c.png" srcset="/assets/c.png 480w, /assets/c.png 1600w" sizes="100vw" alt="" width="1200" height="630" fetchpriority="high" decoding="async">`,
 		`href="/tags/dev/tools"><span>#</span>dev/tools</a>`,
 	)
 	m := regexp.MustCompile(`(?s)<script type="application/ld\+json">(.*?)</script>`).FindStringSubmatch(body)
