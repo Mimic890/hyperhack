@@ -256,6 +256,12 @@ main > .section-title, main > .search, main > #status { margin-inline: auto; }
 .palette form:focus-within { box-shadow: inset 0 -2px 0 var(--uv); }
 .palette input { flex: 1; min-width: 0; height: 44px; border: 0; background: transparent; color: var(--text); font: inherit; outline: none; }
 .palette input::placeholder { color: var(--muted); opacity: 1; }
+/* Close button: shown only where there is no Esc key (a phone). */
+.palette-close { display: none; flex: none; align-items: center; height: 36px; padding: 0 0.625rem; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+@media (hover: none), (max-width: 640px) {
+  .palette-close { display: inline-flex; }
+  .palette-foot { display: none; } /* keyboard hints mean nothing on a touch screen */
+}
 .palette-chips { flex: none; margin: 0; padding: 0.625rem 1rem 0; }
 .palette-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem; }
 .palette-list:empty { display: none; }
@@ -510,7 +516,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .error a:hover { border-color: var(--uv); background: var(--uv-soft); }
   /* Press colour: not motion, so it stays with reduced motion on. Mouse only: after a tap a
      touch browser keeps :active and the tint would stay on the button. */
-  .tools button:active, .tools .icon:active, .tools .search-field:active, .tag:active, .copy:active, .search button:active { background-color: var(--uv-soft); color: var(--text); }
+  .tools button:active, .tools .icon:active, .tools .search-field:active, .tag:active, .copy:active, .search button:active, .palette-close:active { background-color: var(--uv-soft); color: var(--text); }
   .tag:active, .post-card:active { border-color: var(--uv); }
 }
 

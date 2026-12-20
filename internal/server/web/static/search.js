@@ -202,6 +202,8 @@
   dialog.addEventListener("click", (e) => {
     if (e.target === dialog) dialog.close(); // the backdrop
   });
+  // On a phone the palette fills the screen, so the backdrop is not reachable: a visible Close.
+  dialog.querySelector(".palette-close")?.addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", live.stop);
 
   addEventListener("keydown", (e) => {

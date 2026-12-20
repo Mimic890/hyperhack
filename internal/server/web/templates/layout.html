@@ -92,6 +92,7 @@
   <form action="/search" method="get" role="search">
     {{template "searchicon"}}
     <input type="search" name="q" maxlength="200" placeholder="{{t "search_placeholder"}}" autocomplete="off" role="combobox" aria-label="{{t "search"}}" aria-autocomplete="list" aria-controls="palette-list" aria-expanded="false">
+    <button type="button" class="palette-close">{{t "close"}}</button>
   </form>
   <ul class="tags palette-chips" aria-label="{{t "tags"}}" hidden></ul>
   <div class="palette-list" id="palette-list" role="listbox" aria-label="{{t "results"}}"></div>
