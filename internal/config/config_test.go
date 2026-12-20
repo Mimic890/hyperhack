@@ -154,6 +154,7 @@ func TestLoadErrors(t *testing.T) {
 		"GITHUB_URL":       "javascript:alert(1)",
 		"DEFAULT_OG_IMAGE": "../etc/og.png",
 		"INDEXNOW_KEY":     "short",
+		"DEV_MODE":         "yes",
 	}
 	for name, val := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -194,6 +195,20 @@ func TestParsePrefixes(t *testing.T) {
 		if p[i].String() != want[i] {
 			t.Errorf("p[%d] = %s, want %s", i, p[i], want[i])
 		}
+	}
+}
+
+// TestHTTPOnlyInDevMode: a plain http SITE_URL is a startup error unless DEV_MODE is on.
+func TestHTTPOnlyInDevMode(t *testing.T) {
+	env := validEnv()
+	env["SITE_URL"] = "http://127.0.0.1:8080"
+	if _, err := load(env); err == nil || !strings.Contains(err.Error(), "SITE_URL") {
+		t.Fatalf("http without DEV_MODE: err = %v, want SITE_URL error", err)
+	}
+	env["DEV_MODE"] = "true"
+	c, err := load(env)
+	if err != nil || !c.DevMode || c.SiteURL.Scheme != "http" {
+		t.Fatalf("http with DEV_MODE: c = %+v, err = %v", c, err)
 	}
 }
 

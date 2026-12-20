@@ -139,6 +139,7 @@ All settings come from environment variables in `.env`. [.env.example](.env.exam
 | `DEFAULT_LANG` | `en` | UI language and default post language: `en` or `ru`. |
 | `GITHUB_URL` | empty | GitHub link in the top bar when `home.md` sets no social links. See [Social links](#social-links). |
 | `LOCAL_VAULT_DIR` | empty | Folder to use instead of S3. See [Content from a local folder](#content-from-a-local-folder). |
+| `DEV_MODE` | `false` | Dev site only: allows an `http` `SITE_URL`. Without it an `http` `SITE_URL` is a startup error. |
 | `S3_ENDPOINT` | required with S3 | Garage S3 API URL, `https://` only. |
 | `S3_REGION` | `garage` | S3 region. |
 | `S3_BUCKET` | required with S3 | Bucket name. |

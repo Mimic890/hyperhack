@@ -39,6 +39,10 @@ type Config struct {
 	// LocalVaultDir, when set, replaces S3 as the content source.
 	LocalVaultDir string
 
+	// DevMode allows a plain http SITE_URL for a local or VPN dev site and drops the CSP
+	// upgrade-insecure-requests directive there. Production is always https.
+	DevMode bool
+
 	PollInterval time.Duration
 
 	ReindexToken  string
@@ -99,6 +103,7 @@ func Load(getenv func(string) string) (*Config, error) {
 		GitHubURL:   l.optionalURL("GITHUB_URL"),
 
 		LocalVaultDir: l.str("LOCAL_VAULT_DIR", ""),
+		DevMode:       l.boolean("DEV_MODE", false),
 
 		PollInterval: l.duration("POLL_INTERVAL", "60s", 10*time.Second, 24*time.Hour),
 
@@ -137,6 +142,9 @@ func Load(getenv func(string) string) (*Config, error) {
 		MaxAssetBytes: int64(l.int("MAX_ASSET_BYTES", 50<<20, 1024, 1<<30)),
 		MaxObjects:    l.int("MAX_OBJECTS", 10000, 1, 1_000_000),
 	}
+	if !c.DevMode && c.SiteURL != nil && c.SiteURL.Scheme != "https" {
+		l.fail("SITE_URL", "must use https; set DEV_MODE=true for a local or VPN dev site")
+	}
 	if c.LocalVaultDir == "" {
 		c.S3Endpoint = l.url("S3_ENDPOINT", true, "https")
 		c.S3Region = l.str("S3_REGION", "garage")
@@ -171,6 +179,7 @@ func (c *Config) Summary() []any {
 	}
 	return append(source,
 		"site_url", c.SiteURL.String(),
+		"dev_mode", c.DevMode,
 		"default_lang", c.DefaultLang,
 		"poll_interval", c.PollInterval.String(),
 		"log_level", c.LogLevel.String(),
@@ -251,6 +260,20 @@ func (l *loader) enum(name, def string, allowed ...string) string {
 		}
 	}
 	l.fail(name, "must be one of %s", strings.Join(allowed, ", "))
+	return def
+}
+
+func (l *loader) boolean(name string, def bool) bool {
+	v := strings.ToLower(l.str(name, ""))
+	switch v {
+	case "":
+		return def
+	case "true":
+		return true
+	case "false":
+		return false
+	}
+	l.fail(name, "must be true or false")
 	return def
 }
 

@@ -89,21 +89,21 @@ func TestAssetsNotServedWithS3(t *testing.T) {
 	}
 }
 
-func TestCSPUpgradeOnlyDroppedForLocalHTTP(t *testing.T) {
+// TestCSPUpgradeOnlyDroppedInDevMode: production always sends upgrade-insecure-requests;
+// a dev site with a plain http SITE_URL drops it.
+func TestCSPUpgradeOnlyDroppedInDevMode(t *testing.T) {
 	for _, c := range []struct {
-		local, https, want bool
-	}{{true, false, false}, {true, true, true}, {false, false, true}, {false, true, true}} {
+		dev, https, want bool
+	}{{false, true, true}, {true, true, true}, {true, false, false}} {
 		cfg := testConfig()
+		cfg.DevMode = c.dev
 		if !c.https {
 			cfg.SiteURL = &url.URL{Scheme: "http", Host: "127.0.0.1:8080"}
-		}
-		if c.local {
-			cfg.LocalVaultDir = "/source"
 		}
 		h := New(slog.New(slog.DiscardHandler), cfg, testDeps(t, func() *content.Index { return nil }))
 		got := strings.Contains(do(h, "GET", "/healthz").Header().Get("Content-Security-Policy"), "upgrade-insecure-requests")
 		if got != c.want {
-			t.Errorf("local %v, https %v: upgrade = %v", c.local, c.https, got)
+			t.Errorf("dev %v, https %v: upgrade = %v", c.dev, c.https, got)
 		}
 	}
 }

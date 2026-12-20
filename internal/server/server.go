@@ -76,8 +76,9 @@ func New(log *slog.Logger, cfg *config.Config, d Deps) http.Handler {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	var root http.Handler = mux
-	if cfg.LocalVaultDir != "" && cfg.SiteURL.Scheme == "http" {
-		// Safari upgrades even loopback requests, so over plain http it loses all CSS, JS and images.
+	if cfg.DevMode && cfg.SiteURL.Scheme == "http" {
+		// A dev site over plain http: the browser would upgrade every asset to https and lose
+		// all CSS, JS and images. Production is https only.
 		root = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Security-Policy", cspBase)
 			mux.ServeHTTP(w, r)

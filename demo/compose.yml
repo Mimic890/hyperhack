@@ -25,6 +25,7 @@ services:
     environment:
       SITE_NAME: hyperhack demo
       SITE_URL: http://127.0.0.1:8080
+      DEV_MODE: "true"
       LOCAL_VAULT_DIR: /source
       POLL_INTERVAL: 10s
       LOG_FORMAT: text
