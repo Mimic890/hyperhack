@@ -177,7 +177,8 @@ main > .home { max-width: none; }
 .top-tags .tags { margin: 0; gap: 0.5rem; }
 .top-tags .tag { padding: 0.375rem 0.875rem; font-size: 0.9375rem; }
 .tag .n { margin-left: 0.4em; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-.tag[aria-current] { border-color: var(--uv); }
+.tag[aria-current] { border-color: var(--uv); background: var(--uv-soft); }
+.tag[aria-current] .n { color: var(--text); }
 /* Tinted with --uv so the newest post stands apart from the page. */
 .featured {
   display: flex; gap: 20px; padding: 20px; border-radius: 20px;
@@ -192,7 +193,9 @@ main > .home { max-width: none; }
 .year { display: flex; align-items: baseline; gap: 0.75rem; margin: 2.5rem 0 0.5rem; font-size: 2.5rem; line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .post-list > .year:first-child { margin-top: 0; }
 .year .n { color: var(--muted); font-size: 1rem; font-weight: 500; letter-spacing: 0; }
-.row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: baseline; gap: 0.25rem 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
+.row { position: relative; display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: baseline; gap: 0.25rem 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
+/* A soft plate behind a hovered row; it bleeds into the gutter so nothing shifts. */
+.row::before { content: ""; position: absolute; inset: 0 -12px; z-index: -1; border-radius: 12px; background: var(--raise); opacity: 0; pointer-events: none; }
 .row time, .row .read { color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .year ~ .row time { white-space: nowrap; }
 .row h3 { margin: 0; font-size: 1.3125rem; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; }
@@ -470,7 +473,9 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .toc a:hover { color: var(--text); }
   .prose > h2:hover::before, .prose > h3:hover::before { opacity: 1; }
   .copy:hover, .vote:hover:not(:disabled) { color: var(--text); background: var(--uv-soft); }
-  .post-card:hover { border-color: var(--uv); }
+  .post-card:hover, .featured:hover { border-color: var(--uv); }
+  .row:hover::before { opacity: 1; }
+  .pager a:hover { color: var(--uv); }
 }
 
 /* Press colour: not motion, so it stays with reduced motion on. */
@@ -501,6 +506,8 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   ::view-transition-old(.cover), ::view-transition-new(.cover) { height: 100%; object-fit: cover; overflow: clip; }
 
   .media { transition: opacity var(--fast) ease; }
+  .row::before { transition: opacity var(--fast) ease; }
+  .featured { transition: border-color var(--fast) ease; }
 
   /* Reading progress. */
   @supports (animation-timeline: scroll()) {
