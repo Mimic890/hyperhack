@@ -140,6 +140,10 @@ svg.logo path { stroke: var(--bg); }
 @media (scripting: enabled) {
   .search-field kbd { display: inline; }
 }
+/* Narrow bars: the search box turns into the icon button of a phone once it would
+   crowd the site name (topbar.js adds the class). */
+.topbar.compact-search .tools .search-field { justify-content: center; width: auto; min-width: 44px; margin: 0; padding: 0; border: 0; background: transparent; }
+.topbar.compact-search .search-field span, .topbar.compact-search .search-field kbd { display: none; }
 
 /* Language menu: a native popover, so it opens and closes without JS. No display here: it would show the menu while closed. */
 .tools .lang-toggle { gap: 0.2rem; text-transform: uppercase; }

@@ -1,12 +1,8 @@
 // Post cards lean away from the pointer and grow a little, with a slow viscous
-// follow (the CSS transition does the lag). Only with a real pointer, and not
-// with reduced motion. The transform is set through the CSSOM, the CSP forbids
-// inline styles.
+// follow (the CSS transition does the lag; with reduced motion the card just
+// snaps). Only a real mouse moves them: a touch has no hover at all. The
+// transform goes through the CSSOM, the CSP forbids inline styles.
 (() => {
-  const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
-  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-  if (!fine.matches || calm.matches) return;
-
   const SEL = ".featured, .row, .card";
   const PULL = 12; // px sideways at the card edge
   const LIFT = 6;  // px up or down at the card edge
@@ -29,7 +25,17 @@
     active.style.transform = `translate3d(${(-dx * PULL).toFixed(2)}px, ${(-dy * LIFT).toFixed(2)}px, 0) scale(${GROW})`;
   };
 
+  const leave = () => {
+    if (active) rest(active);
+    active = null;
+    at = null;
+  };
+
   document.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") {
+      leave();
+      return;
+    }
     const el = e.target instanceof Element ? e.target.closest(SEL) : null;
     if (el !== active) {
       if (active) rest(active);
@@ -44,11 +50,6 @@
     }
   }, { passive: true });
 
-  const leave = () => {
-    if (active) rest(active);
-    active = null;
-    at = null;
-  };
   document.addEventListener("pointerleave", leave);
   window.addEventListener("blur", leave);
 })();
