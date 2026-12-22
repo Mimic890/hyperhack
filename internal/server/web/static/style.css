@@ -200,6 +200,15 @@ main > .home { max-width: none; }
 .featured .label { margin: 0 0 0.25rem; color: var(--ember); font-size: 0.875rem; font-weight: 600; }
 .featured h2 { margin: 0; font-size: 2.375rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; text-wrap: balance; }
 .featured h2 a { color: var(--text); text-decoration: none; }
+/* The date and the reading time move to the right of the title while the row has room
+   for them (featured.js adds .both or .time); otherwise they stay under the title. In
+   .time the date goes back under the title and only the reading time stays on the right. */
+.featured-head.both, .featured-head.time { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 1rem; row-gap: 0.25rem; }
+.featured-head.both > h2, .featured-head.time > h2 { grid-column: 1; grid-row: 1; min-width: 0; }
+.featured-head.both .meta { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; }
+.featured-head.time .meta { display: contents; }
+.featured-head.time .meta time { grid-column: 1; grid-row: 2; }
+.featured-head.time .meta .read { grid-column: 2; grid-row: 1; justify-self: end; white-space: nowrap; }
 .year { display: flex; align-items: baseline; gap: 0.75rem; margin: 2.5rem 0 0.5rem; font-size: 2.5rem; line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .post-list > .year:first-child { margin-top: 0; }
 .year .n { color: var(--muted); font-size: 1rem; font-weight: 500; letter-spacing: 0; }

@@ -41,11 +41,13 @@
     {{- end}}
     <div class="featured-body">
       <p class="label">{{t "new_post"}}</p>
-      <h2><a href="/posts/{{.Slug}}">{{.Title}}</a></h2>
+      <div class="featured-head">
+        <h2><a href="/posts/{{.Slug}}">{{.Title}}</a></h2>
+        <p class="meta">{{template "date" .Date}} <span class="read">{{t "min_read" "n" (minutes .Words)}}</span></p>
+      </div>
       {{- with .Description}}
       <p class="desc">{{.}}</p>
       {{- end}}
-      <p class="meta">{{template "date" .Date}} <span>{{t "min_read" "n" (minutes .Words)}}</span></p>
       {{- template "tags" .Tags}}
     </div>
   </article>{{end}}
