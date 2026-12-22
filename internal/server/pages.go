@@ -54,6 +54,7 @@ type pageData struct {
 	CSS      string
 	ThemeCSS string // site or post colors from the bucket, empty for the built-in ones
 	Site     site
+	Favicon  template.URL // icon link: the bucket favicon, /favicon.ico or a data: URL
 
 	JS           []string // versioned script URLs for this page, deferred
 	TransitionJS string   // versioned, blocking: it must run before the first frame
@@ -129,6 +130,7 @@ type pages struct {
 	scripts   map[string]script // file name → script
 	specRules []byte            // JSON for the Speculation-Rules header
 	thumbs    *thumbs           // small WebP covers under /thumb/
+	assets    *assetFiles       // content of the logo assets, to fold equal files into one request
 	fonts     fs.FS
 
 	origin   string // SITE_URL origin, for the Origin check
@@ -173,6 +175,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 		metrics: newRegistry(),
 	}
 	p.thumbs = newThumbs(cfg.VaultDir, cfg.DataDir)
+	p.assets = newAssetFiles(cfg.VaultDir)
 	p.visitors = newVisitors(cfg.VisitorSecret, func(what string) {
 		p.mlog.Warn("view tracking full for today, new entries are not counted", "map", what)
 	})
@@ -347,6 +350,7 @@ func (p *pages) data(r *http.Request) pageData {
 		CSS:          p.cssV,
 		Site:         site{Name: p.cfg.SiteName, Links: content.Links{GitHub: p.cfg.GitHubURL}},
 		OGType:       "website",
+		Favicon:      "/favicon.ico",
 		JS:           []string{p.scripts["nav.js"].url, p.scripts["media.js"].url, p.scripts["search.js"].url},
 		TransitionJS: p.scripts["transition.js"].url,
 	}
@@ -361,7 +365,7 @@ func (p *pages) data(r *http.Request) pageData {
 	}
 	d.DocLang = d.Lang
 	if ix := p.index(); ix != nil {
-		d.Site.Logo = ix.Logo
+		d.Site.Logo, d.Favicon = p.siteLogo(ix.Logo)
 		if ix.Links != (content.Links{}) {
 			d.Site.Links = ix.Links // links in home.md replace GITHUB_URL
 		}

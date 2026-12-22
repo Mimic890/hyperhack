@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -478,6 +480,67 @@ func TestFavicon(t *testing.T) {
 	if rec := s.get("/favicon.ico"); rec.Header().Get("Location") != "/assets/brand/icon.png" {
 		t.Errorf("favicon = %q", rec.Header().Get("Location"))
 	}
+}
+
+func TestLogoDedupe(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	day := `<svg xmlns="http://www.w3.org/2000/svg"><path stroke="#111214" d="M1 1"/></svg>`
+	dayURL := `%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20stroke%3D%22%23111214%22%20d%3D%22M1%201%22%2F%3E%3C%2Fsvg%3E`
+	night := `<svg xmlns="http://www.w3.org/2000/svg"><path stroke="#F2F1EC" d="M1 1h1"/></svg>`
+	icon := `<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>`
+	write("assets/day.svg", day)
+	write("assets/night.svg", night)
+	write("assets/copy.svg", day) // same bytes as day.svg under another key
+	write("assets/icon.svg", icon)
+
+	cfg := testConfig()
+	cfg.VaultDir = dir
+	ix := testIndex(1)
+	s := newSite(t, cfg, ix)
+
+	// Light and dark hold the same bytes under two keys: one <img>, not one per theme.
+	ix.Logo = content.Logo{Light: "assets/day.svg", Dark: "assets/copy.svg", Favicon: "assets/icon.svg"}
+	body := s.get("/").Body.String()
+	mustContain(t, body, `<img class="logo" src="/assets/day.svg"`, `<link rel="icon" href="/assets/icon.svg">`)
+	if strings.Contains(body, "logo-light") || strings.Contains(body, "logo-dark") {
+		t.Error("two top bar logos for one picture")
+	}
+
+	// A favicon that is one of the top bar logos rides in the page as a data: URL,
+	// so the file is fetched once, as the logo.
+	ix.Logo = content.Logo{Light: "assets/day.svg", Dark: "assets/night.svg", Favicon: "assets/day.svg"}
+	body = s.get("/").Body.String()
+	mustContain(t, body, `<img class="logo logo-light" src="/assets/day.svg"`, `<img class="logo logo-dark" src="/assets/night.svg"`,
+		// html/template escapes the "+" of the MIME type; the browser reads it back.
+		`<link rel="icon" href="data:image/svg&#43;xml,`+dayURL+`">`)
+	if n := strings.Count(body, "/assets/day.svg"); n != 1 {
+		t.Errorf("day.svg referenced %d times, want only the logo <img>", n)
+	}
+
+	// A separate favicon stays a link, and both top bar logos stay in the page.
+	ix.Logo = content.Logo{Light: "assets/day.svg", Dark: "assets/night.svg", Favicon: "assets/icon.svg"}
+	mustContain(t, s.get("/").Body.String(), `<link rel="icon" href="/assets/icon.svg">`,
+		`<img class="logo logo-light" src="/assets/day.svg"`, `<img class="logo logo-dark" src="/assets/night.svg"`)
+
+	// Missing files keep the plain asset links.
+	ix.Logo = content.Logo{Light: "assets/gone.svg", Dark: "assets/night.svg", Favicon: "assets/gone.svg"}
+	mustContain(t, s.get("/").Body.String(), `<link rel="icon" href="/assets/gone.svg">`,
+		`<img class="logo logo-light" src="/assets/gone.svg"`)
+
+	// A logo favicon too big to paste into the page stays a link.
+	write("assets/big.svg", `<svg xmlns="http://www.w3.org/2000/svg">`+strings.Repeat(" ", inlineAssetMax)+`</svg>`)
+	ix.Logo = content.Logo{Light: "assets/big.svg", Dark: "assets/night.svg", Favicon: "assets/big.svg"}
+	mustContain(t, s.get("/").Body.String(), `<link rel="icon" href="/assets/big.svg">`)
 }
 
 func TestPluralForm(t *testing.T) {
