@@ -184,12 +184,13 @@ main > .home { max-width: none; }
 .tag[aria-current] .n { color: var(--text); }
 /* Tinted with --uv so the newest post stands apart from the page. */
 .featured {
-  display: flex; gap: 20px; padding: 20px; border-radius: 20px;
+  display: flex; align-items: stretch; overflow: hidden; border-radius: 20px;
   border: 1px solid var(--line);
   background: var(--raise);
 }
-.featured img { flex: none; align-self: flex-start; width: 25%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
-.featured-body { flex: 1; min-width: 0; }
+/* The cover fills the right side of the card from edge to edge. */
+.featured img { order: 2; flex: none; width: 45%; height: auto; align-self: stretch; object-fit: cover; background: var(--raise); }
+.featured-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 28px 32px; }
 .featured .label { margin: 0 0 0.25rem; color: var(--ember); font-size: 0.875rem; font-weight: 600; }
 .featured h2 { margin: 0; font-size: 1.875rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; text-wrap: balance; }
 .featured h2 a { color: var(--text); text-decoration: none; }
@@ -488,7 +489,8 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .pager { gap: 0.5rem; font-size: 0.9375rem; }
   /* Featured post on a phone: cover on top, full width, 16:9. */
   .featured { flex-direction: column; gap: 16px; padding: 16px; }
-  .featured img { width: 100%; aspect-ratio: 16 / 9; }
+  .featured img { order: 0; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; box-shadow: 0 0 0 1px var(--line); }
+  .featured-body { display: block; padding: 0; }
   /* Search palette takes the whole screen on a phone: no small window over the page. */
   .palette { inset: 0; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
   .palette-list { padding: 0.5rem 0.5rem 1rem; }

@@ -25,8 +25,8 @@ import (
 	"github.com/Mimic890/hyperhack/internal/mirror"
 )
 
-// Thumbnail widths for covers. "s" fits the featured card on the main page and the
-// banner on a phone, "l" the full-width banner on a desktop.
+// Thumbnail widths for covers. "s" fits the banner and the featured card on a phone,
+// "l" the full-width banner and the featured card on a desktop.
 var thumbSizes = map[string]int{"s": 480, "l": 1600}
 
 // maxThumbPixels refuses covers too large to decode inside the container memory limit.
