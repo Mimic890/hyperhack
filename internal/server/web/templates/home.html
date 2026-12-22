@@ -34,7 +34,10 @@
   </nav>
 {{- else if eq .Type "featured"}}{{with .Featured}}<article class="featured">
     {{- if .Cover}}
-    <img src="{{thumb .Cover "l"}}" srcset="{{thumb .Cover "s"}} 480w, {{thumb .Cover "l"}} 1600w" sizes="(max-width: 640px) 100vw, 45vw" alt=""{{if .CoverW}} width="{{.CoverW}}" height="{{.CoverH}}"{{end}} fetchpriority="high" decoding="async">
+    <picture>
+      <source media="(max-width: 640px)" srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+      <img src="{{thumb .Cover "l"}}" srcset="{{thumb .Cover "s"}} 480w, {{thumb .Cover "l"}} 1600w" sizes="45vw" alt=""{{if .CoverW}} width="{{.CoverW}}" height="{{.CoverH}}"{{end}} fetchpriority="high" decoding="async">
+    </picture>
     {{- end}}
     <div class="featured-body">
       <p class="label">{{t "new_post"}}</p>

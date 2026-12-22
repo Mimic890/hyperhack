@@ -188,8 +188,10 @@ main > .home { max-width: none; }
   border: 1px solid var(--line);
   background: var(--raise);
 }
-/* The cover fills the right side of the card from edge to edge. */
-.featured img { order: 2; flex: none; width: 45%; height: auto; align-self: stretch; object-fit: cover; background: var(--raise); }
+/* The cover fills the right side of the card from edge to edge. On a phone the
+   picture is hidden and its source is a 1x1 placeholder, so the cover never loads. */
+.featured picture { order: 2; flex: none; width: 45%; align-self: stretch; }
+.featured img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--raise); }
 .featured-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 28px 32px; }
 .featured .label { margin: 0 0 0.25rem; color: var(--ember); font-size: 0.875rem; font-weight: 600; }
 .featured h2 { margin: 0; font-size: 2.375rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; text-wrap: balance; }
@@ -487,9 +489,9 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .row > div { grid-column: 1 / -1; grid-row: 2; }
   .row .read { justify-self: end; }
   .pager { gap: 0.5rem; font-size: 0.9375rem; }
-  /* Featured post on a phone: cover on top, full width, 16:9. */
-  .featured { flex-direction: column; gap: 16px; padding: 16px; }
-  .featured img { order: 0; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; box-shadow: 0 0 0 1px var(--line); }
+  /* Featured post on a phone: text only, no cover. */
+  .featured { padding: 16px; }
+  .featured picture { display: none; }
   .featured h2 { font-size: 1.875rem; }
   .featured-body { display: block; padding: 0; }
   /* Search palette takes the whole screen on a phone: no small window over the page. */
