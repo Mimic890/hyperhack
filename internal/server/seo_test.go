@@ -46,19 +46,21 @@ func TestSpeculationRules(t *testing.T) {
 		t.Fatalf("rules: %d %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
 	var doc struct {
-		Prefetch []struct {
+		Prerender []struct {
 			Source    string `json:"source"`
 			Eagerness string `json:"eagerness"`
-		} `json:"prefetch"`
+		} `json:"prerender"`
+		Prefetch []json.RawMessage `json:"prefetch"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
 		t.Fatalf("rules JSON: %v", err)
 	}
-	if len(doc.Prefetch) != 1 || doc.Prefetch[0].Source != "document" || doc.Prefetch[0].Eagerness != "moderate" {
-		t.Errorf("rules = %+v", doc.Prefetch)
+	// A prerendered page opens at once; a prefetched one is still rendered after the click.
+	if len(doc.Prerender) != 1 || doc.Prerender[0].Source != "document" || doc.Prerender[0].Eagerness != "moderate" || len(doc.Prefetch) != 0 {
+		t.Errorf("rules = %+v", doc)
 	}
 	body := rec.Body.String()
-	for _, skip := range []string{`"/prefs"`, `"/search*"`, `"/metrics*"`, `"/reindex*"`, `"/rss.xml"`} {
+	for _, skip := range []string{`"/prefs"`, `"/api/*"`, `"/search*"`, `"/metrics*"`, `"/reindex*"`, `"/rss.xml"`} {
 		if !strings.Contains(body, skip) {
 			t.Errorf("rules do not skip %s: %s", skip, body)
 		}
@@ -69,6 +71,19 @@ func TestSpeculationRules(t *testing.T) {
 	page := s.get("/").Body.String()
 	if !strings.Contains(page, `nav.js?v=`) {
 		t.Error("nav.js is not loaded by the page")
+	}
+	if !strings.Contains(page, `prefetch.js?v=`) {
+		t.Error("prefetch.js is not loaded by the page")
+	}
+	// Touch prefetch distance, and a short private cache so a prefetched page is reused.
+	if !strings.Contains(page, `<meta name="prefetch" content="3">`) {
+		t.Error("the page has no prefetch distance")
+	}
+	if got := s.get("/").Header().Get("Cache-Control"); got != "private, max-age=60" {
+		t.Errorf("page Cache-Control = %q", got)
+	}
+	if got := s.get("/nope").Header().Get("Cache-Control"); got != "" {
+		t.Errorf("error page Cache-Control = %q", got)
 	}
 	if !strings.Contains(page, `media.js?v=`) {
 		t.Error("media.js is not loaded by the page")

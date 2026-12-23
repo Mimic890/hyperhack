@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="{{with .Theme}}{{.}}{{else}}light dark{{end}}">
+<meta name="prefetch" content="{{.PrefetchAhead}}">
 <title>{{block "title" .}}{{.Site.Name}}{{end}}</title>
 {{- with .Desc}}
 <meta name="description" content="{{.}}">

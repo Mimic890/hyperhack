@@ -87,6 +87,8 @@ type pageData struct {
 	Total int
 
 	Title, Text string // i18n keys for the error page
+
+	PrefetchAhead int // touch prefetch distance, from PREFETCH_AHEAD
 }
 
 // homeBlock is one main page block, ready for the template.
@@ -195,7 +197,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	p.css = append(css, themedChromaCSS()...)
 	p.cssV = versioned("/static/style.css", p.css)
 	p.scripts = map[string]script{}
-	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "theme.js", "media.js", "hover.js", "topbar.js", "pele.js", "diagram.js"} {
+	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "theme.js", "media.js", "hover.js", "topbar.js", "prefetch.js", "pele.js", "diagram.js"} {
 		b, err := webFS.ReadFile("web/static/" + name)
 		if err != nil {
 			panic(err)
@@ -345,14 +347,15 @@ func (p *pages) paginate(r *http.Request, d *pageData, posts []*content.Post, ba
 
 func (p *pages) data(r *http.Request) pageData {
 	d := pageData{
-		Lang:         p.cfg.DefaultLang,
-		Path:         r.URL.RequestURI(),
-		CSS:          p.cssV,
-		Site:         site{Name: p.cfg.SiteName, Links: content.Links{GitHub: p.cfg.GitHubURL}},
-		OGType:       "website",
-		Favicon:      "/favicon.ico",
-		JS:           []string{p.scripts["nav.js"].url, p.scripts["theme.js"].url, p.scripts["media.js"].url, p.scripts["hover.js"].url, p.scripts["topbar.js"].url, p.scripts["search.js"].url},
-		TransitionJS: p.scripts["transition.js"].url,
+		Lang:          p.cfg.DefaultLang,
+		Path:          r.URL.RequestURI(),
+		CSS:           p.cssV,
+		Site:          site{Name: p.cfg.SiteName, Links: content.Links{GitHub: p.cfg.GitHubURL}},
+		OGType:        "website",
+		Favicon:       "/favicon.ico",
+		JS:            []string{p.scripts["nav.js"].url, p.scripts["theme.js"].url, p.scripts["media.js"].url, p.scripts["hover.js"].url, p.scripts["topbar.js"].url, p.scripts["prefetch.js"].url, p.scripts["search.js"].url},
+		TransitionJS:  p.scripts["transition.js"].url,
+		PrefetchAhead: p.cfg.PrefetchAhead,
 	}
 	if p.cfg.DefaultOGImage != "" {
 		d.Image = p.abs(assetPath(p.cfg.DefaultOGImage))
@@ -385,8 +388,13 @@ func (p *pages) render(w http.ResponseWriter, status int, name string, d pageDat
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	// Prefetch on hover, so a click opens a page already in the cache.
+	// Prefetch on hover, so a click opens a page already in the cache. A page that a
+	// touch device fetched ahead is reused only if it may be stored: private to the
+	// reader, short lived, because pages carry the reader's theme and language.
 	w.Header().Set("Speculation-Rules", `"/speculation-rules.json"`)
+	if status == http.StatusOK && w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", "private, max-age=60")
+	}
 	w.WriteHeader(status)
 	_, _ = w.Write(buf.Bytes())
 }

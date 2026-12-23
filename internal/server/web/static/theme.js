@@ -6,13 +6,27 @@
   if (!form) return;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
-  const apply = (next) => {
+  const paint = (next) => {
     root.dataset.theme = next;
     const meta = document.querySelector('meta[name="color-scheme"]');
     if (meta) meta.setAttribute("content", next);
+  };
+
+  const apply = (next) => {
+    paint(next);
     const secure = location.protocol === "https:" ? "; Secure" : "";
     document.cookie = `theme=${next}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
   };
+
+  // A page that was prerendered before the theme changed must not show the old one.
+  const stored = () => {
+    const m = document.cookie.match(/(?:^|; )theme=(light|dark)/);
+    return m && m[1];
+  };
+  addEventListener("pagereveal", () => {
+    const t = stored();
+    if (t && root.dataset.theme && root.dataset.theme !== t) paint(t);
+  });
 
   const other = (next) => form.querySelector(next === "dark" ? ".to-light" : ".to-dark");
 

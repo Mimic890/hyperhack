@@ -56,7 +56,8 @@
   const view = hex(crypto.getRandomValues(new Uint8Array(16)));
   let first = true;
   let visibleMs = 0;
-  let since = document.visibilityState === "visible" ? performance.now() : null;
+  // A prerendered page is not a view yet: nothing is sent until it is shown.
+  let since = document.prerendering || document.visibilityState !== "visible" ? null : performance.now();
   let copies = 0;
   const depth = new Set();
   const outbound = [];
@@ -88,7 +89,7 @@
     return l === "ru" ? "ru" : "en";
   };
 
-  const context = { source: source(), device: device(), lang: lang(), theme: theme() }; // as at page load
+  let context; // taken at the first flush, after a prerendered page is shown
 
   if ("IntersectionObserver" in globalThis) {
     const io = new IntersectionObserver((entries) => {
@@ -309,6 +310,7 @@
   });
 
   const flush = () => {
+    if (document.prerendering) return;
     if (since !== null) {
       const now = performance.now();
       visibleMs += now - since;
@@ -318,7 +320,7 @@
     visibleMs -= time * 1000;
     if (!first && time === 0 && depth.size === 0 && outbound.length === 0 && copies === 0) return;
     const b = { slug, view, first, time: Math.min(time, 14400), depth: [...depth], outbound: outbound.splice(0), copies: Math.min(copies, 100) };
-    if (first) Object.assign(b, context);
+    if (first) Object.assign(b, context ??= { source: source(), device: device(), lang: lang(), theme: theme() });
     first = false;
     depth.clear();
     copies = 0;
@@ -327,6 +329,9 @@
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flush();
     else since = performance.now();
+  });
+  document.addEventListener("prerenderingchange", () => {
+    if (!document.prerendering && document.visibilityState === "visible" && since === null) since = performance.now();
   });
   addEventListener("pagehide", flush);
 })();

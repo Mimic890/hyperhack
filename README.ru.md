@@ -154,6 +154,7 @@ garage bucket allow --read --write example-blog --key obsidian
 | `POPULAR_DAYS` | `30` | «Популярное»: больше всего просмотров за последние N дней. Размер списка задаётся в `home.md`. |
 | `PAGE_SIZE` | `10` | Постов на странице на страницах тегов, а на главной — если в `home.md` не задан `limit`. |
 | `RSS_LIMIT` | `20` | Постов в `/rss.xml`. |
+| `PREFETCH_AHEAD` | `3` | На сенсорных экранах: сколько статей ниже видимых подгружать заранее. 0 отключает. |
 | `DEFAULT_OG_IMAGE` | пусто | Картинка превью ссылки для страниц и постов без `cover`. Файл внутри `assets/`, например `assets/og.png`. |
 | `INDEXNOW_KEY` | пусто | Включает пинги IndexNow (Bing, Яндекс). От 8 до 128 символов `a-z A-Z 0-9 -`. Отдаётся по адресу `/<key>.txt`. |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` или `error`. |

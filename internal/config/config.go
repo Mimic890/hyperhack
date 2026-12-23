@@ -69,6 +69,9 @@ type Config struct {
 	PageSize    int
 	RSSLimit    int
 
+	// PrefetchAhead is how many articles below the screen a touch device warms up in advance.
+	PrefetchAhead int
+
 	DefaultOGImage string
 	IndexNowKey    string
 
@@ -127,9 +130,10 @@ func Load(getenv func(string) string) (*Config, error) {
 		RateReindex: l.rate("RATE_LIMIT_REINDEX", "5/1m"),
 		RateSearch:  l.rate("RATE_LIMIT_SEARCH", "30/1m"),
 
-		PopularDays: l.int("POPULAR_DAYS", 30, 1, 3650),
-		PageSize:    l.int("PAGE_SIZE", 10, 1, 100),
-		RSSLimit:    l.int("RSS_LIMIT", 20, 1, 1000),
+		PopularDays:   l.int("POPULAR_DAYS", 30, 1, 3650),
+		PageSize:      l.int("PAGE_SIZE", 10, 1, 100),
+		RSSLimit:      l.int("RSS_LIMIT", 20, 1, 1000),
+		PrefetchAhead: l.int("PREFETCH_AHEAD", 3, 0, 20),
 
 		DefaultOGImage: l.asset("DEFAULT_OG_IMAGE"),
 		IndexNowKey:    l.match("INDEXNOW_KEY", indexNowKeyRe, "8–128 characters a-z, A-Z, 0-9 or -"),

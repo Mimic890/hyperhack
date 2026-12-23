@@ -554,6 +554,8 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   @view-transition { navigation: auto; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 280ms; }
   ::view-transition-old(.cover), ::view-transition-new(.cover) { height: 100%; object-fit: cover; overflow: clip; }
+  /* Ordinary pages swap at once; only the title and the cover of a list <-> post morph. */
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 
   /* Theme switch (theme.js): the new palette grows out of the pressed button. */
   :root.vt-theme::view-transition-old(root) { animation: none; }

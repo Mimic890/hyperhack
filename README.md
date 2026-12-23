@@ -154,6 +154,7 @@ All settings come from environment variables in `.env`. [.env.example](.env.exam
 | `POPULAR_DAYS` | `30` | "Popular": most views in the last N days. The list size is set in `home.md`. |
 | `PAGE_SIZE` | `10` | Posts per page on tag pages, and on the main page unless `home.md` sets `limit`. |
 | `RSS_LIMIT` | `20` | Posts in `/rss.xml`. |
+| `PREFETCH_AHEAD` | `3` | On touch screens, how many articles below the visible ones are loaded ahead. 0 turns it off. |
 | `DEFAULT_OG_IMAGE` | empty | Link preview image for pages and posts without `cover`. A file inside `assets/`, e.g. `assets/og.png`. |
 | `INDEXNOW_KEY` | empty | Turns on IndexNow pings (Bing, Yandex). 8 to 128 characters `a-z A-Z 0-9 -`. Served at `/<key>.txt`. |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
