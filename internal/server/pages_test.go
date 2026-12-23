@@ -214,9 +214,12 @@ func TestHomeBlocks(t *testing.T) {
 
 	t.Run("featured cover", func(t *testing.T) {
 		body := homeSite(t, "  - {type: featured}\n", tagged()).get("/").Body.String()
-		mustContain(t, body, `<picture>`, `<source media="(max-width: 640px)" srcset="data:image/gif;base64,`,
-			`<img src="/assets/c.png" srcset="/assets/c.png 480w, /assets/c.png 1600w" sizes="45vw" alt="" width="800" height="600" fetchpriority="high" decoding="async">`,
-			`</picture>`, `<div class="featured-head">`, `<span class="read">1 min read</span>`, "New post")
+		mustContain(t, body, `<picture>`,
+			`<img src="/assets/c.png" srcset="/assets/c.png 480w, /assets/c.png 1600w" sizes="(max-width: 640px) 140px, 45vw" alt="" width="800" height="600" fetchpriority="high" decoding="async">`,
+			`</picture>`, `<span>1 min read</span>`, "New post")
+		if strings.Contains(body, "featured-head") || strings.Contains(body, "data:image/gif") {
+			t.Error("featured card still has the head grid or the hidden cover placeholder")
+		}
 	})
 
 	t.Run("posts by year and limit", func(t *testing.T) {

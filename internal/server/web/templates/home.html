@@ -35,16 +35,13 @@
 {{- else if eq .Type "featured"}}{{with .Featured}}<article class="featured">
     {{- if .Cover}}
     <picture>
-      <source media="(max-width: 640px)" srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
-      <img src="{{thumb .Cover "l"}}" srcset="{{thumb .Cover "s"}} 480w, {{thumb .Cover "l"}} 1600w" sizes="45vw" alt=""{{if .CoverW}} width="{{.CoverW}}" height="{{.CoverH}}"{{end}} fetchpriority="high" decoding="async">
+      <img src="{{thumb .Cover "l"}}" srcset="{{thumb .Cover "s"}} 480w, {{thumb .Cover "l"}} 1600w" sizes="(max-width: 640px) 140px, 45vw" alt=""{{if .CoverW}} width="{{.CoverW}}" height="{{.CoverH}}"{{end}} fetchpriority="high" decoding="async">
     </picture>
     {{- end}}
     <div class="featured-body">
       <p class="label">{{t "new_post"}}</p>
-      <div class="featured-head">
-        <h2><a href="/posts/{{.Slug}}">{{.Title}}</a></h2>
-        <p class="meta">{{template "date" .Date}} <span class="read">{{t "min_read" "n" (minutes .Words)}}</span></p>
-      </div>
+      <h2><a href="/posts/{{.Slug}}">{{.Title}}</a></h2>
+      <p class="meta">{{template "date" .Date}} <span>{{t "min_read" "n" (minutes .Words)}}</span></p>
       {{- with .Description}}
       <p class="desc">{{.}}</p>
       {{- end}}
