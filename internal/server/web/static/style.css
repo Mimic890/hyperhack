@@ -166,10 +166,25 @@ svg.logo path { stroke: var(--bg); }
   position: fixed; inset: 0 0 0 auto; width: 60%; max-width: 320px; height: 100dvh; max-height: 100dvh;
   margin: 0; padding: 12px; border: 0; border-left: 1px solid var(--line);
   background: var(--bg); color: var(--text);
+  /* Closed state: parked off the right edge; the slide itself is in the motion block. */
+  transform: translateX(100%);
 }
-.drawer::backdrop { background: rgb(0 0 0 / 0.4); }
-.drawer ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.drawer a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 12px; color: var(--text); text-decoration: none; font-weight: 550; }
+.drawer:popover-open { transform: none; }
+@starting-style {
+  .drawer:popover-open { transform: translateX(100%); }
+}
+.drawer::backdrop { background: rgb(0 0 0 / 0.4); opacity: 0; }
+.drawer:popover-open::backdrop { opacity: 1; }
+@starting-style {
+  .drawer:popover-open::backdrop { opacity: 0; }
+}
+.drawer ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* Rows are boxes like the big search field, without the accent border on hover. */
+.drawer a {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--raise);
+  color: var(--text); text-decoration: none; font-weight: 550;
+}
 .drawer a svg { flex: none; }
 
 /* One theme button is shown: the one that switches away from the current theme. */
@@ -625,10 +640,9 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   /* Language menu. */
   .lang-menu:popover-open { animation: fade-in 120ms var(--ease-out); }
 
-  /* Drawer: slides in from the right; the bars fold into a cross. */
-  .drawer:popover-open { animation: drawer-in 220ms var(--ease-out); }
-  .drawer:popover-open::backdrop { animation: fade-in 120ms var(--ease-out); }
-  @keyframes drawer-in { from { transform: translateX(100%); } }
+  /* Drawer: slides in from the right and back out; the bars fold into a cross. */
+  .drawer { transition: transform 240ms var(--ease-out), overlay 240ms allow-discrete, display 240ms allow-discrete; }
+  .drawer::backdrop { transition: opacity 160ms var(--ease-out), overlay 240ms allow-discrete, display 240ms allow-discrete; }
   .bars > span { transition: transform 200ms var(--ease-out), opacity var(--fast); }
 }
 
