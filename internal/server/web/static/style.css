@@ -158,35 +158,6 @@ svg.logo path { stroke: var(--bg); }
 .tools .lang-menu button[aria-current="true"] { font-weight: 600; }
 .tools .lang-menu button[aria-current="true"]:not(:hover) { color: var(--uv); }
 
-/* Phone menu: a button in the bar and a drawer with the links the bar drops. */
-.tools .menu-btn { display: none; }
-.bars { display: inline-flex; flex-direction: column; justify-content: center; gap: 4px; width: 18px; height: 18px; }
-.bars > span { display: block; height: 2px; border-radius: 1px; background: currentColor; }
-.drawer {
-  position: fixed; inset: 0 0 0 auto; width: 60%; max-width: 320px; height: 100dvh; max-height: 100dvh;
-  margin: 0; padding: 12px; border: 0; border-left: 1px solid var(--line);
-  background: var(--bg); color: var(--text);
-  /* Closed state: parked off the right edge; the slide itself is in the motion block. */
-  transform: translateX(100%);
-}
-.drawer:popover-open { transform: none; }
-@starting-style {
-  .drawer:popover-open { transform: translateX(100%); }
-}
-.drawer::backdrop { background: rgb(0 0 0 / 0.4); opacity: 0; }
-.drawer:popover-open::backdrop { opacity: 1; }
-@starting-style {
-  .drawer:popover-open::backdrop { opacity: 0; }
-}
-.drawer ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-/* Rows are boxes like the big search field, without the accent border on hover. */
-.drawer a {
-  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--raise);
-  color: var(--text); text-decoration: none; font-weight: 550;
-}
-.drawer a svg { flex: none; }
-
 /* One theme button is shown: the one that switches away from the current theme. */
 .to-light { display: none !important; }
 :root[data-theme="dark"] .to-light { display: inline-flex !important; }
@@ -194,6 +165,18 @@ svg.logo path { stroke: var(--bg); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .to-light { display: inline-flex !important; }
   :root:not([data-theme="light"]) .to-dark { display: none !important; }
+}
+
+/* Footer: the site name and the links that used to sit in the top bar. */
+.foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
+  max-width: calc(1180px + 2 * var(--gutter)); margin: 0 auto; padding: 1.25rem var(--gutter) 2rem;
+}
+.foot-name { color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
+.foot-links { display: flex; align-items: center; gap: 0.25rem; }
+.foot-links a {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 12px; color: var(--muted); text-decoration: none;
 }
 
 main { max-width: calc(1180px + 2 * var(--gutter)); margin: 0 auto; padding: 2.5rem var(--gutter) 4rem; }
@@ -542,12 +525,6 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .featured .tags .tag, .post-head .tags .tag {
     min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; font-size: 0.9375rem;
   }
-  /* RSS and the social links move into the drawer; the menu button takes their place. */
-  .tools > a[href="/rss.xml"], .tools > a[rel~="me"] { display: none; }
-  .tools .menu-btn { display: inline-flex; }
-  body:has(.drawer:popover-open) .menu-btn .bars > span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
-  body:has(.drawer:popover-open) .menu-btn .bars > span:nth-child(2) { opacity: 0; }
-  body:has(.drawer:popover-open) .menu-btn .bars > span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
   /* Search palette takes the whole screen on a phone: no small window over the page. */
   .palette { inset: 0; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
   .palette-list { padding: 0.5rem 0.5rem 1rem; }
@@ -556,13 +533,12 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .search input { flex-basis: 100%; }
   /* With all three social links the top bar still fits 375px: icon buttons narrow to 36px, still above the 24px target minimum. */
   .tools .icon, .tools .search-field { min-width: 36px; padding: 0; }
-  .tools .menu-btn { min-width: 44px; }
 }
 /* Hover only on devices with a real pointer, so a tap on a phone leaves no sticky state. */
 @media (hover: hover) and (pointer: fine) {
   a:hover { text-decoration-thickness: 2px; }
   .brand:hover span { text-decoration: underline; text-underline-offset: 0.2em; }
-  .tools button:hover, .tools .icon:hover { color: var(--text); background: var(--uv-soft); }
+  .tools button:hover, .tools .icon:hover, .foot-links a:hover { color: var(--text); background: var(--uv-soft); }
   .tools .search-field:hover { color: var(--text); border-color: var(--uv); }
   .featured h2 a:hover, .row h3 a:hover, .card h2 a:hover { color: var(--uv); }
   .tag:hover { border-color: var(--uv); }
@@ -576,7 +552,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .error a:hover { border-color: var(--uv); background: var(--uv-soft); }
   /* Press colour: not motion, so it stays with reduced motion on. Mouse only: after a tap a
      touch browser keeps :active and the tint would stay on the button. */
-  .tools button:active, .tools .icon:active, .tools .search-field:active, .tag:active, .copy:active, .search button:active, .palette-close:active { background-color: var(--uv-soft); color: var(--text); }
+  .tools button:active, .tools .icon:active, .tools .search-field:active, .foot-links a:active, .tag:active, .copy:active, .search button:active, .palette-close:active { background-color: var(--uv-soft); color: var(--text); }
   .tag:active, .post-card:active { border-color: var(--uv); }
 }
 
@@ -591,11 +567,11 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   html { scroll-behavior: smooth; }
 
   /* Answer a click: buttons, pills and cards dip a little, colours ease in and out. */
-  .tools button, .tools .icon, .tools .search-field, .tag, .post-card, .pager a, .search button, .copy, .toc a, .row h3 a, .card h2 a, .featured h2 a, .brand span, .toc-details summary, .error a {
+  .tools button, .tools .icon, .tools .search-field, .foot-links a, .tag, .post-card, .pager a, .search button, .copy, .toc a, .row h3 a, .card h2 a, .featured h2 a, .brand span, .toc-details summary, .error a {
     transition: transform 90ms var(--ease-out), color var(--fast) ease, background-color var(--fast) ease, border-color var(--fast) ease;
   }
   @media (hover: hover) and (pointer: fine) {
-    .tools button:active, .tools .icon:active, .tools .search-field:active, .error a:active { transform: scale(0.92); }
+    .tools button:active, .tools .icon:active, .tools .search-field:active, .foot-links a:active, .error a:active { transform: scale(0.92); }
     .tag:active, .copy:active, .search button:active, .pager a:active { transform: scale(0.94); }
     .post-card:active { transform: scale(0.985); }
   }
@@ -654,10 +630,6 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   /* Language menu. */
   .lang-menu:popover-open { animation: fade-in 120ms var(--ease-out); }
 
-  /* Drawer: slides in from the right and back out; the bars fold into a cross. */
-  .drawer { transition: transform 240ms var(--ease-out), overlay 240ms allow-discrete, display 240ms allow-discrete; }
-  .drawer::backdrop { transition: opacity 160ms var(--ease-out), overlay 240ms allow-discrete, display 240ms allow-discrete; }
-  .bars > span { transition: transform 200ms var(--ease-out), opacity var(--fast); }
 }
 
 /* Code highlighting (chroma) is appended below at startup. */

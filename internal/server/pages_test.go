@@ -260,9 +260,6 @@ func TestHomeBlocks(t *testing.T) {
 		body := s.get("/").Body.String()
 		inOrder(t, body, `<section class="popular"`, `<li><a href="/posts/pa">PA</a><p class="meta">`,
 			`<span class="sr">Views</span>7</span>`, `<span class="sr">Like</span>2</span>`, `<span class="sr">Dislike</span>1</span>`)
-		if strings.Contains(body[strings.Index(body, `<section class="popular"`):], `href="/rss.xml"`) {
-			t.Error("popular block repeats the RSS link of the top bar")
-		}
 		if strings.Contains(body, `href="/posts/pb"`) || strings.Contains(body, "gone") {
 			t.Error("popular limit ignored or a removed post shown")
 		}
@@ -319,7 +316,9 @@ func TestTopBarSearch(t *testing.T) {
 		}
 	}
 	home := s.get("/").Body.String()
-	order(home, `<a class="search-field" href="/search"`, "Search posts", "Ctrl K", `name="theme"`, `href="/rss.xml"`, `href="https://github.com/example"`, `popovertarget="lang-menu"`)
+	order(home, `<a class="search-field" href="/search"`, "Search posts", "Ctrl K", `name="theme"`, `popovertarget="lang-menu"`)
+	// RSS and the social links live in the footer, after the page content.
+	order(home, `</main>`, `<footer class="foot"`, `<a href="https://github.com/example" rel="noopener noreferrer me"`, `<a href="/rss.xml"`)
 	if page2 := s.get("/?page=2").Body.String(); !strings.Contains(page2, `class="search-field"`) {
 		t.Error("page 2 of the main page has no search field")
 	}
@@ -590,8 +589,8 @@ func TestSocialLinks(t *testing.T) {
 	ix.Links = content.Links{X: "https://x.com/example", Telegram: "https://t.me/example"}
 	body = s.get("/").Body.String()
 	at := 0
-	for _, w := range []string{`href="/rss.xml"`, `<a class="icon" href="https://t.me/example" rel="noopener noreferrer me" title="Telegram" aria-label="Telegram">`,
-		`<a class="icon" href="https://x.com/example" rel="noopener noreferrer me" title="X" aria-label="X">`, `class="lang-toggle"`} {
+	for _, w := range []string{`class="lang-toggle"`, `<a href="https://t.me/example" rel="noopener noreferrer me" title="Telegram" aria-label="Telegram">`,
+		`<a href="https://x.com/example" rel="noopener noreferrer me" title="X" aria-label="X">`, `<a href="/rss.xml" title="RSS feed" aria-label="RSS feed">`} {
 		i := strings.Index(body[at:], w)
 		if i < 0 {
 			t.Fatalf("missing or out of order: %s", w)
