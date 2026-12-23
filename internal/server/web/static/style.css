@@ -557,7 +557,6 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 .has-hover .tools button:hover, .has-hover .tools .icon:hover, .has-hover .foot-links a:hover { color: var(--text); background: var(--uv-soft); transform: translateY(-1px); }
 .has-hover .tools .search-field:hover { color: var(--text); border-color: var(--uv); }
 .has-hover .featured:hover, .has-hover .post-card:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgb(0 0 0 / 0.16); }
-.has-hover .featured h2 a:hover, .has-hover .row h3 a:hover, .has-hover .card h2 a:hover { color: var(--uv); }
 .has-hover .tag:hover { border-color: var(--uv); background: var(--uv-soft); }
 .has-hover .toc a:hover { color: var(--text); }
 .has-hover .prose > h2:hover::before, .has-hover .prose > h3:hover::before { opacity: 1; }
@@ -585,6 +584,13 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 .card h2 a, .featured h2 a, .toc-details summary, .palette-close, .lang-toggle, a, .row::before {
   transition: transform 240ms var(--ease-out), color 180ms ease, background-color 180ms ease,
     border-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease, text-decoration-color 180ms ease;
+}
+/* Cards and controls lean away from the pointer and drag behind it (hover.js); the slow
+   transform transition is what makes the follow viscous. */
+.featured, .row, .card, .post-card, .tools button, .tools .icon, .tools .search-field, .foot-links a,
+.tag, .pager a, .search button, .copy, .vote, .to-top, .error a, .brand {
+  transition: transform 480ms cubic-bezier(0.22, 0.61, 0.36, 1), color 180ms ease,
+    background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 .tools button:active, .tools .icon:active, .tools .search-field:active, .foot-links a:active,
 .tag:active, .copy:active, .search button:active, .pager a:active, .post-card:active,
