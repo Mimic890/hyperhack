@@ -85,6 +85,9 @@ html { scrollbar-color: color-mix(in srgb, var(--text) 25%, transparent) transpa
 .media { opacity: 0; }
 .media.in { opacity: 1; }
 
+/* Theme wave without View Transitions: theme.js adds this disc and animates its clip-path. */
+.theme-wave { position: fixed; inset: 0; z-index: 30; pointer-events: none; background: var(--wave-bg); }
+
 /* Loading bar for a slow navigation; nav.js adds it only after a short wait. */
 .nav-bar { position: fixed; inset: 0 0 auto; height: 2px; z-index: 20; background: var(--uv); transform-origin: 0 50%; pointer-events: none; }
 
@@ -592,11 +595,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
     from { clip-path: circle(0 at var(--vt-x) var(--vt-y)); }
     to { clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y)); }
   }
-  /* Fallback without View Transitions (theme.js adds the disc). */
-  .theme-wave {
-    position: fixed; inset: 0; z-index: 30; pointer-events: none; background: var(--wave-bg);
-    animation: theme-reveal 480ms cubic-bezier(0.4, 0, 0.2, 1) both;
-  }
+
 
   .media { transition: opacity var(--fast) ease; }
   .to-top { transition: opacity var(--fast) ease, visibility var(--fast), transform var(--press) var(--ease-out), color var(--fast) ease, border-color var(--fast) ease; }

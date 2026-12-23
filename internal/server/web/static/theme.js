@@ -35,8 +35,9 @@
     if (b && b.offsetParent !== null) b.focus({ preventScroll: true });
   };
 
-  // Browsers without View Transitions: an opaque disc in the new background colour grows
-  // from the button, then the theme flips under it.
+  // No View Transitions, or the system asks for less motion (the view-transition rules
+  // live inside the reduced-motion query): an opaque disc in the new background colour
+  // grows from the button through the Web Animations API, then the theme flips under it.
   const disc = (next, x, y, r) => {
     const had = root.hasAttribute("data-theme");
     const was = root.dataset.theme;
@@ -48,38 +49,34 @@
     el.className = "theme-wave";
     el.setAttribute("aria-hidden", "true");
     el.style.setProperty("--wave-bg", bg);
-    root.style.setProperty("--vt-x", x + "px");
-    root.style.setProperty("--vt-y", y + "px");
-    root.style.setProperty("--vt-r", r + "px");
     document.body.append(el);
     const done = () => {
       el.remove();
-      root.style.removeProperty("--vt-x");
-      root.style.removeProperty("--vt-y");
-      root.style.removeProperty("--vt-r");
+      finish(next);
     };
-    el.addEventListener("animationend", () => {
+    if (typeof el.animate !== "function") {
       apply(next);
       done();
-      finish(next);
-    }, { once: true });
-    // No animation at all (an old engine): never leave the disc behind.
-    setTimeout(() => {
-      if (!el.isConnected) return;
-      if (root.dataset.theme !== next) apply(next);
+      return;
+    }
+    const anim = el.animate(
+      [{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${r}px at ${x}px ${y}px)` }],
+      { duration: 480, easing: "cubic-bezier(0.4, 0, 0.2, 1)" },
+    );
+    const flip = () => {
+      apply(next);
       done();
-      finish(next);
+    };
+    anim.finished.then(flip, flip);
+    // Never leave the disc behind if something cancels the animation.
+    setTimeout(() => {
+      if (el.isConnected) flip();
     }, 900);
   };
 
   const swap = (next, x, y) => {
-    if (reduce.matches) {
-      apply(next);
-      finish(next);
-      return;
-    }
     const r = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
-    if (typeof document.startViewTransition !== "function") {
+    if (reduce.matches || typeof document.startViewTransition !== "function") {
       disc(next, x, y, r);
       return;
     }
