@@ -30,20 +30,62 @@
 
   const other = (next) => form.querySelector(next === "dark" ? ".to-light" : ".to-dark");
 
-  const swap = (btn, next, x, y) => {
-    const focus = () => {
-      const b = other(next);
-      if (b && b.offsetParent !== null) b.focus({ preventScroll: true });
-    };
-    if (reduce.matches || typeof document.startViewTransition !== "function") {
-      apply(next);
-      focus();
-      return;
-    }
-    const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const finish = (next) => {
+    const b = other(next);
+    if (b && b.offsetParent !== null) b.focus({ preventScroll: true });
+  };
+
+  // Browsers without View Transitions: an opaque disc in the new background colour grows
+  // from the button, then the theme flips under it.
+  const disc = (next, x, y, r) => {
+    const had = root.hasAttribute("data-theme");
+    const was = root.dataset.theme;
+    root.dataset.theme = next;
+    const bg = getComputedStyle(root).getPropertyValue("--bg").trim() || getComputedStyle(root).backgroundColor;
+    if (had) root.dataset.theme = was;
+    else delete root.dataset.theme;
+    const el = document.createElement("div");
+    el.className = "theme-wave";
+    el.setAttribute("aria-hidden", "true");
+    el.style.setProperty("--wave-bg", bg);
     root.style.setProperty("--vt-x", x + "px");
     root.style.setProperty("--vt-y", y + "px");
-    root.style.setProperty("--vt-r", Math.ceil(r) + "px");
+    root.style.setProperty("--vt-r", r + "px");
+    document.body.append(el);
+    const done = () => {
+      el.remove();
+      root.style.removeProperty("--vt-x");
+      root.style.removeProperty("--vt-y");
+      root.style.removeProperty("--vt-r");
+    };
+    el.addEventListener("animationend", () => {
+      apply(next);
+      done();
+      finish(next);
+    }, { once: true });
+    // No animation at all (an old engine): never leave the disc behind.
+    setTimeout(() => {
+      if (!el.isConnected) return;
+      if (root.dataset.theme !== next) apply(next);
+      done();
+      finish(next);
+    }, 900);
+  };
+
+  const swap = (next, x, y) => {
+    if (reduce.matches) {
+      apply(next);
+      finish(next);
+      return;
+    }
+    const r = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
+    if (typeof document.startViewTransition !== "function") {
+      disc(next, x, y, r);
+      return;
+    }
+    root.style.setProperty("--vt-x", x + "px");
+    root.style.setProperty("--vt-y", y + "px");
+    root.style.setProperty("--vt-r", r + "px");
     root.classList.add("vt-theme");
     const vt = document.startViewTransition(() => apply(next));
     const done = () => {
@@ -51,7 +93,7 @@
       root.style.removeProperty("--vt-x");
       root.style.removeProperty("--vt-y");
       root.style.removeProperty("--vt-r");
-      focus();
+      finish(next);
     };
     vt.finished.then(done, done);
   };
@@ -64,6 +106,6 @@
     const rect = btn.getBoundingClientRect();
     const x = e.detail ? e.clientX : rect.left + rect.width / 2;
     const y = e.detail ? e.clientY : rect.top + rect.height / 2;
-    swap(btn, next, x, y);
+    swap(next, x, y);
   });
 })();

@@ -592,6 +592,11 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
     from { clip-path: circle(0 at var(--vt-x) var(--vt-y)); }
     to { clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y)); }
   }
+  /* Fallback without View Transitions (theme.js adds the disc). */
+  .theme-wave {
+    position: fixed; inset: 0; z-index: 30; pointer-events: none; background: var(--wave-bg);
+    animation: theme-reveal 480ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
 
   .media { transition: opacity var(--fast) ease; }
   .to-top { transition: opacity var(--fast) ease, visibility var(--fast), transform var(--press) var(--ease-out), color var(--fast) ease, border-color var(--fast) ease; }
