@@ -221,10 +221,11 @@ main > .home { max-width: none; }
   border: 1px solid var(--line);
   background: var(--raise);
 }
-/* The cover fills the right side of the card from edge to edge; on a phone it is a
-   narrower picture, still flush to the card edges, see the max-width: 640px block. */
-.featured picture { order: 2; flex: none; width: 45%; align-self: stretch; }
-.featured img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--raise); }
+/* The cover fills the right side of the card from edge to edge. The picture is not a
+   box of its own: the image itself is the flex item, so on a phone it can size from the
+   photo's own proportions while still stretching to the card height. */
+.featured picture { display: contents; }
+.featured img { display: block; order: 2; flex: none; width: 45%; align-self: stretch; object-fit: cover; background: var(--raise); }
 .featured-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 28px 32px; }
 .featured .label { margin: 0 0 0.25rem; color: var(--ember); font-size: 0.875rem; font-weight: 600; }
 .featured h2 { margin: 0; font-size: 2.375rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; text-wrap: balance; }
@@ -522,10 +523,11 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .row > div { grid-column: 1 / -1; grid-row: 2; }
   .row .read { justify-self: end; }
   .pager { gap: 0.5rem; font-size: 0.9375rem; }
-  /* Featured post on a phone: a filled card with the cover flush to its right edge,
-     the same way the desktop card has it; only the text keeps the padding. */
+  /* Featured post on a phone: a filled card with the cover flush to its right edge.
+     The cover keeps the photo's proportions at the height of the card and only gets
+     narrower (cropped a little) when the text beside it would not fit. */
   .featured { gap: 0; padding: 0; border: 0; background: var(--uv-soft); }
-  .featured picture { width: 34%; min-width: 110px; max-width: 150px; border-radius: 0; }
+  .featured img { width: auto; max-width: 45%; }
   .featured h2 { font-size: 1.875rem; }
   .featured-body { display: block; padding: 16px; }
   /* RSS and the social links move into the drawer; the menu button takes their place. */
