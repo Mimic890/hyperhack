@@ -525,7 +525,7 @@ Vote cookies (`vid`) are random and do not depend on any secret.
 
 ## Upgrading
 
-Versions are listed under [tags](https://github.com/Mimic890/hyperhack/tags). Release `v0.3.17` is image `ghcr.io/mimic890/hyperhack:0.3.17`.
+Versions are listed under [tags](https://github.com/Mimic890/hyperhack/tags). Release `v0.3.18` is image `ghcr.io/mimic890/hyperhack:0.3.18`.
 
 1. Back up `data/` (see [Backups](#backups)).
 2. In `docker-compose.yml`, set the new tag in `image:`. If you have not changed the file, you can download it again from `main` instead: it pins the latest release.
