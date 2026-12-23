@@ -434,7 +434,7 @@ example.com {
 
 ### TRUSTED_PROXIES
 
-Behind Caddy the service sees Caddy's address, not the reader's. Without `TRUSTED_PROXIES`, every reader shares one rate limit and one visitor hash. With it, the service reads the client IP from `X-Forwarded-For`.
+Behind Caddy the service sees Caddy's address, not the reader's. Without `TRUSTED_PROXIES`, every reader shares one rate limit and one visitor hash. With it, the service reads the client IP from `X-Forwarded-For`. If the variable is empty and a request carries `X-Forwarded-For`, the service logs one WARN at startup of that request, so the mistake is visible in the logs.
 
 With Caddy on the host and the port published on `127.0.0.1:8080`, requests reach the container from the Docker network gateway. Find it with:
 

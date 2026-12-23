@@ -1,12 +1,15 @@
 package server
 
 import (
+	"bytes"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/Mimic890/hyperhack/internal/content"
@@ -56,6 +59,41 @@ func TestPanicRecovery(t *testing.T) {
 	body, _ := io.ReadAll(rec.Body)
 	if rec.Code != http.StatusInternalServerError || string(body) != "Internal Server Error\n" {
 		t.Errorf("got %d %q", rec.Code, body)
+	}
+}
+
+// TestTrustedProxiesWarning: without TRUSTED_PROXIES the first request that carries
+// X-Forwarded-For logs one WARN; with it set, or without the header, nothing is logged.
+func TestTrustedProxiesWarning(t *testing.T) {
+	var buf bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&buf, nil))
+	cfg := testConfig()
+	if len(cfg.TrustedProxies) != 0 {
+		t.Fatalf("testConfig has TrustedProxies = %v", cfg.TrustedProxies)
+	}
+	h := New(log, cfg, testDeps(t, func() *content.Index { return nil }))
+	do(h, "GET", "/healthz")
+	if strings.Contains(buf.String(), "TRUSTED_PROXIES is empty") {
+		t.Error("warned on a request without X-Forwarded-For")
+	}
+	for range 2 {
+		rec := httptest.NewRecorder()
+		r := httptest.NewRequest("GET", "/healthz", nil)
+		r.Header.Set("X-Forwarded-For", "203.0.113.9")
+		h.ServeHTTP(rec, r)
+	}
+	if n := strings.Count(buf.String(), "TRUSTED_PROXIES is empty"); n != 1 {
+		t.Errorf("warnings = %d, want 1", n)
+	}
+	buf.Reset()
+	cfg.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("127.0.0.1/8")}
+	h = New(log, cfg, testDeps(t, func() *content.Index { return nil }))
+	rec := httptest.NewRecorder()
+	r := httptest.NewRequest("GET", "/healthz", nil)
+	r.Header.Set("X-Forwarded-For", "203.0.113.9")
+	h.ServeHTTP(rec, r)
+	if strings.Contains(buf.String(), "TRUSTED_PROXIES is empty") {
+		t.Error("warned with TRUSTED_PROXIES set")
 	}
 }
 

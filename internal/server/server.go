@@ -86,6 +86,19 @@ func New(log *slog.Logger, cfg *config.Config, d Deps) http.Handler {
 			mux.ServeHTTP(w, r)
 		})
 	}
+	if len(cfg.TrustedProxies) == 0 {
+		// Behind a proxy nobody trusts, every reader looks like the proxy: one client
+		// spends the shared rate limits and the visitor hash. Warn once, on the first
+		// request that carries X-Forwarded-For.
+		var warned atomic.Bool
+		inner := root
+		root = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if len(r.Header.Values("X-Forwarded-For")) > 0 && warned.CompareAndSwap(false, true) {
+				p.log.Warn("TRUSTED_PROXIES is empty: X-Forwarded-For is ignored, all clients share one address, rate limits and visitor hash")
+			}
+			inner.ServeHTTP(w, r)
+		})
+	}
 	return middleware(p.log, p.metrics, root)
 }
 
