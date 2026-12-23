@@ -4,7 +4,7 @@
 // inline styles).
 (() => {
   if (!document.documentElement.classList.contains("has-hover")) return;
-  const SEL = ".featured, .row, .card, .post-card, .tools button, .tools .icon, .tools .search-field, .foot-links a, .tag, .pager a, .search button, .copy, .vote, .to-top, .error a, .brand";
+  const SEL = ".featured, .row, .card, .post-card, .tools button, .tools .icon, .tools .search-field, .foot-links a, .tag, .pager a, .search button, .copy, .vote, .to-top, .error a";
   const CARD = ".featured, .row, .card";
   let active = null, at = null, queued = false, held = null;
 

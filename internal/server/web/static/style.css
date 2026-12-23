@@ -485,8 +485,15 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 }
 
 /* Cards below the votes. */
-.post-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 1.5rem; }
-.post-card { display: flex; flex-direction: column; justify-content: center; min-height: 64px; padding: 12px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--raise); color: var(--text); text-decoration: none; }
+.post-nav { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 1.5rem; }
+.post-card { display: flex; flex: 1 1 240px; flex-direction: column; justify-content: center; min-height: 64px; padding: 12px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--raise); color: var(--text); text-decoration: none; }
+/* "All posts": a compact button next to the previous post, not a half-empty card. */
+.post-card.all {
+  flex: 0 0 auto; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 16px; border-radius: 12px; font-weight: 600;
+}
+.post-card.all svg { flex: none; color: var(--muted); }
+.has-hover .post-card.all:hover svg { color: var(--uv); }
 .post-card .label { color: var(--muted); font-size: 0.875rem; }
 .post-card strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-weight: 600; line-height: 1.3; }
 
@@ -519,7 +526,9 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .search-field span, .search-field kbd { display: none; }
   .banner { height: 260px; }
   .post-head h1 { font-size: 2.125rem; }
-  .post-nav { grid-template-columns: 1fr; }
+  .post-nav { gap: 10px; }
+  .post-card { flex: 1 1 100%; }
+  .post-card.all { flex: 0 0 auto; }
   .votes-question { flex-basis: 100%; } /* the buttons and Share then share one row */
   .intro h1, .intro h2 { font-size: 2.125rem; }
   .row { grid-template-columns: auto 1fr; }
@@ -553,7 +562,6 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
    pad), not on a phone, so a tap never leaves a hover state stuck. A small lift plus a
    soft shadow on cards, a tint on buttons. */
 .has-hover a:hover { text-decoration-thickness: 2px; }
-.has-hover .brand:hover span { text-decoration: underline; text-underline-offset: 0.2em; }
 .has-hover .tools button:hover, .has-hover .tools .icon:hover, .has-hover .foot-links a:hover { color: var(--text); background: var(--uv-soft); transform: translateY(-1px); }
 .has-hover .tools .search-field:hover { color: var(--text); border-color: var(--uv); }
 .has-hover .featured:hover, .has-hover .post-card:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgb(0 0 0 / 0.16); }
@@ -574,13 +582,14 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 .has-hover .tools button:active, .has-hover .tools .icon:active, .has-hover .tools .search-field:active, .has-hover .foot-links a:active, .has-hover .error a:active { transform: scale(0.92); }
 .has-hover .tag:active, .has-hover .copy:active, .has-hover .search button:active, .has-hover .pager a:active, .has-hover .vote:active { transform: scale(0.95); }
 .has-hover .post-card:active { transform: scale(0.985); }
+.has-hover .brand:active { transform: scale(0.97); }
 .has-hover .featured:active { transform: scale(0.995); }
 
 /* Interactions: hover and press feedback runs on every machine, also with reduced motion
    on - it is short, user-initiated and shows what can be clicked. A press lands in 90 ms
    and springs back in 240 ms; a hover colour eases in over 180 ms. */
 .tools button, .tools .icon, .tools .search-field, .foot-links a, .tag, .post-card, .pager a,
-.search button, .copy, .vote, .to-top, .error a, .featured, .brand span, .toc a, .row h3 a,
+.search button, .copy, .vote, .to-top, .error a, .featured, .brand, .brand span, .toc a, .row h3 a,
 .card h2 a, .featured h2 a, .toc-details summary, .palette-close, .lang-toggle, a, .row::before {
   transition: transform 240ms var(--ease-out), color 180ms ease, background-color 180ms ease,
     border-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease, text-decoration-color 180ms ease;
@@ -588,7 +597,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 /* Cards and controls lean away from the pointer and drag behind it (hover.js); the slow
    transform transition is what makes the follow viscous. */
 .featured, .row, .card, .post-card, .tools button, .tools .icon, .tools .search-field, .foot-links a,
-.tag, .pager a, .search button, .copy, .vote, .to-top, .error a, .brand {
+.tag, .pager a, .search button, .copy, .vote, .to-top, .error a {
   transition: transform 480ms cubic-bezier(0.22, 0.61, 0.36, 1), color 180ms ease,
     background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }

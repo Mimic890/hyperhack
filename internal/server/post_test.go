@@ -59,7 +59,7 @@ func TestPostLayout(t *testing.T) {
 			`Was this post helpful?`, `data-vote="like"`, `data-vote="dislike"`, `role="status"`,
 			`<button type="button" class="vote share" aria-label="Share" title="Share" hidden><svg`, `</footer>`,
 			`<a class="post-card" href="/posts/plain"><span class="label">Previous post</span><strong lang="ru">Plain</strong></a>`,
-			`<a class="post-card" href="/"><strong>All posts</strong></a>`,
+			`<a class="post-card all" href="/"><svg viewBox="0 0 24 24"`, `<strong>All posts</strong></a>`,
 			`<nav class="toc toc-side" lang="en" aria-label="Contents">`,
 		)
 		const items = `<ul><li class="l2"><a href="#one-two">One &amp; two</a></li><li class="l3"><a href="#sub">Sub</a></li><li class="l4"><a href="#deep">Deep</a></li></ul>`
