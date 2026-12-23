@@ -569,6 +569,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 .has-hover .toc a:hover { color: var(--text); }
 .has-hover .prose > h2:hover::before, .has-hover .prose > h3:hover::before { opacity: 1; }
 .has-hover .copy:hover, .has-hover .vote:hover:not(:disabled) { color: var(--text); background: var(--uv-soft); }
+.has-hover .vote:hover:not(:disabled) { border-color: var(--uv); }
 .has-hover .post-card:hover { border-color: var(--uv); }
 .has-hover .row:hover::before { opacity: 1; }
 .has-hover .pager a:hover { color: var(--uv); }
