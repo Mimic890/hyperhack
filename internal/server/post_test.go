@@ -56,10 +56,11 @@ func TestPostLayout(t *testing.T) {
 			`<div class="prose">`, `<h2 id="one-two">`,
 			`<blockquote class="callout callout-tip"><p class="callout-title">Hint</p>`,
 			`<div class="code-block"><div class="code-head" data-lang="go"></div>`,
+			`<a class="post-card all" href="/"><svg viewBox="0 0 24 24"`, `<strong>All posts</strong></a>`,
 			`Was this post helpful?`, `data-vote="like"`, `data-vote="dislike"`, `role="status"`,
 			`<button type="button" class="vote share" aria-label="Share" title="Share" hidden><svg`, `</footer>`,
+			`<nav class="post-nav" lang="en" aria-label="More posts">`,
 			`<a class="post-card" href="/posts/plain"><span class="label">Previous post</span><strong lang="ru">Plain</strong></a>`,
-			`<a class="post-card all" href="/"><svg viewBox="0 0 24 24"`, `<strong>All posts</strong></a>`,
 			`<nav class="toc toc-side" lang="en" aria-label="Contents">`,
 		)
 		const items = `<ul><li class="l2"><a href="#one-two">One &amp; two</a></li><li class="l3"><a href="#sub">Sub</a></li><li class="l4"><a href="#deep">Deep</a></li></ul>`

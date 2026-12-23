@@ -475,7 +475,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 .votes[aria-busy="true"] .vote { opacity: 0.6; }
 .vote-status { margin: 0; }
 .votes-question { margin-right: 0.25rem; font-weight: 600; }
-.share { margin-left: auto; justify-content: center; width: 44px; padding: 0; }
+.share { justify-content: center; width: 44px; padding: 0; }
 .share[hidden] { display: none; }
 .share.done { color: var(--text); }
 .share.done svg { display: none; }
@@ -529,7 +529,11 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .post-nav { gap: 10px; }
   .post-card { flex: 1 1 100%; }
   .post-card.all { flex: 0 0 auto; }
-  .votes-question { flex-basis: 100%; } /* the buttons and Share then share one row */
+  .votes-question { flex-basis: 100%; order: -1; } /* the buttons share one row under the question */
+  .votes { gap: 0.375rem; }
+  .votes .post-card.all { padding: 0 10px; gap: 6px; font-size: 0.875rem; }
+  .votes .post-card.all svg { width: 16px; height: 16px; }
+  .votes .vote { padding: 0 0.65rem; }
   .intro h1, .intro h2 { font-size: 2.125rem; }
   .row { grid-template-columns: auto 1fr; }
   .row > div { grid-column: 1 / -1; grid-row: 2; }
