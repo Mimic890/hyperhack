@@ -543,7 +543,7 @@ Cookie голосов (`vid`) случайные и не зависят ни о�
 
 ## Разработка
 
-Go 1.27 (`toolchain go1.27.3`).
+Go 1.27 (`toolchain go1.27.5`).
 
 ```sh
 set -a; . ./.env; set +a

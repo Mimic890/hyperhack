@@ -543,7 +543,7 @@ To roll back, set the old tag and run `docker compose up -d`. If the old version
 
 ## Development
 
-Go 1.27 (`toolchain go1.27.3`).
+Go 1.27 (`toolchain go1.27.5`).
 
 ```sh
 set -a; . ./.env; set +a

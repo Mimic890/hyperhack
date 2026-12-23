@@ -16,7 +16,7 @@
 
 ## Stack
 
-- Go 1.27 (`go 1.27`, `toolchain go1.27.3` in `go.mod`). Check go.dev/dl for a newer patch before starting.
+- Go 1.27 (`go 1.27`, `toolchain go1.27.5` in `go.mod`). Check go.dev/dl for a newer patch before starting.
 - Standard library first. Add a dependency only when the SPEC names it or the stdlib cannot do the job in a reasonable amount of code.
 - Pin every dependency version. Verify that a package exists and is maintained before adding it.
 
