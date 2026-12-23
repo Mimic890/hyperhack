@@ -508,9 +508,9 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 
 @media (max-width: 640px) {
   :root { --gutter: 16px; }
-  /* One row at 375px: the logo stays, the site name is in the link's aria-label. */
+  /* One row at 375px: the logo and the site name on the left, the tools on the right. */
   .topbar { gap: 0.5rem; }
-  .brand span { display: none; }
+  .brand { gap: 0.4rem; font-size: 1.125rem; }
   .tools, .prefs { gap: 0; }
   .tools .search-field { justify-content: center; width: auto; min-width: 44px; margin: 0; padding: 0; border: 0; background: transparent; }
   .search-field span, .search-field kbd { display: none; }
