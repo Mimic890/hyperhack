@@ -330,6 +330,16 @@ func TestTopBarSearch(t *testing.T) {
 	}
 }
 
+func TestThemeScript(t *testing.T) {
+	s := newSite(t, testConfig(), testIndex(1))
+	for _, path := range []string{"/", "/posts/post-a", "/search"} {
+		mustContain(t, s.get(path).Body.String(), `src="/static/theme.js?v=`)
+	}
+	if rec := s.get("/static/theme.js"); rec.Code != 200 || rec.Header().Get("Content-Type") != "text/javascript; charset=utf-8" {
+		t.Errorf("theme.js = %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+}
+
 func TestCookies(t *testing.T) {
 	s := newSite(t, testConfig(), testIndex(1))
 	body := s.get("/", &http.Cookie{Name: "lang", Value: "ru"}, &http.Cookie{Name: "theme", Value: "dark"}).Body.String()
@@ -379,12 +389,16 @@ func TestPrefs(t *testing.T) {
 		t.Fatalf("prefs = %d %s", rec.Code, rec.Header().Get("Location"))
 	}
 	c := rec.Header().Get("Set-Cookie")
-	for _, want := range []string{"theme=dark", "Path=/", "Max-Age=31536000", "HttpOnly", "Secure", "SameSite=Lax"} {
+	for _, want := range []string{"theme=dark", "Path=/", "Max-Age=31536000", "Secure", "SameSite=Lax"} {
 		if !strings.Contains(c, want) {
 			t.Errorf("cookie %q missing %s", c, want)
 		}
 	}
-	if rec := post(url.Values{"lang": {"ru"}}); rec.Header().Get("Location") != "/" || !strings.Contains(rec.Header().Get("Set-Cookie"), "lang=ru") {
+	// theme.js switches the theme in place and writes this cookie itself.
+	if strings.Contains(c, "HttpOnly") {
+		t.Errorf("theme cookie must be readable from JS: %q", c)
+	}
+	if rec := post(url.Values{"lang": {"ru"}}); rec.Header().Get("Location") != "/" || !strings.Contains(rec.Header().Get("Set-Cookie"), "lang=ru") || !strings.Contains(rec.Header().Get("Set-Cookie"), "HttpOnly") {
 		t.Errorf("lang prefs = %v", rec.Header())
 	}
 	for _, bad := range []url.Values{{"theme": {"blue"}}, {"lang": {"de"}}, {"lang": {"ru; Path=/x"}}} {

@@ -563,6 +563,14 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 280ms; }
   ::view-transition-old(.cover), ::view-transition-new(.cover) { height: 100%; object-fit: cover; overflow: clip; }
 
+  /* Theme switch (theme.js): the new palette grows out of the pressed button. */
+  :root.vt-theme::view-transition-old(root) { animation: none; }
+  :root.vt-theme::view-transition-new(root) { animation: theme-reveal 420ms var(--ease-out) both; }
+  @keyframes theme-reveal {
+    from { clip-path: circle(0 at var(--vt-x) var(--vt-y)); }
+    to { clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y)); }
+  }
+
   .media { transition: opacity var(--fast) ease; }
   .to-top { transition: opacity var(--fast) ease, visibility var(--fast), transform var(--press) var(--ease-out), color var(--fast) ease, border-color var(--fast) ease; }
   .row::before { transition: opacity var(--fast) ease; }
