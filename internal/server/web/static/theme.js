@@ -4,7 +4,6 @@
   const root = document.documentElement;
   const form = document.querySelector('button[name="theme"]')?.closest("form");
   if (!form) return;
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
   const paint = (next) => {
     root.dataset.theme = next;
@@ -35,9 +34,8 @@
     if (b && b.offsetParent !== null) b.focus({ preventScroll: true });
   };
 
-  // No View Transitions, or the system asks for less motion (the view-transition rules
-  // live inside the reduced-motion query): an opaque disc in the new background colour
-  // grows from the button through the Web Animations API, then the theme flips under it.
+  // Browsers without View Transitions: an opaque disc in the new background colour grows
+  // from the button through the Web Animations API, then the theme flips under it.
   const disc = (next, x, y, r) => {
     const had = root.hasAttribute("data-theme");
     const was = root.dataset.theme;
@@ -76,7 +74,9 @@
 
   const swap = (next, x, y) => {
     const r = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
-    if (reduce.matches || typeof document.startViewTransition !== "function") {
+    // The theme wave is the one motion that runs even when the system asks for less motion
+    // (its CSS sits outside the reduced-motion query), so only a missing API falls back.
+    if (typeof document.startViewTransition !== "function") {
       disc(next, x, y, r);
       return;
     }

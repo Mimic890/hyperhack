@@ -88,6 +88,16 @@ html { scrollbar-color: color-mix(in srgb, var(--text) 25%, transparent) transpa
 /* Theme wave without View Transitions: theme.js adds this disc and animates its clip-path. */
 .theme-wave { position: fixed; inset: 0; z-index: 30; pointer-events: none; background: var(--wave-bg); }
 
+/* Theme wave: the one piece of motion that also runs when the system asks for less
+   motion, so switching the theme stays readable on every machine. */
+:root.vt-theme::view-transition-old(root) { animation: none; }
+:root.vt-theme::view-transition-new(root) { animation: theme-reveal 480ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--vt-x) var(--vt-y)); }
+  to { clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y)); }
+}
+/* End theme wave. */
+
 /* Loading bar for a slow navigation; nav.js adds it only after a short wait. */
 .nav-bar { position: fixed; inset: 0 0 auto; height: 2px; z-index: 20; background: var(--uv); transform-origin: 0 50%; pointer-events: none; }
 
@@ -587,14 +597,6 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   ::view-transition-old(.cover), ::view-transition-new(.cover) { height: 100%; object-fit: cover; overflow: clip; }
   /* Ordinary pages swap at once; only the title and the cover of a list <-> post morph. */
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-
-  /* Theme switch (theme.js): the new palette grows out of the pressed button. */
-  :root.vt-theme::view-transition-old(root) { animation: none; }
-  :root.vt-theme::view-transition-new(root) { animation: theme-reveal 480ms cubic-bezier(0.4, 0, 0.2, 1) both; }
-  @keyframes theme-reveal {
-    from { clip-path: circle(0 at var(--vt-x) var(--vt-y)); }
-    to { clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y)); }
-  }
 
 
   .media { transition: opacity var(--fast) ease; }

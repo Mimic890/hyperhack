@@ -146,6 +146,12 @@ func TestMotionGated(t *testing.T) {
 		}
 	}
 	block, rest := css[start:end], css[:start]+css[end:]
+	// The theme wave is the one exception: it must also run under reduced motion.
+	if a := strings.Index(rest, "/* Theme wave:"); a >= 0 {
+		if b := strings.Index(rest[a:], "/* End theme wave. */"); b >= 0 {
+			rest = rest[:a] + rest[a+b+len("/* End theme wave. */"):]
+		}
+	}
 	for _, word := range []string{"animation", "transition", "@keyframes", " scroll-behavior:"} {
 		if strings.Contains(rest, word) {
 			t.Errorf("%s outside the motion block", word)
