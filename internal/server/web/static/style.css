@@ -158,6 +158,20 @@ svg.logo path { stroke: var(--bg); }
 .tools .lang-menu button[aria-current="true"] { font-weight: 600; }
 .tools .lang-menu button[aria-current="true"]:not(:hover) { color: var(--uv); }
 
+/* Phone menu: a button in the bar and a drawer with the links the bar drops. */
+.tools .menu-btn { display: none; }
+.bars { display: inline-flex; flex-direction: column; justify-content: center; gap: 4px; width: 18px; height: 18px; }
+.bars > span { display: block; height: 2px; border-radius: 1px; background: currentColor; }
+.drawer {
+  position: fixed; inset: 0 0 0 auto; width: 60%; max-width: 320px; height: 100dvh; max-height: 100dvh;
+  margin: 0; padding: 12px; border: 0; border-left: 1px solid var(--line);
+  background: var(--bg); color: var(--text);
+}
+.drawer::backdrop { background: rgb(0 0 0 / 0.4); }
+.drawer ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.drawer a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 12px; color: var(--text); text-decoration: none; font-weight: 550; }
+.drawer a svg { flex: none; }
+
 /* One theme button is shown: the one that switches away from the current theme. */
 .to-light { display: none !important; }
 :root[data-theme="dark"] .to-light { display: inline-flex !important; }
@@ -499,6 +513,12 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .featured picture { width: 34%; min-width: 104px; max-width: 140px; border-radius: 12px; overflow: hidden; }
   .featured h2 { font-size: 1.875rem; }
   .featured-body { display: block; padding: 0; }
+  /* RSS and the social links move into the drawer; the menu button takes their place. */
+  .tools > a[href="/rss.xml"], .tools > a[rel~="me"] { display: none; }
+  .tools .menu-btn { display: inline-flex; }
+  body:has(.drawer:popover-open) .menu-btn .bars > span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+  body:has(.drawer:popover-open) .menu-btn .bars > span:nth-child(2) { opacity: 0; }
+  body:has(.drawer:popover-open) .menu-btn .bars > span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
   /* Search palette takes the whole screen on a phone: no small window over the page. */
   .palette { inset: 0; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
   .palette-list { padding: 0.5rem 0.5rem 1rem; }
@@ -507,6 +527,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .search input { flex-basis: 100%; }
   /* With all three social links the top bar still fits 375px: icon buttons narrow to 36px, still above the 24px target minimum. */
   .tools .icon, .tools .search-field { min-width: 36px; padding: 0; }
+  .tools .menu-btn { min-width: 44px; }
 }
 /* Hover only on devices with a real pointer, so a tap on a phone leaves no sticky state. */
 @media (hover: hover) and (pointer: fine) {
@@ -603,6 +624,12 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 
   /* Language menu. */
   .lang-menu:popover-open { animation: fade-in 120ms var(--ease-out); }
+
+  /* Drawer: slides in from the right; the bars fold into a cross. */
+  .drawer:popover-open { animation: drawer-in 220ms var(--ease-out); }
+  .drawer:popover-open::backdrop { animation: fade-in 120ms var(--ease-out); }
+  @keyframes drawer-in { from { transform: translateX(100%); } }
+  .bars > span { transition: transform 200ms var(--ease-out), opacity var(--fast); }
 }
 
 /* Code highlighting (chroma) is appended below at startup. */
