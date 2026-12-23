@@ -67,6 +67,8 @@
 /* The padding keeps anchors and focused elements clear of the sticky top bar. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 76px; }
 body {
+  /* A column of at least the screen height, so a short page keeps the footer at the bottom. */
+  display: flex; flex-direction: column; min-height: 100dvh;
   margin: 0;
   background: var(--bg);
   color: var(--text);
@@ -170,7 +172,7 @@ svg.logo path { stroke: var(--bg); }
 /* Footer: the site name and the links that used to sit in the top bar. */
 .foot {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
-  max-width: calc(1180px + 2 * var(--gutter)); margin: 0 auto; padding: 1.25rem var(--gutter) 2rem;
+  width: 100%; max-width: calc(1180px + 2 * var(--gutter)); margin: 0 auto; padding: 1.25rem var(--gutter) 2rem;
 }
 .foot-name { color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
 .foot-links { display: flex; align-items: center; gap: 0.25rem; }
@@ -179,7 +181,7 @@ svg.logo path { stroke: var(--bg); }
   width: 44px; height: 44px; border-radius: 12px; color: var(--muted); text-decoration: none;
 }
 
-main { max-width: calc(1180px + 2 * var(--gutter)); margin: 0 auto; padding: 2.5rem var(--gutter) 4rem; }
+main { flex: 1 0 auto; width: 100%; max-width: calc(1180px + 2 * var(--gutter)); margin: 0 auto; padding: 2.5rem var(--gutter) 4rem; }
 main > * { max-width: 680px; margin-inline: auto; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
