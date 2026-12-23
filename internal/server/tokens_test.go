@@ -146,10 +146,16 @@ func TestMotionGated(t *testing.T) {
 		}
 	}
 	block, rest := css[start:end], css[:start]+css[end:]
-	// The theme wave is the one exception: it must also run under reduced motion.
-	if a := strings.Index(rest, "/* Theme wave:"); a >= 0 {
-		if b := strings.Index(rest[a:], "/* End theme wave. */"); b >= 0 {
-			rest = rest[:a] + rest[a+b+len("/* End theme wave. */"):]
+	// Two exceptions that must also run under reduced motion: the theme wave and the
+	// hover/press feedback on controls.
+	for _, pair := range [][2]string{
+		{"/* Theme wave:", "/* End theme wave. */"},
+		{"/* Interactions:", "/* End interactions. */"},
+	} {
+		if a := strings.Index(rest, pair[0]); a >= 0 {
+			if b := strings.Index(rest[a:], pair[1]); b >= 0 {
+				rest = rest[:a] + rest[a+b+len(pair[1]):]
+			}
 		}
 	}
 	for _, word := range []string{"animation", "transition", "@keyframes", " scroll-behavior:"} {

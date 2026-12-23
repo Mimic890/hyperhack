@@ -549,27 +549,49 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   /* With all three social links the top bar still fits 375px: icon buttons narrow to 36px, still above the 24px target minimum. */
   .tools .icon, .tools .search-field { min-width: 36px; padding: 0; }
 }
-/* Hover only on devices with a real pointer, so a tap on a phone leaves no sticky state. */
-@media (hover: hover) and (pointer: fine) {
-  a:hover { text-decoration-thickness: 2px; }
-  .brand:hover span { text-decoration: underline; text-underline-offset: 0.2em; }
-  .tools button:hover, .tools .icon:hover, .foot-links a:hover { color: var(--text); background: var(--uv-soft); }
-  .tools .search-field:hover { color: var(--text); border-color: var(--uv); }
-  .featured h2 a:hover, .row h3 a:hover, .card h2 a:hover { color: var(--uv); }
-  .tag:hover { border-color: var(--uv); }
-  .toc a:hover { color: var(--text); }
-  .prose > h2:hover::before, .prose > h3:hover::before { opacity: 1; }
-  .copy:hover, .vote:hover:not(:disabled) { color: var(--text); background: var(--uv-soft); }
-  .post-card:hover { border-color: var(--uv); }
-  .row:hover::before { opacity: 1; }
-  .pager a:hover { color: var(--uv); }
-  .to-top:hover { color: var(--text); border-color: var(--uv); }
-  .error a:hover { border-color: var(--uv); background: var(--uv-soft); }
-  /* Press colour: not motion, so it stays with reduced motion on. Mouse only: after a tap a
-     touch browser keeps :active and the tint would stay on the button. */
-  .tools button:active, .tools .icon:active, .tools .search-field:active, .foot-links a:active, .tag:active, .copy:active, .search button:active, .palette-close:active { background-color: var(--uv-soft); color: var(--text); }
-  .tag:active, .post-card:active { border-color: var(--uv); }
+/* Hover feedback. press.js adds .has-hover where there is a real pointer (a mouse or a
+   pad), not on a phone, so a tap never leaves a hover state stuck. A small lift plus a
+   soft shadow on cards, a tint on buttons. */
+.has-hover a:hover { text-decoration-thickness: 2px; }
+.has-hover .brand:hover span { text-decoration: underline; text-underline-offset: 0.2em; }
+.has-hover .tools button:hover, .has-hover .tools .icon:hover, .has-hover .foot-links a:hover { color: var(--text); background: var(--uv-soft); transform: translateY(-1px); }
+.has-hover .tools .search-field:hover { color: var(--text); border-color: var(--uv); }
+.has-hover .featured:hover, .has-hover .post-card:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgb(0 0 0 / 0.16); }
+.has-hover .featured h2 a:hover, .has-hover .row h3 a:hover, .has-hover .card h2 a:hover { color: var(--uv); }
+.has-hover .tag:hover { border-color: var(--uv); background: var(--uv-soft); }
+.has-hover .toc a:hover { color: var(--text); }
+.has-hover .prose > h2:hover::before, .has-hover .prose > h3:hover::before { opacity: 1; }
+.has-hover .copy:hover, .has-hover .vote:hover:not(:disabled) { color: var(--text); background: var(--uv-soft); }
+.has-hover .post-card:hover { border-color: var(--uv); }
+.has-hover .row:hover::before { opacity: 1; }
+.has-hover .pager a:hover { color: var(--uv); }
+.has-hover .pager [rel="prev"]:hover { transform: translateX(-2px); }
+.has-hover .pager [rel="next"]:hover { transform: translateX(2px); }
+.has-hover .to-top:hover { color: var(--text); border-color: var(--uv); transform: translateY(-1px); }
+.has-hover .error a:hover { border-color: var(--uv); background: var(--uv-soft); }
+/* Press: a tint and a dip. Mouse only, because after a tap a touch browser keeps :active. */
+.has-hover .tools button:active, .has-hover .tools .icon:active, .has-hover .tools .search-field:active, .has-hover .foot-links a:active, .has-hover .tag:active, .has-hover .copy:active, .has-hover .search button:active, .has-hover .palette-close:active { background-color: var(--uv-soft); color: var(--text); }
+.has-hover .tag:active, .has-hover .post-card:active { border-color: var(--uv); }
+.has-hover .tools button:active, .has-hover .tools .icon:active, .has-hover .tools .search-field:active, .has-hover .foot-links a:active, .has-hover .error a:active { transform: scale(0.92); }
+.has-hover .tag:active, .has-hover .copy:active, .has-hover .search button:active, .has-hover .pager a:active, .has-hover .vote:active { transform: scale(0.95); }
+.has-hover .post-card:active { transform: scale(0.985); }
+.has-hover .featured:active { transform: scale(0.995); }
+
+/* Interactions: hover and press feedback runs on every machine, also with reduced motion
+   on - it is short, user-initiated and shows what can be clicked. A press lands in 90 ms
+   and springs back in 240 ms; a hover colour eases in over 180 ms. */
+.tools button, .tools .icon, .tools .search-field, .foot-links a, .tag, .post-card, .pager a,
+.search button, .copy, .vote, .to-top, .error a, .featured, .brand span, .toc a, .row h3 a,
+.card h2 a, .featured h2 a, .toc-details summary, .palette-close, .lang-toggle, a, .row::before {
+  transition: transform 240ms var(--ease-out), color 180ms ease, background-color 180ms ease,
+    border-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease, text-decoration-color 180ms ease;
 }
+.tools button:active, .tools .icon:active, .tools .search-field:active, .foot-links a:active,
+.tag:active, .copy:active, .search button:active, .pager a:active, .post-card:active,
+.error a:active, .vote:active, .to-top:active, .palette-close:active, .press { transition-duration: 90ms; }
+/* Touch: press.js adds .press, because a tap leaves :active stuck on a phone. */
+.press { transform: scale(0.96); }
+/* End interactions. */
 
 /* Motion. TestMotionGated keeps all of it in this block. */
 @media (prefers-reduced-motion: no-preference) {
@@ -581,16 +603,6 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .bar-title { transition: opacity var(--fast) var(--ease-out), visibility var(--fast); }
   html { scroll-behavior: smooth; }
 
-  /* Answer a click: buttons, pills and cards dip a little, colours ease in and out. */
-  .tools button, .tools .icon, .tools .search-field, .foot-links a, .tag, .post-card, .pager a, .search button, .copy, .toc a, .row h3 a, .card h2 a, .featured h2 a, .brand span, .toc-details summary, .error a {
-    transition: transform 90ms var(--ease-out), color var(--fast) ease, background-color var(--fast) ease, border-color var(--fast) ease;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .tools button:active, .tools .icon:active, .tools .search-field:active, .foot-links a:active, .error a:active { transform: scale(0.92); }
-    .tag:active, .copy:active, .search button:active, .pager a:active { transform: scale(0.94); }
-    .post-card:active { transform: scale(0.985); }
-  }
-
   /* List to post. transition.js names the title and the cover. */
   @view-transition { navigation: auto; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 280ms; }
@@ -600,11 +612,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 
 
   .media { transition: opacity var(--fast) ease; }
-  .to-top { transition: opacity var(--fast) ease, visibility var(--fast), transform var(--press) var(--ease-out), color var(--fast) ease, border-color var(--fast) ease; }
-  .row::before { transition: opacity var(--fast) ease; }
-  /* Post cards lean away from the pointer and grow a little (hover.js). Short moves
-     start at once and settle slowly, so the card drags behind the pointer. */
-  .featured, .row, .card { transition: transform 560ms cubic-bezier(0.22, 0.61, 0.36, 1); }
+  .to-top { transition: opacity var(--fast) ease, visibility var(--fast), transform 240ms var(--ease-out), color 180ms ease, border-color 180ms ease; }
 
   /* Reading progress. */
   @supports (animation-timeline: scroll()) {
@@ -627,7 +635,6 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   @keyframes fade-in { from { opacity: 0; } }
 
   /* Like and dislike. */
-  .vote[data-vote] { transition: transform var(--press) var(--ease-out), color var(--fast) ease, background-color var(--fast) ease, border-color var(--fast) ease; }
   @media (hover: hover) and (pointer: fine) {
     .to-top:active, .vote[data-vote]:active:not(:disabled) { transform: scale(0.94); }
   }
