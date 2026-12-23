@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -335,7 +336,12 @@ func TestTopBarSearch(t *testing.T) {
 func TestThemeScript(t *testing.T) {
 	s := newSite(t, testConfig(), testIndex(1))
 	for _, path := range []string{"/", "/posts/post-a", "/search"} {
-		mustContain(t, s.get(path).Body.String(), `src="/static/theme.js?v=`)
+		body := s.get(path).Body.String()
+		// Blocking and in <head>: a cached or prerendered page must be corrected before the first frame.
+		script := regexp.MustCompile(`<script src="/static/theme\.js\?v=[^"]+"></script>`)
+		if loc := script.FindStringIndex(body); loc == nil || loc[0] > strings.Index(body, "</head>") {
+			t.Errorf("%s: no blocking theme script in <head>", path)
+		}
 	}
 	if rec := s.get("/static/theme.js"); rec.Code != 200 || rec.Header().Get("Content-Type") != "text/javascript; charset=utf-8" {
 		t.Errorf("theme.js = %d %q", rec.Code, rec.Header().Get("Content-Type"))

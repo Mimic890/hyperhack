@@ -58,6 +58,7 @@ type pageData struct {
 
 	JS           []string // versioned script URLs for this page, deferred
 	TransitionJS string   // versioned, blocking: it must run before the first frame
+	ThemeJS      string   // versioned, blocking: corrects a cached or prerendered page before the first frame
 
 	TagData template.JS // tags with post counts for the search palette, from json.Marshal
 
@@ -353,8 +354,9 @@ func (p *pages) data(r *http.Request) pageData {
 		Site:          site{Name: p.cfg.SiteName, Links: content.Links{GitHub: p.cfg.GitHubURL}},
 		OGType:        "website",
 		Favicon:       "/favicon.ico",
-		JS:            []string{p.scripts["nav.js"].url, p.scripts["theme.js"].url, p.scripts["media.js"].url, p.scripts["press.js"].url, p.scripts["hover.js"].url, p.scripts["topbar.js"].url, p.scripts["featured.js"].url, p.scripts["prefetch.js"].url, p.scripts["search.js"].url},
+		JS:            []string{p.scripts["nav.js"].url, p.scripts["media.js"].url, p.scripts["press.js"].url, p.scripts["hover.js"].url, p.scripts["topbar.js"].url, p.scripts["featured.js"].url, p.scripts["prefetch.js"].url, p.scripts["search.js"].url},
 		TransitionJS:  p.scripts["transition.js"].url,
+		ThemeJS:       p.scripts["theme.js"].url,
 		PrefetchAhead: p.cfg.PrefetchAhead,
 	}
 	if p.cfg.DefaultOGImage != "" {
