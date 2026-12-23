@@ -534,7 +534,14 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .featured { gap: 0; padding: 0; border: 0; background: var(--uv-soft); }
   .featured img { width: auto; max-width: 45%; }
   .featured h2 { font-size: 1.875rem; }
-  .featured-body { display: block; padding: 16px; }
+  .featured-body { display: block; padding: 12px 14px; }
+  .featured .meta { margin-top: 0.2rem; }
+  /* Tags inside a card and under a post title are plain #links on a phone: no pills,
+     no extra height; they stay links. */
+  .featured .tags, .post-head .tags { gap: 0.125rem 0.625rem; margin-top: 0.35rem; }
+  .featured .tags .tag, .post-head .tags .tag {
+    min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; font-size: 0.9375rem;
+  }
   /* RSS and the social links move into the drawer; the menu button takes their place. */
   .tools > a[href="/rss.xml"], .tools > a[rel~="me"] { display: none; }
   .tools .menu-btn { display: inline-flex; }
