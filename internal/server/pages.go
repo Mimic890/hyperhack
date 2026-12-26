@@ -136,7 +136,6 @@ type pages struct {
 	assets    *assetFiles       // content of the logo assets, to fold equal files into one request
 	fonts     fs.FS
 
-	origin   string // SITE_URL origin, for the Origin check
 	lim      limits
 	altcha   *altchaGuard
 	visitors *visitors
@@ -168,8 +167,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	p := &pages{
 		log: log.With("component", "http"), vlog: log.With("component", "votes"), mlog: log.With("component", "metrics"),
 		cfg: cfg, index: d.Index, store: d.Store, syncStats: d.SyncStats,
-		tmpl:   map[string]map[string]*template.Template{},
-		origin: cfg.SiteURL.Scheme + "://" + cfg.SiteURL.Host,
+		tmpl: map[string]map[string]*template.Template{},
 		lim: limits{
 			vote: ratelimit.New(cfg.RateVote.N, cfg.RateVote.Per), beacon: ratelimit.New(cfg.RateBeacon.N, cfg.RateBeacon.Per),
 			search: ratelimit.New(cfg.RateSearch.N, cfg.RateSearch.Per), reindex: ratelimit.New(cfg.RateReindex.N, cfg.RateReindex.Per),
@@ -410,6 +408,8 @@ func (p *pages) errorPage(w http.ResponseWriter, r *http.Request, status int) {
 		w.Header().Set("Retry-After", "30")
 	case http.StatusTooManyRequests: // Retry-After is set by limit
 		d.Title, d.Text = "too_many", "too_many_text"
+	case http.StatusForbidden:
+		d.Title, d.Text = "forbidden", "forbidden_text"
 	}
 	p.render(w, status, "error", d)
 }
@@ -686,7 +686,7 @@ func (p *pages) notFound(w http.ResponseWriter, r *http.Request) {
 func (p *pages) prefs(w http.ResponseWriter, r *http.Request) {
 	if !p.sameOrigin(r) {
 		p.log.Warn("origin check failed", "endpoint", "prefs")
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		p.errorPage(w, r, http.StatusForbidden)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)

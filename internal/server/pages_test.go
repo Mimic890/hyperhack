@@ -366,6 +366,7 @@ func TestPrefs(t *testing.T) {
 	s := newSite(t, cfg, testIndex(1))
 	post := func(form url.Values) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("POST", "/prefs", strings.NewReader(form.Encode()))
+		r.Host = cfg.SiteURL.Host
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		r.Header.Set("Origin", cfg.SiteURL.Scheme+"://"+cfg.SiteURL.Host)
 		r.Header.Set("Sec-Fetch-Site", "same-origin")
@@ -390,6 +391,10 @@ func TestPrefs(t *testing.T) {
 		s.h.ServeHTTP(rec, r)
 		if rec.Code != http.StatusForbidden || rec.Header().Get("Set-Cookie") != "" {
 			t.Errorf("cross-site prefs with %v = %d %q", h, rec.Code, rec.Header().Get("Set-Cookie"))
+		}
+		// A refused form is a rendered error page, not bare plain text.
+		if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") || !strings.Contains(rec.Body.String(), `<section class="error">`) {
+			t.Errorf("cross-site prefs with %v: body is not an error page: %q %q", h, ct, rec.Body.String())
 		}
 	}
 	rec := post(url.Values{"theme": {"dark"}, "back": {"/posts/xss?x=1"}})
@@ -420,8 +425,111 @@ func TestPrefs(t *testing.T) {
 	cfg = testConfig()
 	cfg.SiteURL, _ = url.Parse("http://localhost:8080")
 	s = newSite(t, cfg, testIndex(1))
-	if c := post(url.Values{"theme": {"light"}}).Header().Get("Set-Cookie"); strings.Contains(c, "Secure") {
-		t.Errorf("Secure cookie on an http site: %s", c)
+	rec = post(url.Values{"theme": {"light"}})
+	if c := rec.Header().Get("Set-Cookie"); rec.Code != http.StatusSeeOther || !strings.Contains(c, "theme=light") || strings.Contains(c, "Secure") {
+		t.Errorf("http site prefs = %d %q", rec.Code, c)
+	}
+}
+
+func TestPrefsOriginAndProxy(t *testing.T) {
+	cfg := testConfig()
+	s := newSite(t, cfg, testIndex(1))
+	post := func(host, remote string, hdr map[string]string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/prefs", strings.NewReader("theme=dark"))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if host != "" {
+			r.Host = host
+		}
+		if remote != "" {
+			r.RemoteAddr = remote
+		}
+		for k, v := range hdr {
+			r.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		s.h.ServeHTTP(rec, r)
+		return rec
+	}
+	for _, tc := range []struct {
+		name string
+		hdr  map[string]string
+	}{
+		{"same-origin Origin", map[string]string{"Origin": "https://example.com", "Sec-Fetch-Site": "same-origin"}},
+		{"default port and case", map[string]string{"Origin": "HTTPS://Example.COM:443"}},
+		{"localhost instead of SITE_URL host", map[string]string{"Origin": "https://localhost:8443", "Sec-Fetch-Site": "same-origin"}},
+		{"missing Origin with same-origin fetch metadata", map[string]string{"Sec-Fetch-Site": "same-origin"}},
+		{"null Origin with same-origin fetch metadata", map[string]string{"Origin": "null", "Sec-Fetch-Site": "same-origin"}},
+		{"matching Referer without fetch metadata", map[string]string{"Referer": "https://example.com/posts/a"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			host := "example.com"
+			if strings.Contains(tc.name, "localhost") {
+				host = "localhost:8443"
+			}
+			rec := post(host, "", tc.hdr)
+			if rec.Code != http.StatusSeeOther || !strings.Contains(rec.Header().Get("Set-Cookie"), "theme=dark") {
+				t.Errorf("prefs = %d %q", rec.Code, rec.Header().Get("Set-Cookie"))
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name string
+		hdr  map[string]string
+	}{
+		{"foreign Origin", map[string]string{"Origin": "https://evil.example", "Sec-Fetch-Site": "same-origin"}},
+		{"other host", map[string]string{"Origin": "https://www.example.com", "Sec-Fetch-Site": "same-origin"}},
+		{"other port", map[string]string{"Origin": "https://example.com:8443", "Sec-Fetch-Site": "same-origin"}},
+		{"http Origin on an https site", map[string]string{"Origin": "http://example.com", "Sec-Fetch-Site": "same-origin"}},
+		{"cross-site fetch metadata", map[string]string{"Origin": "https://example.com", "Sec-Fetch-Site": "cross-site"}},
+		{"same-site fetch metadata", map[string]string{"Origin": "https://example.com", "Sec-Fetch-Site": "same-site"}},
+		{"null Origin without fetch metadata", map[string]string{"Origin": "null"}},
+		{"foreign Referer without fetch metadata", map[string]string{"Referer": "https://evil.example/"}},
+		{"no Origin and no Referer", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := post("example.com", "", tc.hdr)
+			if rec.Code != http.StatusForbidden || rec.Header().Get("Set-Cookie") != "" {
+				t.Errorf("prefs = %d %q", rec.Code, rec.Header().Get("Set-Cookie"))
+			}
+			if body := rec.Body.String(); !strings.Contains(body, `<section class="error">`) || strings.Contains(body, "Forbidden\n") {
+				t.Errorf("403 body = %q", body)
+			}
+		})
+	}
+
+	// Behind a trusted proxy the forwarded host and scheme are the public origin.
+	cfg = testConfig()
+	trusted, err := config.ParsePrefixes("10.0.0.5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.TrustedProxies = trusted
+	s = newSite(t, cfg, testIndex(1))
+	hdr := map[string]string{
+		"Origin": "https://hyperchat.example", "Sec-Fetch-Site": "same-origin",
+		"X-Forwarded-Host": "hyperchat.example", "X-Forwarded-Proto": "https",
+	}
+	if rec := post("backend:8080", "10.0.0.5:5000", hdr); rec.Code != http.StatusSeeOther {
+		t.Errorf("trusted proxy = %d", rec.Code)
+	}
+	if rec := post("backend:8080", "203.0.113.9:5000", hdr); rec.Code != http.StatusForbidden {
+		t.Errorf("untrusted proxy headers accepted = %d", rec.Code)
+	}
+}
+
+func TestPrefsDevHost(t *testing.T) {
+	cfg := testConfig()
+	cfg.SiteURL, _ = url.Parse("http://127.0.0.1:8080")
+	s := newSite(t, cfg, testIndex(1))
+	r := httptest.NewRequest("POST", "/prefs", strings.NewReader("theme=dark"))
+	r.Host = "localhost:8080"
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Origin", "http://localhost:8080")
+	r.Header.Set("Sec-Fetch-Site", "same-origin")
+	rec := httptest.NewRecorder()
+	s.h.ServeHTTP(rec, r)
+	if c := rec.Header().Get("Set-Cookie"); rec.Code != http.StatusSeeOther || !strings.Contains(c, "theme=dark") {
+		t.Errorf("localhost prefs = %d %q", rec.Code, c)
 	}
 }
 

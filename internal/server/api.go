@@ -5,8 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"regexp"
+	"strconv"
+	"strings"
 
 	"github.com/altcha-org/altcha-lib-go/v2"
 
@@ -26,13 +31,145 @@ func voteName(v int) string {
 	return "none"
 }
 
-// sameOrigin is the CSRF check for /api/*: a cross-site Sec-Fetch-Site is refused,
-// and a POST must carry the site's own Origin.
+// sameOrigin is the CSRF check for /api/* and /prefs: an explicit cross-site
+// Sec-Fetch-Site is refused, a present Origin must match the host the request
+// actually reached, and a missing Origin with no Sec-Fetch-Site needs a matching
+// Referer. The site's configured SITE_URL is not the request's origin: the reader
+// may be on another domain, a LAN address or localhost in development.
 func (p *pages) sameOrigin(r *http.Request) bool {
-	if s := r.Header.Get("Sec-Fetch-Site"); s != "" && s != "same-origin" {
+	sfs := r.Header.Get("Sec-Fetch-Site")
+	if sfs != "" && sfs != "same-origin" {
 		return false
 	}
-	return r.Method == http.MethodGet || r.Header.Get("Origin") == p.origin
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" {
+		if sfs == "same-origin" {
+			// Some mobile in-app browsers omit Origin or send null on same-origin posts.
+			return true
+		}
+		return p.refererMatches(r)
+	}
+	if strings.EqualFold(origin, "null") {
+		return sfs == "same-origin"
+	}
+	want, ok := p.requestOrigin(r)
+	if !ok {
+		return false
+	}
+	got, ok := parseOrigin(origin)
+	return ok && got == want
+}
+
+// requestOrigin is the public scheme and host the request reached. Behind a configured
+// trusted proxy the forwarded values are used; otherwise they are ignored. Without
+// TLS or forwarded headers the configured site scheme is the only known public one.
+func (p *pages) requestOrigin(r *http.Request) (string, bool) {
+	scheme := ""
+	if r.TLS != nil {
+		scheme = "https"
+	}
+	host := r.Host
+	if ap, err := netip.ParseAddrPort(r.RemoteAddr); err == nil && contains(p.cfg.TrustedProxies, ap.Addr().Unmap()) {
+		if v := firstForwarded(r, "X-Forwarded-Proto"); v != "" {
+			scheme = v
+		}
+		if v := firstForwarded(r, "X-Forwarded-Host"); v != "" {
+			host = v
+		}
+	}
+	if scheme == "" && r.URL != nil {
+		scheme = r.URL.Scheme
+	}
+	if scheme == "" && p.cfg.SiteURL != nil {
+		scheme = p.cfg.SiteURL.Scheme
+	}
+	return normalizeHostPort(scheme, host)
+}
+
+func firstForwarded(r *http.Request, name string) string {
+	v := r.Header.Get(name)
+	if i := strings.IndexByte(v, ','); i >= 0 {
+		v = v[:i]
+	}
+	return strings.TrimSpace(v)
+}
+
+func (p *pages) refererMatches(r *http.Request) bool {
+	ref := r.Header.Get("Referer")
+	if ref == "" {
+		return false
+	}
+	u, err := url.Parse(ref)
+	if err != nil || u.Scheme == "" || u.Host == "" || u.User != nil {
+		return false
+	}
+	got, ok := normalizeHostPort(u.Scheme, u.Host)
+	if !ok {
+		return false
+	}
+	want, ok := p.requestOrigin(r)
+	return ok && got == want
+}
+
+func parseOrigin(raw string) (string, bool) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" || u.Host == "" || u.User != nil || u.Opaque != "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return "", false
+	}
+	return normalizeHostPort(u.Scheme, u.Host)
+}
+
+func normalizeHostPort(scheme, host string) (string, bool) {
+	scheme = strings.ToLower(strings.TrimSpace(scheme))
+	if scheme != "http" && scheme != "https" {
+		return "", false
+	}
+	host = strings.ToLower(strings.TrimSpace(host))
+	if host == "" || strings.ContainsAny(host, "/\\?#@ 	\r\n") {
+		return "", false
+	}
+	host = strings.TrimSuffix(host, ".")
+	var h, port string
+	if strings.HasPrefix(host, "[") {
+		i := strings.IndexByte(host, ']')
+		if i < 0 {
+			return "", false
+		}
+		h, host = host[1:i], host[i+1:]
+		switch {
+		case host == "":
+		case strings.HasPrefix(host, ":"):
+			port = host[1:]
+		default:
+			return "", false
+		}
+	} else {
+		var err error
+		if h, port, err = net.SplitHostPort(host); err != nil {
+			if strings.Contains(host, ":") {
+				return "", false
+			}
+			h, port = host, ""
+		}
+	}
+	h = strings.TrimSuffix(h, ".")
+	if h == "" {
+		return "", false
+	}
+	if port == "" {
+		if scheme == "https" {
+			port = "443"
+		} else {
+			port = "80"
+		}
+	} else {
+		n, err := strconv.Atoi(port)
+		if err != nil || n < 1 || n > 65535 {
+			return "", false
+		}
+		port = strconv.Itoa(n)
+	}
+	return scheme + "://" + net.JoinHostPort(h, port), true
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

@@ -102,7 +102,7 @@ func TestBeaconToMetrics(t *testing.T) {
 
 func solve(t *testing.T, s *testSite) altcha.Payload {
 	t.Helper()
-	rec := s.do("GET", "/api/altcha", "", nil)
+	rec := s.do("GET", "/api/altcha", "", map[string]string{"Sec-Fetch-Site": "same-origin"})
 	if rec.Code != 200 || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("altcha = %d", rec.Code)
 	}
@@ -187,7 +187,7 @@ func TestRateLimits(t *testing.T) {
 		t.Errorf("search = %d", rec.Code)
 	}
 	// /api/altcha and /api/vote share RATE_LIMIT_VOTE.
-	s.do("GET", "/api/altcha", "", nil)
+	s.do("GET", "/api/altcha", "", map[string]string{"Sec-Fetch-Site": "same-origin"})
 	if rec := s.do("POST", "/api/vote", `{}`, jsonSameOrigin); rec.Code != http.StatusTooManyRequests {
 		t.Errorf("vote after altcha = %d", rec.Code)
 	}

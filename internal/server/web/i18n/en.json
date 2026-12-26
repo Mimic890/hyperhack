@@ -20,6 +20,8 @@
   "x": "X",
   "not_found": "Page not found",
   "not_found_text": "There is nothing at this address.",
+  "forbidden": "Access denied",
+  "forbidden_text": "This request came from another site.",
   "not_ready": "Starting up",
   "not_ready_text": "Posts are still loading. Try again in a minute.",
   "back_home": "Back to the main page",
