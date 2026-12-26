@@ -75,15 +75,22 @@ func TestSpeculationRules(t *testing.T) {
 	if !strings.Contains(page, `prefetch.js?v=`) {
 		t.Error("prefetch.js is not loaded by the page")
 	}
-	// Touch prefetch distance, and a short private cache so a prefetched page is reused.
+	// Touch prefetch distance, a private revalidated HTML cache and Vary: Cookie.
 	if !strings.Contains(page, `<meta name="prefetch" content="3">`) {
 		t.Error("the page has no prefetch distance")
 	}
-	if got := s.get("/").Header().Get("Cache-Control"); got != "private, max-age=60" {
+	pageRec := s.get("/")
+	if got := pageRec.Header().Get("Cache-Control"); got != "private, no-cache" {
 		t.Errorf("page Cache-Control = %q", got)
+	}
+	if got := pageRec.Header().Get("Vary"); got != "Cookie" {
+		t.Errorf("page Vary = %q, want Cookie", got)
 	}
 	if got := s.get("/nope").Header().Get("Cache-Control"); got != "" {
 		t.Errorf("error page Cache-Control = %q", got)
+	}
+	if got := s.get("/nope").Header().Get("Vary"); got != "Cookie" {
+		t.Errorf("error page Vary = %q, want Cookie", got)
 	}
 	if !strings.Contains(page, `media.js?v=`) {
 		t.Error("media.js is not loaded by the page")

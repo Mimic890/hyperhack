@@ -388,12 +388,13 @@ func (p *pages) render(w http.ResponseWriter, status int, name string, d pageDat
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	// Prefetch on hover, so a click opens a page already in the cache. A page that a
-	// touch device fetched ahead is reused only if it may be stored: private to the
-	// reader, short lived, because pages carry the reader's theme and language.
+	// Pages depend on the reader's cookies (theme and language), so no shared cache
+	// may reuse one reader's HTML for another, and the browser must revalidate
+	// before reusing its own copy after a preference change.
+	w.Header().Set("Vary", "Cookie")
 	w.Header().Set("Speculation-Rules", `"/speculation-rules.json"`)
 	if status == http.StatusOK && w.Header().Get("Cache-Control") == "" {
-		w.Header().Set("Cache-Control", "private, max-age=60")
+		w.Header().Set("Cache-Control", "private, no-cache")
 	}
 	w.WriteHeader(status)
 	_, _ = w.Write(buf.Bytes())
