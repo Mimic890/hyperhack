@@ -133,6 +133,9 @@ theme:
 
 - Каждая HTML-страница шлёт `Speculation-Rules: "/speculation-rules.json"`, файл скачивает браузер. Inline `<script type="speculationrules">` невозможен, его запрещает CSP. Правила подгружают same-origin страницы при наведении (`eagerness: moderate`) и пропускают `/prefs`, `/search*`, `/metrics*`, `/reindex*` и `/rss.xml`. Ответ `application/json`, кешируется на час.
 - `nav.js` (deferred, на всех страницах) показывает полосу 2px цвета `--uv` в самом верху окна, только если после клика по same-origin ссылке прошло 160ms, а страница ещё не сменилась; полоса за 8s доходит до 90% и исчезает со следующей страницей или по `pageshow`. Внешние ссылки, ссылки с target или download, клики с `Ctrl`/`Cmd`/Shift/Alt, `/prefs` и `/api/*` ничего не делают. При reduced motion полоса статичная, без движения. В большинстве кликов её не видно: страница уже предзагружена.
+- На сенсорных экранах (`pointer: coarse`) отложенный `prefetch.js` после `requestIdleCallback` прогревает кеш для видимых ссылок на посты и `PREFETCH_AHEAD` ссылок ниже, по одному запросу за раз. При `navigator.connection.saveData` он не запускается, а при взаимодействии с формой или `pagehide` отменяет очередь и текущий запрос.
+- `prefs.js` перехватывает форму языка: кнопка сразу показывает состояние загрузки, форма отправляется на `/prefs` с той же проверкой Origin, а при успехе страница перезагружается. Без JS форма по-прежнему отправляется и делает редирект.
+- HTML-страницы отдаются с `Cache-Control: private, no-cache` и `Vary: Cookie`, потому что HTML несёт cookie языка и темы читателя.
 
 ### Адаптивность и доступность
 
@@ -647,8 +650,8 @@ Garage не шлёт уведомления об изменениях в бак�
 ### CSRF и CORS
 
 - Заголовков CORS нет.
-- `/api/*` требует `Content-Type: application/json` (форма с другого сайта не отправит его без preflight) и same-origin `Origin` / `Sec-Fetch-Site`.
-- Форма `/prefs` проверяет тот же same-origin `Origin` / `Sec-Fetch-Site`: форма с другого сайта не должна менять тему или язык читателя. Иначе `403`.
+- `/api/*` требует `Content-Type: application/json` (форма с другого сайта не отправит его без preflight) и same-origin `Origin` / `Sec-Fetch-Site`. Если `Origin` есть, он должен совпадать со схемой и хостом, куда запрос реально пришёл (`Host`, а `X-Forwarded-Host`/`X-Forwarded-Proto` — только от `TRUSTED_PROXIES`), а не с `SITE_URL`. `Sec-Fetch-Site: same-origin` без `Origin` или с `Origin: null` допускается; если нет обоих заголовков, нужен same-origin `Referer`. Cross-site/same-site метаданные, чужой `Origin` и `Origin: null` без same-origin метаданных отклоняются.
+- Форма `/prefs` проверяет тот же same-origin `Origin` / `Sec-Fetch-Site`: форма с другого сайта не должна менять тему или язык читателя. Иначе `403` и отрендеренная страница ошибки.
 
 ### Голоса и личность посетителя
 
@@ -855,3 +858,4 @@ Garage не шлёт уведомления об изменениях в бак�
 - 2026-12-23 — Без `TRUSTED_PROXIES` первый запрос с `X-Forwarded-For` пишет один WARN: все читатели делят один адрес, лимиты и хеш посетителя, а заголовок об этом молчал. Поведение не изменилось.
 - 2026-12-23 — Зависимости: `golang.org/x/net` v0.65.0, `x/crypto` v0.62.0, `x/sys` v0.51.0, `x/text` v0.45.0, `klauspost/compress` v1.20.2, `altcha-lib-go/v2` v2.5.0, `bleve/v2` v2.6.4, `goldmark` v1.8.8, `x/image` v0.49.0, `modernc.org/sqlite` v1.64.0; `github/codeql-action` v4.39.7. Код не менялся.
 - 2026-12-23 — Тема на следующей странице: страница из HTTP-кэша или пререндера, сделанного до переключения, показывала старую тему. `theme.js` теперь блокирующий в `<head>` (как `transition.js`), читает cookie `theme` на `pagereveal` и `pageshow` и исправляет `data-theme` и `meta[name=color-scheme]` до первого кадра, даже если в HTML не было `data-theme` вовсе; привязка формы ждёт `DOMContentLoaded`.
+- 2026-12-26 — Настройки на телефоне: `POST /prefs` сравнивал `Origin` с `SITE_URL`, поэтому LAN-адреса, localhost и другие хосты получали `403`; теперь он сверяется со схемой и хостом, куда пришёл запрос, допускает отсутствующий/`null` `Origin` при `Sec-Fetch-Site: same-origin` и требует same-origin `Referer`, когда обоих заголовков нет. `403` — отрендеренная страница ошибки. HTML-ответы шлют `Vary: Cookie` и `Cache-Control: private, no-cache`, чтобы смена языка или темы была видна при следующей загрузке. Форма языка показывает состояние загрузки и отправляется через `fetch` перед перезагрузкой; сенсорный префетч ждёт idle, шлёт один запрос за раз, уважает `Save-Data` и отменяется при взаимодействии с формой или `pagehide`.

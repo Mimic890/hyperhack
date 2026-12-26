@@ -133,6 +133,9 @@ No other animations on load or on card hover.
 
 - Every HTML page sends `Speculation-Rules: "/speculation-rules.json"`; the file is fetched by the browser. Inline `<script type="speculationrules">` is not possible, the CSP forbids it. The rules prefetch same-origin pages on hover (`eagerness: moderate`) and skip `/prefs`, `/search*`, `/metrics*`, `/reindex*` and `/rss.xml`. The response is `application/json`, cached for an hour.
 - `nav.js` (deferred, all pages) shows a 2px `--uv` bar at the very top of the viewport only when a same-origin link click is still waiting after 160ms; the bar creeps to 90% over 8s and disappears with the next page or on `pageshow`. External links, links with a target or download, `Ctrl`/`Cmd`/Shift/Alt clicks, `/prefs` and `/api/*` do nothing. With reduced motion the bar is a plain line without the creep. Most clicks never show it: the page is already prefetched.
+- On touch screens (`pointer: coarse`) a deferred `prefetch.js` warms the cache for visible post links and `PREFETCH_AHEAD` links below after `requestIdleCallback`, one request at a time. It does nothing when `navigator.connection.saveData` is set, and cancels its queue and in-flight request on form interaction or `pagehide`.
+- `prefs.js` intercepts the language form: the language button shows a busy state at once, the form posts to `/prefs` with the same Origin check and the page reloads on success. Without JS the form still posts and redirects.
+- HTML pages are `Cache-Control: private, no-cache` with `Vary: Cookie`, because the HTML carries the reader's language and theme cookies.
 
 ### Responsive layout and accessibility
 
@@ -647,8 +650,8 @@ Other methods → `405`. Unknown paths → `404`.
 ### CSRF and CORS
 
 - No CORS headers.
-- `/api/*` requires `Content-Type: application/json` (a cross-site form cannot send it without a preflight) and same-origin `Origin` / `Sec-Fetch-Site`.
-- The `/prefs` form uses the same same-origin `Origin` / `Sec-Fetch-Site` check: a cross-site form must not change a visitor's theme or language. Refused with `403`.
+- `/api/*` requires `Content-Type: application/json` (a cross-site form cannot send it without a preflight) and same-origin `Origin` / `Sec-Fetch-Site`. A present `Origin` must match the scheme and host the request actually reached (`Host`, or `X-Forwarded-Host`/`X-Forwarded-Proto` only from `TRUSTED_PROXIES`), not `SITE_URL`. `Sec-Fetch-Site: same-origin` with a missing or `null` `Origin` is accepted; with neither header a same-origin `Referer` is required. Cross-site/same-site metadata, a foreign `Origin` and `Origin: null` without same-origin metadata are refused.
+- The `/prefs` form uses the same same-origin `Origin` / `Sec-Fetch-Site` check: a cross-site form must not change a visitor's theme or language. Refused with `403` and a rendered error page.
 
 ### Votes and visitor identity
 
@@ -855,3 +858,4 @@ Other methods → `405`. Unknown paths → `404`.
 - 2026-12-23 — Without `TRUSTED_PROXIES` the first request carrying `X-Forwarded-For` logs one WARN: all readers share one address, the rate limits and the visitor hash, and nothing said so. No behaviour change.
 - 2026-12-23 — Dependencies: `golang.org/x/net` v0.65.0, `x/crypto` v0.62.0, `x/sys` v0.51.0, `x/text` v0.45.0, `klauspost/compress` v1.20.2, `altcha-lib-go/v2` v2.5.0, `bleve/v2` v2.6.4, `goldmark` v1.8.8, `x/image` v0.49.0, `modernc.org/sqlite` v1.64.0; `github/codeql-action` v4.39.7. No code change.
 - 2026-12-23 — Theme on the next page: a page taken from the HTTP cache or a prerender made before the switch showed the old theme. `theme.js` is now blocking in `<head>` (like `transition.js`), reads the `theme` cookie on `pagereveal` and `pageshow` and fixes `data-theme` and `meta[name=color-scheme]` before the first frame, even when the HTML had no `data-theme` at all; its form wiring waits for `DOMContentLoaded`.
+- 2026-12-26 — Preferences on mobile: `POST /prefs` compared `Origin` with `SITE_URL`, so LAN addresses, localhost and alternate hosts got `403`; it now matches the scheme and host the request reached, accepting missing/`null` `Origin` with `Sec-Fetch-Site: same-origin` and requiring a same-origin `Referer` when both headers are absent. The `403` is a rendered error page. HTML responses send `Vary: Cookie` and `Cache-Control: private, no-cache` so a language or theme change is visible on the next load. The language form shows a busy state and posts via `fetch` before reloading; touch prefetch waits for idle, sends one request at a time, respects `Save-Data` and cancels on form interaction or `pagehide`.
