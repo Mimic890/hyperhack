@@ -162,6 +162,7 @@ svg.logo path { stroke: var(--bg); }
 
 /* Language menu: a native popover, so it opens and closes without JS. No display here: it would show the menu while closed. */
 .tools .lang-toggle { gap: 0.2rem; text-transform: uppercase; }
+.prefs[aria-busy="true"] .lang-toggle { opacity: 0.55; cursor: progress; }
 .lang-toggle { anchor-name: --lang-toggle; }
 .lang-menu {
   position-anchor: --lang-toggle; inset: auto; top: anchor(bottom); right: anchor(right); position-try-fallbacks: flip-inline;

@@ -196,7 +196,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	p.css = append(css, themedChromaCSS()...)
 	p.cssV = versioned("/static/style.css", p.css)
 	p.scripts = map[string]script{}
-	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "theme.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "prefetch.js", "pele.js", "diagram.js"} {
+	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "theme.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "prefetch.js", "pele.js", "diagram.js"} {
 		b, err := webFS.ReadFile("web/static/" + name)
 		if err != nil {
 			panic(err)
@@ -352,7 +352,7 @@ func (p *pages) data(r *http.Request) pageData {
 		Site:          site{Name: p.cfg.SiteName, Links: content.Links{GitHub: p.cfg.GitHubURL}},
 		OGType:        "website",
 		Favicon:       "/favicon.ico",
-		JS:            []string{p.scripts["nav.js"].url, p.scripts["media.js"].url, p.scripts["press.js"].url, p.scripts["hover.js"].url, p.scripts["topbar.js"].url, p.scripts["featured.js"].url, p.scripts["prefetch.js"].url, p.scripts["search.js"].url},
+		JS:            []string{p.scripts["nav.js"].url, p.scripts["prefs.js"].url, p.scripts["media.js"].url, p.scripts["press.js"].url, p.scripts["hover.js"].url, p.scripts["topbar.js"].url, p.scripts["featured.js"].url, p.scripts["prefetch.js"].url, p.scripts["search.js"].url},
 		TransitionJS:  p.scripts["transition.js"].url,
 		ThemeJS:       p.scripts["theme.js"].url,
 		PrefetchAhead: p.cfg.PrefetchAhead,
