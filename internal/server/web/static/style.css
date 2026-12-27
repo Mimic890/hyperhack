@@ -355,6 +355,22 @@ main > .post { max-width: none; }
 }
 .to-top.on { opacity: 1; visibility: visible; }
 
+/* Wide reading: post.js adds this button on the post page and toggles .wide on the article. */
+.wide-toggle {
+  position: fixed; right: max(var(--gutter), (100vw - 1180px) / 2); bottom: 76px; z-index: 15;
+  display: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--raise); color: var(--muted);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); cursor: pointer;
+}
+.wide-toggle::before {
+  content: ""; width: 18px; height: 18px; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.wide-toggle[aria-pressed="true"]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h18M8 7l5 5-5 5M16 7l-5 5 5 5'/%3E%3C/svg%3E");
+}
+@media (min-width: 1000px) { .wide-toggle { display: inline-flex; } }
+
 /* Contents: a sticky column from 1000px, <details> above the text below it. */
 .toc ul { margin: 0; padding: 0; list-style: none; }
 .toc a { display: flex; align-items: center; padding: 0.3rem 0 0.3rem 14px; border-left: 2px solid var(--line); color: var(--muted); font-size: 0.875rem; line-height: 1.4; text-decoration: none; }
@@ -386,6 +402,10 @@ main > .post { max-width: none; }
   .post-grid { display: grid; grid-template-columns: minmax(0, 680px) 250px; gap: 80px; align-items: start; }
   .toc-details { display: none; }
   .toc-side { display: block; position: sticky; top: 84px; max-height: calc(100vh - 108px); overflow-y: auto; }
+  /* Wide reading: the article takes the whole main column and the contents column folds away. */
+  .post.wide .post-head, .post.wide .post-body { max-width: none; }
+  .post.wide .post-grid { display: block; }
+  .post.wide .toc-side { display: none; }
 
   /* Heading markers hang in the margin: 14px mono, so ### fits the 32px gutter. */
   .prose > h2, .prose > h3 { position: relative; }
@@ -589,7 +609,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 .has-hover .pager a:hover { color: var(--uv); }
 .has-hover .pager [rel="prev"]:hover { transform: translateX(-2px); }
 .has-hover .pager [rel="next"]:hover { transform: translateX(2px); }
-.has-hover .to-top:hover { color: var(--text); border-color: var(--uv); transform: translateY(-1px); }
+.has-hover .to-top:hover, .has-hover .wide-toggle:hover { color: var(--text); border-color: var(--uv); transform: translateY(-1px); }
 .has-hover .error a:hover { border-color: var(--uv); background: var(--uv-soft); }
 /* Press: a tint and a dip. Mouse only, because after a tap a touch browser keeps :active. */
 .has-hover .tools button:active, .has-hover .tools .icon:active, .has-hover .tools .search-field:active, .has-hover .foot-links a:active, .has-hover .tag:active, .has-hover .copy:active, .has-hover .search button:active, .has-hover .palette-close:active { background-color: var(--uv-soft); color: var(--text); }
@@ -604,7 +624,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
    on - it is short, user-initiated and shows what can be clicked. A press lands in 90 ms
    and springs back in 240 ms; a hover colour eases in over 180 ms. */
 .tools button, .tools .icon, .tools .search-field, .foot-links a, .tag, .post-card, .pager a,
-.search button, .copy, .vote, .to-top, .error a, .featured, .brand, .brand span, .toc a, .row h3 a,
+.search button, .copy, .vote, .to-top, .wide-toggle, .error a, .featured, .brand, .brand span, .toc a, .row h3 a,
 .card h2 a, .featured h2 a, .toc-details summary, .palette-close, .lang-toggle, a, .row::before {
   transition: transform 240ms var(--ease-out), color 180ms ease, background-color 180ms ease,
     border-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease, text-decoration-color 180ms ease;
@@ -612,13 +632,13 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 /* Cards and controls lean away from the pointer and drag behind it (hover.js); the slow
    transform transition is what makes the follow viscous. */
 .featured, .row, .card, .post-card, .tools button, .tools .icon, .tools .search-field, .foot-links a,
-.tag, .pager a, .search button, .copy, .vote, .to-top, .error a {
+.tag, .pager a, .search button, .copy, .vote, .to-top, .wide-toggle, .error a {
   transition: transform 480ms cubic-bezier(0.22, 0.61, 0.36, 1), color 180ms ease,
     background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 .tools button:active, .tools .icon:active, .tools .search-field:active, .foot-links a:active,
 .tag:active, .copy:active, .search button:active, .pager a:active, .post-card:active,
-.error a:active, .vote:active, .to-top:active, .palette-close:active, .press { transition-duration: 90ms; }
+.error a:active, .vote:active, .to-top:active, .wide-toggle:active, .palette-close:active, .press { transition-duration: 90ms; }
 /* Touch: press.js adds .press, because a tap leaves :active stuck on a phone. */
 .press { transform: scale(0.96); }
 /* End interactions. */

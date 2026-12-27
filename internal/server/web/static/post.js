@@ -252,6 +252,24 @@
   addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 
+  // Wide reading: the CSS shows this button only from 1000px. It stretches the article
+  // to the whole main column and asks the browser for larger image copies.
+  const wideToggle = document.createElement("button");
+  wideToggle.type = "button";
+  wideToggle.className = "wide-toggle";
+  const setWide = (on) => {
+    article.classList.toggle("wide", on);
+    wideToggle.setAttribute("aria-pressed", String(on));
+    const label = on ? article.dataset.narrow : article.dataset.widen;
+    wideToggle.setAttribute("aria-label", label);
+    wideToggle.title = label;
+    const sizes = on ? "(max-width: 712px) calc(100vw - 32px), 1116px" : "(max-width: 712px) calc(100vw - 32px), 680px";
+    article.querySelectorAll(".prose img[sizes]").forEach((img) => (img.sizes = sizes));
+  };
+  wideToggle.addEventListener("click", () => setWide(!article.classList.contains("wide")));
+  setWide(false);
+  article.after(wideToggle);
+
   // The post title shows in the top bar only after the page title has scrolled under it.
   const bar = document.querySelector(".topbar");
   const h1 = article.querySelector("h1");
