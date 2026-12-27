@@ -33,10 +33,10 @@ type Renderer struct {
 }
 
 // ThumbSizes are the widths of the WebP copies served under /thumb/<size>/.
-var ThumbSizes = map[string]int{"s": 480, "m": 720, "h": 1080, "l": 1600}
+var ThumbSizes = map[string]int{"s": 480, "m": 720, "h": 1080, "b": 1200, "l": 1600}
 
 // thumbOrder lists ThumbSizes from small to large, the order of srcset candidates.
-var thumbOrder = []string{"s", "m", "h", "l"}
+var thumbOrder = []string{"s", "m", "h", "b", "l"}
 
 // proseSizes is the rendered width of an image in a post: the 680px column, or the
 // viewport minus the gutters on a phone.
