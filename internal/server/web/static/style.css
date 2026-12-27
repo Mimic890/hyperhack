@@ -533,10 +533,10 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 .votes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .vote {
   display: inline-flex; align-items: center; gap: 0.4rem; height: 44px; padding: 0 0.85rem;
-  border: 1px solid var(--uv); border-radius: 12px; background: var(--uv-soft); color: var(--muted);
+  border: 1px solid var(--line); border-radius: 12px; background: var(--raise); color: var(--muted);
   font: inherit; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
 }
-.vote[aria-pressed="true"] { border-color: var(--uv); background: color-mix(in srgb, var(--uv) 24%, transparent); color: var(--text); }
+.vote[aria-pressed="true"] { border-color: var(--uv); background: var(--uv-soft); color: var(--text); }
 .vote[aria-pressed="true"] svg { color: var(--uv); }
 .vote:disabled { cursor: default; }
 .votes[aria-busy="true"] .vote { opacity: 0.6; }
