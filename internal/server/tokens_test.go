@@ -96,6 +96,9 @@ func TestTokenContrast(t *testing.T) {
 			{"--ember", "--raise", col("--raise")},
 			{"--text", "--uv-soft on --bg", soft.over(col("--bg"))},
 			{"--text", "--uv-soft on --raise", soft.over(col("--raise"))},
+			// The phone featured card and callouts put --uv text on --uv-soft.
+			{"--uv", "--uv-soft on --bg", soft.over(col("--bg"))},
+			{"--ember", "--uv-soft on --bg", soft.over(col("--bg"))},
 		}
 		for _, p := range pairs {
 			if r := contrast(col(p.fg), p.on); r < 4.5 {
