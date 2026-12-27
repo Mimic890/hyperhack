@@ -344,7 +344,7 @@ main > .post { max-width: none; }
 
 /* Back to top. post.js adds the button and toggles .on; hidden until then. */
 .to-top {
-  position: fixed; right: max(var(--gutter), (100vw - 1180px) / 2); bottom: 76px; z-index: 15;
+  position: fixed; right: 24px; bottom: 76px; z-index: 15;
   display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
   border: 1px solid var(--line); border-radius: 12px; background: var(--raise); color: var(--muted);
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); cursor: pointer; opacity: 0; visibility: hidden;
@@ -357,7 +357,7 @@ main > .post { max-width: none; }
 
 /* Wide reading: post.js adds this button on the post page and toggles .wide on the article. */
 .wide-toggle {
-  position: fixed; right: max(var(--gutter), (100vw - 1180px) / 2); bottom: 24px; z-index: 15;
+  position: fixed; right: 24px; bottom: 24px; z-index: 15;
   display: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
   border: 1px solid var(--line); border-radius: 12px; background: var(--raise); color: var(--muted);
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); cursor: pointer;
@@ -381,17 +381,26 @@ main > .post { max-width: none; }
 .toc a[aria-current] { border-left-color: var(--uv); color: var(--text); font-weight: 600; }
 /* Desktop contents: a column of ticks at the right edge; the outline card opens on hover or keyboard focus. */
 .toc-rail { display: none; }
-.toc-ticks { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; max-height: 60vh; overflow-y: auto; scrollbar-width: none; padding: 6px 4px; }
+.toc-ticks { display: flex; flex-direction: column; align-items: flex-end; gap: 0; max-height: 60vh; overflow-y: auto; scrollbar-width: none; padding: 6px 4px; }
 .toc-ticks::-webkit-scrollbar { display: none; }
-.toc-tick { display: flex; align-items: center; justify-content: flex-end; min-width: 30px; height: 10px; padding: 0 4px; }
-.toc-tick::before { content: ""; display: block; height: 2px; width: 12px; border-radius: 2px; background: var(--muted); opacity: 0.55; }
-.toc-tick.l2::before { width: 18px; }
-.toc-tick.l3::before { width: 13px; }
-.toc-tick.l4::before { width: 9px; }
-.toc-tick:hover::before, .toc-tick:focus-visible::before, .toc-tick[aria-current]::before { width: 26px; background: var(--uv); opacity: 1; }
-.toc-pop { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); padding-right: 10px; visibility: hidden; }
+.toc-tick { --w: 12px; display: flex; align-items: center; justify-content: flex-end; min-width: 30px; height: 8px; padding: 0 4px; }
+.toc-tick.l2 { --w: 14px; }
+.toc-tick.l3 { --w: 10px; }
+.toc-tick.l4 { --w: 7px; }
+.toc-tick::before {
+  content: ""; display: block; border-radius: 2px; background: var(--muted); opacity: 0.55;
+  width: calc(var(--w) + var(--grow, 0) * 8px); height: calc(1.5px + var(--grow, 0) * 1px);
+}
+.toc-tick[aria-current]::before { width: calc(var(--w) + 4px + var(--grow, 0) * 8px); height: calc(2px + var(--grow, 0) * 1px); background: var(--uv); opacity: 1; }
+.toc-tick:hover::before, .toc-tick:focus-visible::before { background: var(--uv); opacity: 1; }
+.toc-pop { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); padding-right: 12px; visibility: hidden; }
+.toc-rail.anchored .toc-pop { top: var(--pop-top, 0px); transform: none; }
 .toc-rail:hover .toc-pop, .toc-rail:focus-within .toc-pop { visibility: visible; }
-.toc-pop-box { max-height: min(68vh, 520px); overflow-y: auto; min-width: 220px; max-width: 300px; padding: 0.65rem 0.75rem; border: 1px solid var(--line); border-radius: 14px; background: var(--raise); box-shadow: 0 12px 32px rgb(0 0 0 / 0.18); }
+.toc-pop-box { position: relative; max-height: min(68vh, 520px); overflow-y: auto; min-width: 220px; max-width: 300px; padding: 0.65rem 0.75rem; border: 1px solid var(--line); border-radius: 14px; background: var(--raise); box-shadow: 0 12px 32px rgb(0 0 0 / 0.18); }
+.toc-pop::after {
+  content: ""; position: absolute; right: 7px; top: calc(var(--arrow-y, 50%) - 5px); width: 10px; height: 10px;
+  border: 1px solid var(--line); border-left: 0; border-bottom: 0; border-radius: 0 2px 0 0; background: var(--raise); transform: rotate(45deg);
+}
 .toc-details { margin-bottom: 1.5rem; padding: 0 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--raise); }
 .toc-details summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; cursor: pointer; }
 .toc-details summary::before { content: "›"; content: "›" / ""; width: 1em; color: var(--muted); }
@@ -405,7 +414,7 @@ main > .post { max-width: none; }
 @media (max-width: 999px) { .tools .toc-toggle { display: inline-flex; } }
 @media (scripting: none) { .tools .toc-toggle { display: none !important; } }
 .toc-sheet {
-  position: fixed; inset: 0 0 0 auto; width: 82vw; max-width: 460px; height: 100dvh; max-height: 100dvh;
+  position: fixed; inset: 0 0 0 auto; touch-action: pan-y; width: 82vw; max-width: 460px; height: 100dvh; max-height: 100dvh;
   margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line); border-radius: 20px 0 0 20px;
   background: var(--bg); color: var(--text); box-shadow: -12px 0 32px rgb(0 0 0 / 0.28);
 }
@@ -665,12 +674,15 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 .error a:active, .vote:active, .to-top:active, .wide-toggle:active, .palette-close:active, .press { transition-duration: 90ms; }
 /* Touch: press.js adds .press, because a tap leaves :active stuck on a phone. */
 .press { transform: scale(0.96); }
+/* Tick grow follows the pointer; neighbours ease with it. */
+.toc-tick::before { transition: width 240ms var(--ease-out), height 240ms var(--ease-out), background-color 180ms ease, opacity 180ms ease; }
 /* End interactions. */
 
 /* Motion. TestMotionGated keeps all of it in this block. */
 @media (prefers-reduced-motion: no-preference) {
-  /* Mobile contents sheet slides in from the right. */
+  /* Mobile contents sheet slides in from the right; dragging follows the finger. */
   .toc-sheet { transition: transform 280ms var(--ease-out); }
+  .toc-sheet.dragging { transition: none; }
   @starting-style { .toc-sheet[open] { transform: translateX(100%); } }
   .bar-title { transition: opacity var(--fast) var(--ease-out), visibility var(--fast); }
   html { scroll-behavior: smooth; }

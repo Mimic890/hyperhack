@@ -62,7 +62,6 @@
   <span class="progress" aria-hidden="true"></span>
   {{- end}}
   <nav class="tools" aria-label="{{t "settings"}}">
-    {{- with .Post}}{{with .TOC}}<button type="button" class="icon toc-toggle" aria-controls="toc-sheet" aria-expanded="false" aria-label="{{t "contents"}}" title="{{t "contents"}}">{{template "tocicon"}}</button>{{end}}{{end}}
     {{block "searchbutton" .}}<a class="icon" href="/search" title="{{t "search_placeholder"}}" aria-label="{{t "search_placeholder"}}">{{template "searchicon"}}</a>{{end}}
     <form method="post" action="/prefs" class="prefs">
       <input type="hidden" name="back" value="{{.Path}}">
@@ -77,6 +76,7 @@
         <button name="lang" value="ru" lang="ru" aria-current="{{eq .Lang "ru"}}">Русский</button>
       </div>
     </form>
+    {{- with .Post}}{{with .TOC}}<button type="button" class="icon toc-toggle" aria-controls="toc-sheet" aria-expanded="false" aria-label="{{t "contents"}}" title="{{t "contents"}}">{{template "tocicon"}}</button>{{end}}{{end}}
   </nav>
 </header>
 {{- block "banner" .}}{{end}}

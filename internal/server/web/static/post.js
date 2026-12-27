@@ -156,13 +156,55 @@
     addEventListener("scroll", later, { passive: true });
     addEventListener("resize", later);
 
+    // Tick hover: the hovered tick grows fully, its neighbours by half and the next pair
+    // by a quarter; the outline card is anchored to the hovered tick with a pointer.
+    const rail = article.querySelector(".toc-rail");
+    const pop = article.querySelector(".toc-pop");
+    const popBox = rail?.querySelector(".toc-pop-box");
+    const grow = (i) => {
+      ticks.forEach((t, j) => {
+        const d = Math.abs(j - i);
+        const g = d === 0 ? 1 : d === 1 ? 0.5 : d === 2 ? 0.25 : 0;
+        if (g) t.style.setProperty("--grow", String(g));
+        else t.style.removeProperty("--grow");
+      });
+    };
+    const ungrow = () => ticks.forEach((t) => t.style.removeProperty("--grow"));
+    const placePop = (tick) => {
+      if (!rail || !pop || !popBox) return;
+      const rr = rail.getBoundingClientRect();
+      const tr = tick.getBoundingClientRect();
+      const h = pop.offsetHeight;
+      const centre = tr.top + tr.height / 2;
+      const top = Math.max(8, Math.min(centre - h / 2, innerHeight - h - 8));
+      rail.classList.add("anchored");
+      rail.style.setProperty("--pop-top", Math.round(top - rr.top) + "px");
+      pop.style.setProperty("--arrow-y", Math.round(Math.max(14, Math.min(centre - top, h - 14))) + "px");
+    };
+    ticks.forEach((tick, i) => {
+      tick.addEventListener("pointerenter", () => {
+        grow(i);
+        placePop(tick);
+      });
+      tick.addEventListener("focus", () => {
+        grow(i);
+        placePop(tick);
+      });
+    });
+    rail?.addEventListener("pointerleave", ungrow);
+    rail?.addEventListener("focusout", (e) => {
+      if (!rail.contains(e.relatedTarget)) ungrow();
+    });
+
     // Mobile contents sheet: the top bar button opens the outline dialog; a link, the
-    // close button or the backdrop closes it.
+    // close button, the backdrop or a swipe to the right closes it.
     const sheet = article.querySelector(".toc-sheet");
     const toggle = document.querySelector(".toc-toggle");
     if (sheet && toggle) {
       const close = () => {
         if (!sheet.open) return;
+        sheet.style.transform = "";
+        sheet.classList.remove("dragging");
         sheet.close();
         toggle.setAttribute("aria-expanded", "false");
       };
@@ -178,6 +220,50 @@
         const r = sheet.getBoundingClientRect();
         if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
       });
+      // Swipe the sheet back to the right: it follows a horizontal drag and closes past
+      // a third of its width (or 120px), otherwise it eases back.
+      let drag = null;
+      let suppressClick = false;
+      sheet.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, lock: "" };
+      });
+      sheet.addEventListener("pointermove", (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dx = e.clientX - drag.x;
+        const dy = e.clientY - drag.y;
+        if (!drag.lock) {
+          if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+          drag.lock = dx > 0 && Math.abs(dx) > Math.abs(dy) ? "x" : "other";
+          if (drag.lock === "x") sheet.classList.add("dragging");
+        }
+        if (drag.lock !== "x") return;
+        drag.dx = Math.max(0, dx);
+        sheet.style.transform = `translateX(${Math.round(drag.dx)}px)`;
+      });
+      const endDrag = (e) => {
+        if (!drag || (e && e.pointerId !== drag.id)) return;
+        const d = drag;
+        drag = null;
+        if (d.lock !== "x") return;
+        sheet.classList.remove("dragging");
+        suppressClick = d.dx > 10;
+        setTimeout(() => (suppressClick = false), 50);
+        if (d.dx > Math.min(120, sheet.getBoundingClientRect().width * 0.3)) close();
+        else sheet.style.transform = "";
+      };
+      sheet.addEventListener("pointerup", endDrag);
+      sheet.addEventListener("pointercancel", endDrag);
+      sheet.addEventListener(
+        "click",
+        (e) => {
+          if (suppressClick) {
+            e.stopPropagation();
+            e.preventDefault();
+          }
+        },
+        true,
+      );
     }
     mark();
   }
