@@ -344,7 +344,7 @@ main > .post { max-width: none; }
 
 /* Back to top. post.js adds the button and toggles .on; hidden until then. */
 .to-top {
-  position: fixed; right: max(var(--gutter), (100vw - 1180px) / 2); bottom: 24px; z-index: 15;
+  position: fixed; right: max(var(--gutter), (100vw - 1180px) / 2); bottom: 76px; z-index: 15;
   display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
   border: 1px solid var(--line); border-radius: 12px; background: var(--raise); color: var(--muted);
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); cursor: pointer; opacity: 0; visibility: hidden;
@@ -357,7 +357,7 @@ main > .post { max-width: none; }
 
 /* Wide reading: post.js adds this button on the post page and toggles .wide on the article. */
 .wide-toggle {
-  position: fixed; right: max(var(--gutter), (100vw - 1180px) / 2); bottom: 76px; z-index: 15;
+  position: fixed; right: max(var(--gutter), (100vw - 1180px) / 2); bottom: 24px; z-index: 15;
   display: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
   border: 1px solid var(--line); border-radius: 12px; background: var(--raise); color: var(--muted);
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); cursor: pointer;
@@ -381,9 +381,9 @@ main > .post { max-width: none; }
 .toc a[aria-current] { border-left-color: var(--uv); color: var(--text); font-weight: 600; }
 /* Desktop contents: a column of ticks at the right edge; the outline card opens on hover or keyboard focus. */
 .toc-rail { display: none; }
-.toc-ticks { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; max-height: 60vh; overflow-y: auto; scrollbar-width: none; padding: 6px 4px; }
+.toc-ticks { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; max-height: 60vh; overflow-y: auto; scrollbar-width: none; padding: 6px 4px; }
 .toc-ticks::-webkit-scrollbar { display: none; }
-.toc-tick { display: flex; align-items: center; justify-content: flex-end; min-width: 30px; height: 20px; padding: 0 4px; }
+.toc-tick { display: flex; align-items: center; justify-content: flex-end; min-width: 30px; height: 10px; padding: 0 4px; }
 .toc-tick::before { content: ""; display: block; height: 2px; width: 12px; border-radius: 2px; background: var(--muted); opacity: 0.55; }
 .toc-tick.l2::before { width: 18px; }
 .toc-tick.l3::before { width: 13px; }
