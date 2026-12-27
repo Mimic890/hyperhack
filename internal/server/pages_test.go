@@ -729,7 +729,7 @@ func TestMetaDescription(t *testing.T) {
 		t.Error("a description without an intro or a tag")
 	}
 	tagged := seoSite(t).get("/tags/go").Body.String()
-	mustContain(t, tagged, `name="description" content="#go — `)
+	mustContain(t, tagged, `name="description" content="#go - `)
 	long := strings.Repeat("word ", 60)
 	if got := metaDesc(long); len([]rune(got)) != 160 || !strings.HasSuffix(got, "…") {
 		t.Errorf("metaDesc length %d: %q", len([]rune(got)), got)

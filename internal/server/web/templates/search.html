@@ -1,4 +1,4 @@
-{{define "title"}}{{with .Query}}{{.}} — {{end}}{{t "search"}} — {{.Site.Name}}{{end}}
+{{define "title"}}{{with .Query}}{{.}} - {{end}}{{t "search"}} - {{.Site.Name}}{{end}}
 {{define "main"}}
 <h1 class="section-title">{{t "search"}}</h1>
 {{template "searchform" .}}

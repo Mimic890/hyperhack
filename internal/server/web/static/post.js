@@ -279,7 +279,11 @@
       btn.className = "copy";
       btn.lang = uiLang;
       btn.setAttribute("aria-live", "polite");
-      btn.textContent = article.dataset.copy;
+      const label = document.createElement("span");
+      label.className = "sr";
+      label.textContent = article.dataset.copy;
+      btn.append(label);
+      btn.title = article.dataset.copy;
       let timer;
       btn.addEventListener("click", async () => {
         try {
@@ -288,11 +292,13 @@
           return;
         }
         copies++; // writeText fires no copy event
-        btn.textContent = article.dataset.copied;
+        label.textContent = article.dataset.copied;
+        btn.title = article.dataset.copied;
         btn.classList.add("done");
         clearTimeout(timer);
         timer = setTimeout(() => {
-          btn.textContent = article.dataset.copy;
+          label.textContent = article.dataset.copy;
+          btn.title = article.dataset.copy;
           btn.classList.remove("done");
         }, 1500);
       });

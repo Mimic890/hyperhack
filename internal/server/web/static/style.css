@@ -230,7 +230,7 @@ main > .home { max-width: none; }
 .year { display: flex; align-items: baseline; gap: 0.75rem; margin: 2.5rem 0 0.5rem; font-size: 2.5rem; line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .post-list > .year:first-child { margin-top: 0; }
 .year .n { color: var(--muted); font-size: 1rem; font-weight: 500; letter-spacing: 0; }
-.row { position: relative; display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: baseline; gap: 0.25rem 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
+.row { position: relative; display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
 /* A soft plate behind a hovered row; it bleeds into the gutter so nothing shifts. */
 .row::before { content: ""; position: absolute; inset: 0 -12px; z-index: -1; border-radius: 12px; background: var(--raise); opacity: 0; pointer-events: none; }
 .row time, .row .read { color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
@@ -512,13 +512,17 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 /* Math: MathML from the server. Wide display formulas scroll instead of widening the page. */
 .prose math[display="block"] { margin: 0 0 1.25rem; overflow-x: auto; overflow-y: hidden; }
 .copy {
-  display: inline-flex; align-items: center; gap: 0.35rem; height: 44px; padding: 0 1rem;
-  border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
+  border: 0; background: transparent; color: var(--muted); font: inherit; cursor: pointer;
+}
+.copy::before {
+  content: ""; width: 1.05rem; height: 1.05rem; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .copy:focus-visible { outline-offset: -2px; }
 .copy.done { color: var(--text); }
 .copy.done::before {
-  content: ""; width: 1rem; height: 1rem; background: var(--uv);
+  background: var(--uv);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 

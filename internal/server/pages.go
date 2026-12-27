@@ -545,7 +545,7 @@ func (p *pages) tag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.Tag = tag
-	d.Desc = "#" + tag + " — " + p.cfg.SiteName
+	d.Desc = "#" + tag + " - " + p.cfg.SiteName
 	p.render(w, http.StatusOK, "tag", d)
 }
 
