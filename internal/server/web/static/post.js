@@ -315,8 +315,9 @@
   toTop.title = article.dataset.toTop;
   article.after(toTop);
   const onScroll = () => {
-    const nearEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 24;
-    toTop.classList.toggle("on", scrollY > innerHeight * 1.5 && !(innerWidth < 1000 && nearEnd));
+    const nearEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 120;
+    document.documentElement.classList.toggle("at-end", nearEnd);
+    toTop.classList.toggle("on", scrollY > innerHeight * 1.5);
   };
   toTop.addEventListener("click", () => {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;

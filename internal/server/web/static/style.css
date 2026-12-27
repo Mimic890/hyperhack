@@ -195,7 +195,7 @@ svg.logo path { stroke: var(--bg); }
   width: 44px; height: 44px; border-radius: 12px; color: var(--muted); text-decoration: none;
 }
 
-main { flex: 1 0 auto; width: 100%; max-width: calc(1180px + 2 * var(--gutter)); margin: 0 auto; padding: 2.5rem var(--gutter) 4rem; }
+main { flex: 1 0 auto; width: 100%; max-width: calc(1180px + 2 * var(--gutter)); margin: 0 auto; padding: 2.5rem var(--gutter) 2.5rem; }
 main > * { max-width: 680px; margin-inline: auto; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -354,6 +354,7 @@ main > .post { max-width: none; }
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .to-top.on { opacity: 1; visibility: visible; }
+html.at-end .to-top, html.at-end .wide-toggle { opacity: 0; visibility: hidden; pointer-events: none; }
 
 /* Wide reading: post.js adds this button on the post page and toggles .wide on the article. */
 .wide-toggle {
@@ -367,7 +368,7 @@ main > .post { max-width: none; }
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .wide-toggle[aria-pressed="true"]::before {
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7v10M20 7v10M5 12h6M19 12h-6M8 9l3 3-3 3M16 9l-3 3 3 3'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12h6M7 9l3 3-3 3M20 12h-6M17 9l-3 3 3 3'/%3E%3C/svg%3E");
 }
 @media (min-width: 1000px) { .wide-toggle { display: inline-flex; } }
 /* Phones and tablets have no wide toggle, so back-to-top sits in the corner too. */
@@ -529,7 +530,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 }
 
 /* Votes: enabled by post.js; without JS the counts are still shown. */
-.votes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.votes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .vote {
   display: inline-flex; align-items: center; gap: 0.4rem; height: 44px; padding: 0 0.85rem;
   border: 1px solid var(--line); border-radius: 12px; background: var(--raise); color: var(--muted);
@@ -551,8 +552,8 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 }
 
 /* Cards below the votes. */
-.post-nav { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 1.5rem; }
-.post-card { display: flex; flex: 1 1 240px; flex-direction: column; justify-content: center; min-height: 64px; padding: 12px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--raise); color: var(--text); text-decoration: none; }
+.post-nav { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 1rem; }
+.post-card { display: flex; flex: 0 1 420px; flex-direction: column; justify-content: center; min-height: 64px; padding: 12px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--raise); color: var(--text); text-decoration: none; }
 /* "All posts": a compact button next to the previous post, not a half-empty card. */
 .post-card.all {
   flex: 0 0 auto; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
@@ -699,7 +700,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 
 
   .media { transition: opacity var(--fast) ease; }
-  .to-top { transition: opacity var(--fast) ease, visibility var(--fast), transform 240ms var(--ease-out), color 180ms ease, border-color 180ms ease; }
+  .to-top, .wide-toggle { transition: opacity var(--fast) ease, visibility var(--fast), transform 240ms var(--ease-out), color 180ms ease, border-color 180ms ease; }
 
   /* Reading progress. */
   @supports (animation-timeline: scroll()) {
