@@ -1,5 +1,5 @@
-// Theme switch without a reload: to dark a disc of dark grows from the screen centre,
-// to light the old dark layer is pulled in towards the centre.
+// Theme switch without a reload. To dark the dark layer grows out of the pressed button;
+// to light the dark layer is pulled back into it.
 // The form still posts to /prefs when the script does not run.
 // Blocking in <head>: a page from the HTTP cache or a prerender carries the old theme,
 // and the cookie is the reader's choice, so the attribute is fixed before the first frame.
@@ -46,9 +46,9 @@
       if (b && b.offsetParent !== null) b.focus({ preventScroll: true });
     };
 
-    // A full-screen sheet in one theme colour animates its clip-path: going dark, the
-    // dark sheet grows from the centre; going light, the old dark sheet shrinks to it.
-    const wave = (next) => {
+    // Browsers without View Transitions: a full-screen colour sheet grows from the click
+    // point to dark, or shrinks back into it to light, through the Web Animations API.
+    const disc = (next, x, y, r) => {
       const had = root.hasAttribute("data-theme");
       const was = root.dataset.theme;
       root.dataset.theme = next;
@@ -57,9 +57,8 @@
       else delete root.dataset.theme;
       const oldBg = getComputedStyle(root).getPropertyValue("--bg").trim() || getComputedStyle(root).backgroundColor;
       const toDark = next === "dark";
-      const r = Math.ceil(Math.hypot(innerWidth / 2, innerHeight / 2));
-      const from = toDark ? "circle(0px at 50% 50%)" : `circle(${r}px at 50% 50%)`;
-      const to = toDark ? `circle(${r}px at 50% 50%)` : "circle(0px at 50% 50%)";
+      const from = toDark ? `circle(0px at ${x}px ${y}px)` : `circle(${r}px at ${x}px ${y}px)`;
+      const to = toDark ? `circle(${r}px at ${x}px ${y}px)` : `circle(0px at ${x}px ${y}px)`;
       const el = document.createElement("div");
       el.className = "theme-wave";
       el.setAttribute("aria-hidden", "true");
@@ -70,16 +69,14 @@
         el.remove();
         finish(next);
       };
-      // The theme wave is the one motion that runs even when the system asks for less
-      // motion (its CSS sits outside the reduced-motion query), so only a missing API falls back.
       if (typeof el.animate !== "function") {
         apply(next);
         done();
         return;
       }
-      if (!toDark) apply(next); // the light page waits under the dark sheet that is clipped away
+      if (!toDark) apply(next); // the light page sits under the dark sheet being clipped away
       const anim = el.animate([{ clipPath: from }, { clipPath: to }], {
-        duration: 520,
+        duration: 480,
         easing: "cubic-bezier(0.4, 0, 0.2, 1)",
       });
       const flip = () => {
@@ -90,14 +87,41 @@
       // Never leave the sheet behind if something cancels the animation.
       setTimeout(() => {
         if (el.isConnected) flip();
-      }, 1000);
+      }, 900);
+    };
+
+    const swap = (next, x, y) => {
+      const r = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
+      // The theme wave is the one motion that runs even when the system asks for less motion
+      // (its CSS sits outside the reduced-motion query), so only a missing API falls back.
+      if (typeof document.startViewTransition !== "function") {
+        disc(next, x, y, r);
+        return;
+      }
+      root.style.setProperty("--vt-x", x + "px");
+      root.style.setProperty("--vt-y", y + "px");
+      root.style.setProperty("--vt-r", r + "px");
+      root.classList.add("vt-theme", next === "dark" ? "vt-to-dark" : "vt-to-light");
+      const vt = document.startViewTransition(() => apply(next));
+      const done = () => {
+        root.classList.remove("vt-theme", "vt-to-dark", "vt-to-light");
+        root.style.removeProperty("--vt-x");
+        root.style.removeProperty("--vt-y");
+        root.style.removeProperty("--vt-r");
+        finish(next);
+      };
+      vt.finished.then(done, done);
     };
 
     form.addEventListener("click", (e) => {
       const btn = e.target.closest('button[name="theme"]');
       if (!btn || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      wave(btn.value === "dark" ? "dark" : "light");
+      const next = btn.value === "dark" ? "dark" : "light";
+      const rect = btn.getBoundingClientRect();
+      const x = e.detail ? e.clientX : rect.left + rect.width / 2;
+      const y = e.detail ? e.clientY : rect.top + rect.height / 2;
+      swap(next, x, y);
     });
   };
 
