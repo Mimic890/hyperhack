@@ -35,6 +35,7 @@ func NewRenderer(defaultLang string) *Renderer {
 		// No goldmark.WithUnsafe: raw HTML and dangerous URLs are dropped.
 		goldmark.WithExtensions(
 			extension.GFM,
+			extension.Footnote,
 			mathExtension{},
 			highlighting.NewHighlighting(
 				highlighting.WithFormatOptions(chromahtml.WithClasses(true)),
@@ -55,6 +56,15 @@ func NewRenderer(defaultLang string) *Renderer {
 	p.AllowAttrs("class").Matching(regexp.MustCompile(`^callout callout-(note|tip|warning)$`)).OnElements("blockquote")
 	p.AllowAttrs("class").Matching(regexp.MustCompile(`^callout-title$`)).OnElements("p")
 	p.AllowAttrs("width", "height").Matching(regexp.MustCompile(`^[0-9]{1,6}$`)).OnElements("img")
+	// Task lists and footnote markup from the Markdown extensions.
+	p.AllowAttrs("type").Matching(regexp.MustCompile(`^checkbox$`)).OnElements("input")
+	p.AllowAttrs("disabled", "checked").Matching(regexp.MustCompile(`^$`)).OnElements("input")
+	p.AllowAttrs("class").Matching(regexp.MustCompile(`^footnote-(ref|backref)$`)).OnElements("a")
+	p.AllowAttrs("class").Matching(regexp.MustCompile(`^footnotes$`)).OnElements("div", "section")
+	p.AllowAttrs("role").Matching(regexp.MustCompile(`^doc-(noteref|endnotes|endnote|backlink)$`)).OnElements("a", "div", "section", "li")
+	// Table column alignment arrives as an inline style.
+	p.AllowAttrs("style").Matching(regexp.MustCompile(`^text-align:(left|center|right)$`)).OnElements("th", "td")
+	p.AllowAttrs("start").Matching(regexp.MustCompile(`^[0-9]{1,9}$`)).OnElements("ol")
 	p.AllowAttrs("loading").Matching(regexp.MustCompile(`^lazy$`)).OnElements("img")
 	p.AllowAttrs("decoding").Matching(regexp.MustCompile(`^async$`)).OnElements("img")
 	allowMathML(p)

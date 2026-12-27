@@ -131,6 +131,34 @@ func TestRender(t *testing.T) {
 	}
 }
 
+func TestMarkdownExtensions(t *testing.T) {
+	r := NewRenderer("en")
+	for _, c := range []struct {
+		name, src string
+		want, not []string
+	}{
+		{"task list", "- [x] done\n- [ ] todo\n", []string{`<input checked="" disabled="" type="checkbox"> done`, `<input disabled="" type="checkbox"> todo`}, nil},
+		{"table alignment", "| a | b |\n|:--|--:|\n| 1 | 2 |\n", []string{`<th style="text-align:left">a</th>`, `<td style="text-align:right">2</td>`}, nil},
+		{"ordered list start", "3. three\n4. four\n", []string{`<ol start="3">`}, nil},
+		{"footnote", "text[^1]\n\n[^1]: note\n", []string{`<sup id="fnref:1"><a href="#fn:1" class="footnote-ref" role="doc-noteref">1</a></sup>`, `<div class="footnotes" role="doc-endnotes">`, `<a href="#fnref:1" class="footnote-backref" role="doc-backlink">`}, []string{`href="note"`}},
+	} {
+		got, err := r.render([]byte(c.src), "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(string(got), w) {
+				t.Errorf("%s: want %q in\n%s", c.name, w, got)
+			}
+		}
+		for _, n := range c.not {
+			if strings.Contains(string(got), n) {
+				t.Errorf("%s: unexpected %q in\n%s", c.name, n, got)
+			}
+		}
+	}
+}
+
 var xssCorpus = []string{
 	`<script>alert(1)</script>`,
 	`<img src=x onerror=alert(1)>`,

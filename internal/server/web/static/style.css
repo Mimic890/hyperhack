@@ -411,6 +411,9 @@ main > .post { max-width: none; }
 .prose h4 { font-size: 1.125rem; font-weight: 600; }
 .prose p, .prose ul, .prose ol, .prose blockquote, .prose table, .prose pre { margin: 0 0 1.25rem; }
 .prose li + li { margin-top: 0.35rem; }
+/* Task lists: the GFM checkbox replaces the bullet and sits in its slot. */
+.prose li:has(> input[type="checkbox"]) { list-style: none; }
+.prose input[type="checkbox"] { margin: 0 0.45em 0 -1.35em; accent-color: var(--uv); vertical-align: -0.1em; }
 .prose blockquote { padding: 0.25rem 0 0.25rem 1rem; border-left: 3px solid var(--line); color: var(--muted); }
 .prose blockquote > :last-child { margin-bottom: 0; }
 
@@ -427,6 +430,12 @@ main > .post { max-width: none; }
 .callout-warning { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.5 20h19L12 4ZM12 10v4.5M12 17.5h.01'/%3E%3C/svg%3E"); }
 .prose hr { border: 0; border-top: 1px solid var(--line); margin: 2.5rem 0; }
 .prose img { display: block; margin: 1.5rem auto; border-radius: 8px; background: var(--raise); }
+/* Footnotes: the GFM extension puts them after the text in a .footnotes block. */
+.prose .footnotes { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9375rem; }
+.prose .footnotes hr { display: none; }
+.prose .footnotes ol { margin: 0; }
+.prose .footnotes p { margin: 0.25rem 0; }
+.prose .footnote-backref { text-decoration: none; }
 .prose table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.9375rem; }
 .prose th, .prose td { padding: 0.5rem 0.75rem; border: 1px solid var(--line); text-align: left; }
 .prose th { background: var(--raise); font-weight: 600; }
