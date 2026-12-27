@@ -11,7 +11,7 @@
 ## Language
 
 - Everything in English: code, comments, commit messages, PR text, docs, UI strings.
-- Every doc has a Russian copy: `README.md` + `README.ru.md`, `SPEC.md` + `SPEC.ru.md`. A doc change updates both.
+- Every doc has a Russian copy: `README.md` + `README.ru.md`, `SPEC.md` + `SPEC.ru.md`, `CLAUDE.md` + `CLAUDE.ru.md`. A doc change updates both.
 - Russian UI strings live in the i18n files next to the English ones.
 
 ## Stack
