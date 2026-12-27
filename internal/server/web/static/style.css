@@ -120,8 +120,8 @@ html { scrollbar-color: color-mix(in srgb, var(--text) 25%, transparent) transpa
 /* Post title in the middle of the bar: small, up to two lines, shown by post.js once the page title is out of view. */
 .bar-title {
   visibility: hidden; opacity: 0;
-  display: none; min-width: 0; overflow: hidden; color: var(--muted); font-size: 0.8125rem; line-height: 1.3; text-align: center;
-  -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  display: none; min-width: 0; overflow: hidden; color: var(--muted); font-size: 1rem; font-weight: 500; line-height: 1.2; text-align: center;
+  white-space: nowrap; text-overflow: ellipsis;
 }
 .logo { display: block; flex: none; width: 47px; height: 34px; object-fit: contain; object-position: left center; }
 svg.logo { color: var(--text); }
@@ -434,7 +434,7 @@ html:has(.toc-sheet[open]) { overflow: hidden; }
 }
 @media (min-width: 1000px) {
   .toc-rail { display: flex; position: fixed; right: max(6px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); z-index: 9; }
-  .bar-title { display: -webkit-box; }
+  .bar-title { display: block; }
   /* Equal side columns keep the title centered while both sides fit. */
   .topbar:has(.bar-title) { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 36rem) minmax(max-content, 1fr); }
   .topbar:has(.bar-title) .tools { justify-self: end; }
@@ -533,10 +533,10 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 .votes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .vote {
   display: inline-flex; align-items: center; gap: 0.4rem; height: 44px; padding: 0 0.85rem;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--raise); color: var(--muted);
+  border: 1px solid var(--uv); border-radius: 12px; background: var(--uv-soft); color: var(--muted);
   font: inherit; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
 }
-.vote[aria-pressed="true"] { border-color: var(--uv); background: var(--uv-soft); color: var(--text); }
+.vote[aria-pressed="true"] { border-color: var(--uv); background: color-mix(in srgb, var(--uv) 24%, transparent); color: var(--text); }
 .vote[aria-pressed="true"] svg { color: var(--uv); }
 .vote:disabled { cursor: default; }
 .votes[aria-busy="true"] .vote { opacity: 0.6; }
