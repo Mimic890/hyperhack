@@ -327,7 +327,7 @@ main > .section-title, main > .search, main > #status { margin-inline: auto; }
 .palette-foot kbd { padding: 0.05rem 0.35rem; border: 1px solid var(--line); border-radius: 6px; font: 500 0.75rem "JetBrains Mono", ui-monospace, monospace; }
 
 /* Post page */
-main > .post { max-width: none; }
+main > .post { max-width: none; background: var(--bg); }
 /* Banner between the top bar and main, full page width. The fixed height keeps the page from jumping. */
 .banner { position: relative; height: min(48vh, 460px); }
 .banner img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--raise); }
@@ -695,8 +695,36 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   @view-transition { navigation: auto; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 280ms; }
   ::view-transition-old(.cover), ::view-transition-new(.cover) { height: 100%; object-fit: cover; overflow: clip; }
-  /* Ordinary pages swap at once; only the title and the cover of a list <-> post morph. */
+  /* Page transitions. transition.js names the topbar, the post and the list card pieces. */
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  ::view-transition-old(topbar), ::view-transition-new(topbar), ::view-transition-group(topbar) { animation: none; }
+  :root.vt-nav::view-transition-old(root) { animation: page-fade-out 140ms ease both; }
+  :root.vt-nav::view-transition-new(root) { animation: page-fade-in 200ms ease both; }
+  /* Home to post: the old page is wiped away top to bottom in chunky steps while the
+     new page emerges from dark blur, its post body revealed from the top down. */
+  :root.vt-home-to-post::view-transition-old(root) { animation: page-wipe 420ms steps(14, end) both; }
+  @keyframes page-wipe {
+    from { clip-path: inset(0 0 0 0); }
+    to { clip-path: inset(100% 0 0 0); }
+  }
+  :root.vt-home-to-post::view-transition-new(root) { animation: page-glow 520ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+  @keyframes page-glow {
+    from { filter: brightness(0.25) blur(6px); }
+    to { filter: none; }
+  }
+  :root.vt-home-to-post::view-transition-new(post) { animation: post-in 520ms cubic-bezier(0.4, 0, 0.2, 1) 80ms both; }
+  @keyframes post-in {
+    from { clip-path: inset(0 0 100% 0); filter: brightness(0.25) blur(6px); }
+    to { clip-path: inset(0 0 0 0); filter: none; }
+  }
+  /* Leaving a post: the article and its banner slide down, the next page waits behind. */
+  :root.vt-leave-post::view-transition-old(root), :root.vt-leave-post::view-transition-new(root) { animation: none; }
+  :root.vt-leave-post::view-transition-old(post), :root.vt-leave-post::view-transition-old(post-cover) { animation: post-fall 340ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+  @keyframes post-fall {
+    to { transform: translateY(105vh); }
+  }
+  @keyframes page-fade-out { to { opacity: 0; } }
+  @keyframes page-fade-in { from { opacity: 0; } }
 
 
   .media { transition: opacity var(--fast) ease; }
@@ -710,6 +738,21 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
       animation: read-progress linear both; animation-timeline: scroll(root);
     }
     @keyframes read-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  }
+
+  /* Reading: each block eases in as it comes up from the bottom edge and fades out near the top. */
+  @supports (animation-timeline: view()) {
+    .prose > :not(.depth) {
+      animation: scroll-rise linear, scroll-fade linear;
+      animation-timeline: view(), view();
+      animation-range: entry 0% entry 100%, exit 0% exit 100%;
+    }
+    @keyframes scroll-rise {
+      from { opacity: 0.55; transform: translateY(8px); filter: blur(1.5px); }
+    }
+    @keyframes scroll-fade {
+      to { opacity: 0.2; transform: translateY(-6px); filter: blur(1.5px); }
+    }
   }
 
   /* Slow navigation: the bar creeps to 90% and stays until the next page takes over. */
