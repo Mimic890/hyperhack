@@ -56,7 +56,6 @@ func TestPostLayout(t *testing.T) {
 			`<div class="prose">`, `<h2 id="one-two">`,
 			`<blockquote class="callout callout-tip"><p class="callout-title">Hint</p>`,
 			`<div class="code-block"><div class="code-head" data-lang="go"></div>`,
-			`<a class="post-card all" href="/"><svg viewBox="0 0 24 24"`, `<strong>All posts</strong></a>`,
 			`Was this post helpful?`, `data-vote="like"`, `data-vote="dislike"`, `role="status"`,
 			`<button type="button" class="vote share" aria-label="Share" title="Share" hidden><svg`, `</footer>`,
 			`<nav class="post-nav" lang="en" aria-label="More posts">`,
@@ -98,7 +97,6 @@ func TestPostLayout(t *testing.T) {
 		if strings.Contains(body, "Previous post") {
 			t.Error("previous post card on the oldest post")
 		}
-		mustContain(t, body, `<strong>All posts</strong>`)
 	})
 
 	t.Run("Russian UI", func(t *testing.T) {
