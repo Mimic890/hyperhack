@@ -22,12 +22,23 @@ import (
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 
+	"github.com/Mimic890/hyperhack/internal/content"
 	"github.com/Mimic890/hyperhack/internal/mirror"
 )
 
-// Thumbnail widths for covers. "s" fits the banner and the featured card on a phone,
-// "l" the full-width banner and the featured card on a desktop.
-var thumbSizes = map[string]int{"s": 480, "l": 1600}
+// Thumbnail widths for covers and post images: "s" fits a phone card, "m" and "h"
+// fill a phone screen, "l" the desktop banner.
+var thumbSizes = content.ThumbSizes
+
+// ThumbURL is the %-free URL for the /thumb handler: the versioned thumbnail address
+// for an assets/ key, or "" when the key has no thumbnail sizes.
+func ThumbURL(vault string, key, size string) string {
+	t := &thumbs{vault: vault}
+	if _, ok := thumbSizes[size]; !ok || !thumbable(key) {
+		return ""
+	}
+	return t.URL(key, size)
+}
 
 // maxThumbPixels refuses covers too large to decode inside the container memory limit.
 const maxThumbPixels = 40 << 20

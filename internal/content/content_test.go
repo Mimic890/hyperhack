@@ -159,6 +159,47 @@ func TestMarkdownExtensions(t *testing.T) {
 	}
 }
 
+func TestResponsiveImages(t *testing.T) {
+	r := NewRenderer("en")
+	r.ImageSize = func(key string) (int, int) {
+		switch key {
+		case "assets/big.png":
+			return 3840, 2160
+		case "assets/small.png":
+			return 600, 400
+		}
+		return 0, 0
+	}
+	r.Thumb = func(key, size string) string { return "/thumb/" + size + "/" + key + "?v=1" }
+	for _, c := range []struct {
+		name, src string
+		want, not []string
+	}{
+		{"large image", "![a](assets/big.png)", []string{
+			`src="/thumb/l/assets/big.png?v=1"`,
+			`srcset="/thumb/s/assets/big.png?v=1 480w, /thumb/m/assets/big.png?v=1 720w, /thumb/h/assets/big.png?v=1 1080w, /thumb/l/assets/big.png?v=1 1600w"`,
+			`sizes="(max-width: 712px) calc(100vw - 32px), 680px"`,
+		}, []string{`src="/assets/big.png"`}},
+		{"below the smallest copy", "![a](assets/small.png)", []string{`src="/thumb/s/assets/small.png?v=1"`, `srcset="/thumb/s/assets/small.png?v=1 480w"`}, nil},
+		{"unknown size", "![a](assets/none.png)", []string{`src="/assets/none.png"`}, []string{"srcset"}},
+	} {
+		got, err := r.render([]byte(c.src), "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(string(got), w) {
+				t.Errorf("%s: want %q in %s", c.name, w, got)
+			}
+		}
+		for _, n := range c.not {
+			if strings.Contains(string(got), n) {
+				t.Errorf("%s: unexpected %q in %s", c.name, n, got)
+			}
+		}
+	}
+}
+
 var xssCorpus = []string{
 	`<script>alert(1)</script>`,
 	`<img src=x onerror=alert(1)>`,

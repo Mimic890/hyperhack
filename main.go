@@ -61,6 +61,7 @@ func run() int {
 	}
 	render := content.NewRenderer(cfg.DefaultLang)
 	render.ImageSize = mir.ImageSize
+	render.Thumb = func(key, size string) string { return server.ThumbURL(cfg.VaultDir, key, size) }
 	syn := syncer.New(bucket, mir, render, syncer.Options{
 		PollInterval:  cfg.PollInterval,
 		MaxPostBytes:  cfg.MaxPostBytes,

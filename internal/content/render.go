@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
+	"strings"
 
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/microcosm-cc/bluemonday"
@@ -26,7 +27,20 @@ type Renderer struct {
 	defaultLang string
 	// ImageSize returns the pixel size of an assets/ key, or 0, 0. Nil means unknown.
 	ImageSize func(key string) (w, h int)
+	// Thumb returns the /thumb/ address of an assets/ key at a named size, or "".
+	// Nil means thumbnails are unavailable and post images keep the original source.
+	Thumb func(key, size string) string
 }
+
+// ThumbSizes are the widths of the WebP copies served under /thumb/<size>/.
+var ThumbSizes = map[string]int{"s": 480, "m": 720, "h": 1080, "l": 1600}
+
+// thumbOrder lists ThumbSizes from small to large, the order of srcset candidates.
+var thumbOrder = []string{"s", "m", "h", "l"}
+
+// proseSizes is the rendered width of an image in a post: the 680px column, or the
+// viewport minus the gutters on a phone.
+const proseSizes = "(max-width: 712px) calc(100vw - 32px), 680px"
 
 // NewRenderer builds the Markdown pipeline. defaultLang is used for posts without lang.
 func NewRenderer(defaultLang string) *Renderer {
@@ -56,6 +70,8 @@ func NewRenderer(defaultLang string) *Renderer {
 	p.AllowAttrs("class").Matching(regexp.MustCompile(`^callout callout-(note|tip|warning)$`)).OnElements("blockquote")
 	p.AllowAttrs("class").Matching(regexp.MustCompile(`^callout-title$`)).OnElements("p")
 	p.AllowAttrs("width", "height").Matching(regexp.MustCompile(`^[0-9]{1,6}$`)).OnElements("img")
+	p.AllowAttrs("srcset").Matching(regexp.MustCompile(`^(/thumb/[a-z]+/assets/[^\s,]+ [0-9]+w)(, /thumb/[a-z]+/assets/[^\s,]+ [0-9]+w)*$`)).OnElements("img")
+	p.AllowAttrs("sizes").Matching(regexp.MustCompile(`^\(max-width: 712px\) calc\(100vw - 32px\), 680px$`)).OnElements("img")
 	// Task lists and footnote markup from the Markdown extensions.
 	p.AllowAttrs("type").Matching(regexp.MustCompile(`^checkbox$`)).OnElements("input")
 	p.AllowAttrs("disabled", "checked").Matching(regexp.MustCompile(`^$`)).OnElements("input")
@@ -93,11 +109,20 @@ func (t linkTransformer) Transform(doc *ast.Document, _ text.Reader, _ parser.Co
 		}
 		switch n := n.(type) {
 		case *ast.Image:
-			if t.r.ImageSize != nil && bytes.HasPrefix(n.Destination, []byte("assets/")) {
+			if bytes.HasPrefix(n.Destination, []byte("assets/")) {
 				if key, err := url.PathUnescape(string(n.Destination)); err == nil {
-					if w, h := t.r.ImageSize(key); w > 0 {
-						n.SetAttributeString("width", []byte(strconv.Itoa(w)))
-						n.SetAttributeString("height", []byte(strconv.Itoa(h)))
+					var w int
+					if t.r.ImageSize != nil {
+						if iw, ih := t.r.ImageSize(key); iw > 0 {
+							w = iw
+							n.SetAttributeString("width", []byte(strconv.Itoa(iw)))
+							n.SetAttributeString("height", []byte(strconv.Itoa(ih)))
+						}
+					}
+					if src, srcset := t.r.srcset(key, w); srcset != "" {
+						n.Destination = []byte(src)
+						n.SetAttributeString("srcset", []byte(srcset))
+						n.SetAttributeString("sizes", []byte(proseSizes))
 					}
 				}
 			}
@@ -114,6 +139,31 @@ func (t linkTransformer) Transform(doc *ast.Document, _ text.Reader, _ parser.Co
 		}
 		return ast.WalkContinue, nil
 	})
+}
+
+// srcset builds the thumbnail candidates for an assets/ image of width w. Only copies
+// narrower than the source are offered, so a phone never downloads the full original.
+func (r *Renderer) srcset(key string, w int) (src, srcset string) {
+	if r.Thumb == nil || w <= 0 {
+		return "", ""
+	}
+	var parts []string
+	for _, size := range thumbOrder {
+		px := ThumbSizes[size]
+		if px >= w {
+			continue
+		}
+		u := r.Thumb(key, size)
+		if !strings.HasPrefix(u, "/thumb/") {
+			continue
+		}
+		parts = append(parts, u+" "+strconv.Itoa(px)+"w")
+		src = u
+	}
+	if len(parts) == 0 {
+		return "", ""
+	}
+	return src, strings.Join(parts, ", ")
 }
 
 var postLangKey = parser.NewContextKey()
