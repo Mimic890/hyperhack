@@ -335,12 +335,12 @@ main > .post { max-width: none; }
    A halo in --bg keeps the title readable where the gradient is still thin. */
 .banner + main .post-head .meta { color: var(--text); }
 .banner + main .post-head h1 { text-shadow: 0 0 10px var(--bg), 0 0 24px var(--bg); }
-.post-head { max-width: 680px; margin-inline: auto; }
+.post-head { max-width: none; }
 .post-head .tags { margin: 0 0 0.75rem; }
 .post-head h1 { margin: 0; font-size: 3.375rem; line-height: 1.05; font-weight: 700; letter-spacing: -0.04em; text-wrap: balance; }
 .post-head .meta { margin-top: 0.75rem; }
-.post-grid { max-width: 680px; margin: 2rem auto 0; }
-.post-body { max-width: 680px; }
+.post-grid { margin-top: 2rem; }
+.post-body { max-width: none; }
 
 /* Back to top. post.js adds the button and toggles .on; hidden until then. */
 .to-top {
@@ -428,8 +428,8 @@ html:has(.toc-sheet[open]) { overflow: hidden; }
   .topbar.past-title .bar-title { visibility: visible; opacity: 1; }
   .banner + main .post-head { margin-top: -150px; }
   .toc-details { display: none; }
-  /* Wide reading: the article takes the whole main column. */
-  .post.wide .post-head, .post.wide .post-grid, .post.wide .post-body { max-width: none; }
+  /* Wide reading: the article takes 90vw, 5vw margins on each side. */
+  .post.wide { width: 90vw; margin-inline: calc(50% - 45vw); }
 
   /* Heading markers hang in the margin: 14px mono, so ### fits the 32px gutter. */
   .prose > h2, .prose > h3 { position: relative; }

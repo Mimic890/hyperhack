@@ -38,9 +38,9 @@ var ThumbSizes = map[string]int{"s": 480, "m": 720, "h": 1080, "b": 1200, "l": 1
 // thumbOrder lists ThumbSizes from small to large, the order of srcset candidates.
 var thumbOrder = []string{"s", "m", "h", "b", "l"}
 
-// proseSizes is the rendered width of an image in a post: the 680px column, or the
-// viewport minus the gutters on a phone.
-const proseSizes = "(max-width: 712px) calc(100vw - 32px), 680px"
+// proseSizes is the rendered width of an image in a post: the full main column up to
+// 1180px, or the viewport minus the gutters on narrower screens.
+const proseSizes = "(max-width: 640px) calc(100vw - 32px), (max-width: 1244px) calc(100vw - 64px), 1180px"
 
 // NewRenderer builds the Markdown pipeline. defaultLang is used for posts without lang.
 func NewRenderer(defaultLang string) *Renderer {
@@ -71,7 +71,7 @@ func NewRenderer(defaultLang string) *Renderer {
 	p.AllowAttrs("class").Matching(regexp.MustCompile(`^callout-title$`)).OnElements("p")
 	p.AllowAttrs("width", "height").Matching(regexp.MustCompile(`^[0-9]{1,6}$`)).OnElements("img")
 	p.AllowAttrs("srcset").Matching(regexp.MustCompile(`^(/thumb/[a-z]+/assets/[^\s,]+ [0-9]+w)(, /thumb/[a-z]+/assets/[^\s,]+ [0-9]+w)*$`)).OnElements("img")
-	p.AllowAttrs("sizes").Matching(regexp.MustCompile(`^\(max-width: 712px\) calc\(100vw - 32px\), 680px$`)).OnElements("img")
+	p.AllowAttrs("sizes").Matching(regexp.MustCompile(`^\(max-width: 640px\) calc\(100vw - 32px\), \(max-width: 1244px\) calc\(100vw - 64px\), 1180px$`)).OnElements("img")
 	// Task lists and footnote markup from the Markdown extensions.
 	p.AllowAttrs("type").Matching(regexp.MustCompile(`^checkbox$`)).OnElements("input")
 	p.AllowAttrs("disabled", "checked").Matching(regexp.MustCompile(`^$`)).OnElements("input")

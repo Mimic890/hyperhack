@@ -252,7 +252,7 @@
     const label = on ? article.dataset.narrow : article.dataset.widen;
     wideToggle.setAttribute("aria-label", label);
     wideToggle.title = label;
-    const sizes = on ? "(max-width: 712px) calc(100vw - 32px), 1116px" : "(max-width: 712px) calc(100vw - 32px), 680px";
+    const sizes = on ? "90vw" : "(max-width: 640px) calc(100vw - 32px), (max-width: 1244px) calc(100vw - 64px), 1180px";
     article.querySelectorAll(".prose img[sizes]").forEach((img) => (img.sizes = sizes));
   };
   wideToggle.addEventListener("click", () => setWide(!article.classList.contains("wide")));
