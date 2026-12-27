@@ -23,13 +23,9 @@
     sessionStorage.removeItem("vt-from");
   } catch {}
   const initialFrom = globalThis.navigation?.activation?.from?.url || saved || document.referrer || "";
-  const clearClasses = () => root.classList.remove("vt-nav", "vt-leave-post", "vt-home-to-post");
+  const clearClasses = () => root.classList.remove("vt-nav");
   if (initialFrom && pathOf(initialFrom)) {
-    const fromSlug = slugOf(initialFrom);
-    const hereSlug = slugOf(location.href);
     root.classList.add("vt-nav");
-    if (fromSlug && !hereSlug) root.classList.add("vt-leave-post");
-    else if (!fromSlug && hereSlug && pathOf(initialFrom) === "/") root.classList.add("vt-home-to-post");
     setTimeout(clearClasses, 1500);
   }
   const inView = (el) => {

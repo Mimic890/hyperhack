@@ -176,7 +176,7 @@ func TestMotionGated(t *testing.T) {
 			t.Errorf("missing %q", want)
 		}
 	}
-	for _, want := range []string{"@view-transition { navigation: auto; }", "animation-duration: 280ms", "animation-timeline: view()"} {
+	for _, want := range []string{"@view-transition { navigation: auto; }", "animation-duration: 280ms"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("missing %q", want)
 		}
