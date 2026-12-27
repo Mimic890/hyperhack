@@ -149,11 +149,12 @@ func TestMotionGated(t *testing.T) {
 		}
 	}
 	block, rest := css[start:end], css[:start]+css[end:]
-	// Two exceptions that must also run under reduced motion: the theme wave and the
-	// hover/press feedback on controls.
+	// Three exceptions that must also run under reduced motion: the theme wave, the
+	// hover/press feedback on controls, and page transitions with the scroll reveal.
 	for _, pair := range [][2]string{
 		{"/* Theme wave:", "/* End theme wave. */"},
 		{"/* Interactions:", "/* End interactions. */"},
+		{"/* Page motion:", "/* End page motion. */"},
 	} {
 		if a := strings.Index(rest, pair[0]); a >= 0 {
 			if b := strings.Index(rest[a:], pair[1]); b >= 0 {
@@ -170,8 +171,13 @@ func TestMotionGated(t *testing.T) {
 		}
 	}
 	// Timings from the SPEC.
-	for _, want := range []string{"@view-transition { navigation: auto; }", "animation-duration: 280ms", "palette-in 160ms", "fade-in 120ms", "scale(0.98)", "scale(0.94)", "animation-timeline: scroll(root)", "@supports (animation-timeline: scroll())"} {
+	for _, want := range []string{"palette-in 160ms", "fade-in 120ms", "scale(0.98)", "scale(0.94)", "animation-timeline: scroll(root)", "@supports (animation-timeline: scroll())"} {
 		if !strings.Contains(block, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	for _, want := range []string{"@view-transition { navigation: auto; }", "animation-duration: 280ms", "animation-timeline: view()"} {
+		if !strings.Contains(css, want) {
 			t.Errorf("missing %q", want)
 		}
 	}
