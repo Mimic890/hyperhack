@@ -283,9 +283,9 @@ theme:
 | `border` | borders, dividers | `#E5E5E5` | `#262626` |
 | `text` | main text | `#171717` | `#EDEDED` |
 | `muted` | dates, captions, descriptions | `#5C5C5C` | `#A3A3A3` |
-| `accent` | links, `#`, active items | `#2563EB` | `#3B82F6` |
-| `accent-2` | "New post", end of the progress bar | `#2563EB` | `#3B82F6` |
-| `accent-soft` | background of active items and callouts | `#2563EB1A` | `#3B82F624` |
+| `accent` | links, `#`, active items | `#1D4ED8` | `#60A5FA` |
+| `accent-2` | "New post", end of the progress bar | `#1D4ED8` | `#60A5FA` |
+| `accent-soft` | background of active items and callouts | `#1D4ED81A` | `#60A5FA2E` |
 
 - A value is a hex color: `#rgb`, `#rrggbb`, or with two more digits for opacity (`#rrggbbaa`). Put it in quotes: in YAML `#` without quotes starts a comment. `1b1930` without `#` also works.
 - Leave out any color to keep the built-in one.

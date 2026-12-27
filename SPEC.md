@@ -67,14 +67,14 @@ CSS custom properties. The theme mechanism does not change: `prefers-color-schem
 | `--line` | `#262626` | `#E5E5E5` | borders, dividers |
 | `--text` | `#EDEDED` | `#171717` | main text |
 | `--muted` | `#A3A3A3` | `#5C5C5C` | metadata, captions |
-| `--uv` | `#3B82F6` | `#2563EB` | accent: links, `#`, active states |
-| `--ember` | `#3B82F6` | `#2563EB` | second accent: "New post", gradient end; the same blue by default |
-| `--uv-soft` | `rgba(59,130,246,.14)` | `rgba(37,99,235,.10)` | background of active elements |
+| `--uv` | `#60A5FA` | `#1D4ED8` | accent: links, `#`, active states |
+| `--ember` | `#60A5FA` | `#1D4ED8` | second accent: "New post", gradient end; the same blue by default |
+| `--uv-soft` | `rgba(96,165,250,.18)` | `rgba(29,78,216,.10)` | background of active elements |
 
 - The `--uv` → `--ember` gradient appears only in the reading progress bar.
 - Text contrast is at least 4.5:1, checked in a test.
-- Text on `--uv-soft` is always `--text`. There `--uv` is only for icons and borders.
-- `--ember` text goes only on `--raise` or `--bg`, the pairs the contrast test checks.
+- Callouts keep `--text` on `--uv-soft`. Links and the phone featured label use `--uv` there, so the accent is checked against `--uv-soft` over `--bg` too; Google's accessibility audit likes these pairs at 4.5:1 or more.
+- `--ember` text also goes on `--uv-soft` (the featured label), covered by the same test.
 
 #### Own colors
 
@@ -205,6 +205,7 @@ blocks:
 - Banner: the cover (`cover`) above the title at full window width, height `min(48vh, 460px)`, 260px at ≤ 640px, `object-fit: cover`, no rounded corners. Its lower part fades into `--bg`: a gradient `transparent 30%` → `--bg 100%` over the image, and `backdrop-filter: blur(14px)` under the mask `linear-gradient(to bottom, transparent, #000 70%)` in the lower 45%. The `<img>` keeps `width`/`height`, `fetchpriority="high"` and `decoding="async"`; `media.js` fades it in on load (opacity from 0 over 160ms, no fade with reduced motion). No cover: no banner.
 - Post header: aligned to the left edge of the text column, overlaps the banner by 150px (100px at < 1000px); no overlap without a banner. Order: tags, title, metadata (date, `updated` if set, reading time, views). Over a banner the metadata is `--text` and the title has a `--bg` halo (`text-shadow`), so both stay readable on any cover.
 - Grid: text (`max-width: 680px`) on the left, table of contents 250px on the right, gap 80px. Below 1000px the contents move into `<details>` "Contents" above the text.
+- Wide reading: from 1000px `post.js` adds a `.wide-toggle` button (44px, fixed above the back-to-top control, expands/shrinks icon, `aria-pressed`): it toggles `.wide` on the article, which drops the side contents column and stretches the header and body to the full main width (1180px minus gutters); the button is hidden below 1000px. It also switches prose `img` `sizes` to the wide column and back.
 - Table of contents: built on the server from h2–h4, which already have ids. A tree: h3 indented 30px, h4 46px with a smaller font. Each item has a 2px `--line` line on its left. Active item: `--text`, `--uv` line, weight 600; its parent h2 is `--text` too. In the side column the `--uv` line is one sliding bar (see Motion). The column is `position: sticky; top: 84px`. `post.js` marks the active item: the last heading that has reached the top bar (+32px), where a contents link puts it; at the end of the page the last visible heading. A clicked item stays active until the reader scrolls (wheel, touch, key), so a short section does not hand it to the next heading. No headings: no contents.
 - Heading markers: `##` hangs in the margin left of h2 and `###` left of h3. CSS `::before`, not text; JetBrains Mono, `--uv`, opacity 0.6 and 0.45. Brighter on hover; a click copies the link to the section (JS). None below 1000px.
 - Code blocks and callouts: see Content features.
@@ -426,6 +427,11 @@ The service stores per-post metrics only. Storage: SQLite.
 
 ## Content features
 
+### Markdown
+
+- GFM from goldmark: tables (column alignment kept as a restricted `text-align` style on `th`/`td`), task lists (the disabled checkbox survives the sanitizer and replaces the bullet), strikethrough, autolinks; ordered lists keep their `start` number. Footnotes use the goldmark Footnote extension: `[^1]` references and `[^1]: …` definitions render as a `.footnotes` block after the text with back links, instead of becoming a plain link.
+- Raw HTML stays dropped by the no-unsafe goldmark setting and the bluemonday policy.
+
 ### Code highlighting
 
 - Server-side at render time: `github.com/yuin/goldmark` + `github.com/yuin/goldmark-highlighting/v2` (chroma v2). No JS.
@@ -440,7 +446,7 @@ The service stores per-post metrics only. Storage: SQLite.
 
 ### Math
 
-- Obsidian syntax: `$…$` inline, `$$…$$` display (on its own lines or on one line). As in Obsidian, the opening `$` is not followed by a space and the closing `$` is not preceded by a space or followed by a digit, so `$5 and $10` stays text. `\$` is a literal dollar. Code spans and code blocks are not parsed.
+- Obsidian syntax: `$…$` inline, `$$…$$` display (on its own lines or on one line). As in Obsidian, the opening `$` is not followed by a space and the closing `$` is not preceded by a space or followed by a digit, so `$5 and $10` stays text. `\$` is a literal dollar. Code spans and code blocks are not parsed. A display block closes on a line that ends with `$$`; text after `$$` stays in the TeX instead of being dropped, and a lone `$` inside inline `$$…$$` is part of the formula.
 - Server-side: TeX → MathML with `github.com/wyatt915/treeblood` `v0.1.16` (pure Go, MIT). Browsers show MathML natively: no JS, no CSP change, formulas also work in RSS.
 - A formula over 4096 bytes, or one the converter rejects, is shown as its TeX in `<code class="math-error">`.
 - MathML passes `bluemonday` with an allowlist: presentation elements and plain attributes with strict values; no `style`, `href`, `annotation-xml`, `mglyph` or `maction`. The TeX source stays in `<annotation>`; search text takes the TeX, not the MathML.
@@ -455,9 +461,10 @@ The service stores per-post metrics only. Storage: SQLite.
 
 ### Thumbnails
 
-- The service serves `/thumb/{s|l}/{assets path}?v=<version>`: WebP copies of image assets made on first request and cached in `DATA_DIR/thumbs` (`<size>-<hash of key>-<version>.webp`). `s` = 480px wide, `l` = 1600px; a smaller cover is never upscaled. The version is the source file's mtime and size, so a changed asset gets a new URL and the old copies are removed. With `?v=` equal to the current version the answer is `Cache-Control: public, max-age=31536000, immutable` with an `ETag`; without it, 300s. `If-None-Match` → `304`.
+- The service serves `/thumb/{s|m|h|l}/{assets path}?v=<version>`: WebP copies of image assets made on first request and cached in `DATA_DIR/thumbs` (`<size>-<hash of key>-<version>.webp`). `s` = 480px, `m` = 720px, `h` = 1080px, `l` = 1600px wide; an image is never upscaled. The version is the source file's mtime and size, so a changed asset gets a new URL and the old copies are removed. With `?v=` equal to the current version the answer is `Cache-Control: public, max-age=31536000, immutable` with an `ETag`; without it, 300s. `If-None-Match` → `304`.
 - Encoding: `github.com/gen2brain/webp` (libwebp compiled to Go, no cgo) built with `-tags nodynamic`, otherwise on unix it dlopens the system libwebp and the binary stops being static; quality 80, method 4; scaling with `golang.org/x/image/draw` (bilinear pass first for covers wider than twice the target, then CatmullRom). Sources: PNG, JPEG, GIF, WebP. AVIF, SVG, files above 40 megapixels or a failed encode → `302` to the original `/assets/` file. Unknown size, non-image or a path outside `assets/` → `404`. At most two encodes run at once.
-- Templates: the featured card and the post banner both use `src` = `l` and `srcset` 480w/1600w, with `sizes="100vw"` for the banner and `sizes="45vw"` for the card. The card wraps the cover in `<picture>` with a `<source media="(max-width: 640px)">` holding a 1x1 transparent GIF, so a phone downloads no cover at all. Without a local vault (tests, S3-only dev) the `thumb` template func falls back to the plain asset path.
+- Templates: the featured card and the post banner both use `src` = `l` and `srcset` 480w/720w/1080w/1600w, with `sizes="100vw"` for the banner and `sizes="45vw"` for the card. The card wraps the cover in `<picture>` with a `<source media="(max-width: 640px)">` holding a 1x1 transparent GIF, so a phone downloads no cover at all. Without a local vault (tests, S3-only dev) the `thumb` template func falls back to the plain asset path.
+- Post images (`assets/…` in Markdown): the renderer sets `width`/`height` from the mirror, `src` to the largest thumbnail narrower than the source, `srcset` over the thumbnail sizes below the source width (480w/720w/1080w/1600w) and `sizes="(max-width: 712px) calc(100vw - 32px), 680px"`, so a phone never downloads the 4K original. The renderer gets `content.Renderer.Thumb` from `server.ThumbURL`; the widths live in `content.ThumbSizes`. The sanitizer allows those `srcset`/`sizes` forms.
 
 ### Search
 
@@ -859,3 +866,7 @@ Other methods → `405`. Unknown paths → `404`.
 - 2026-12-23 — Dependencies: `golang.org/x/net` v0.65.0, `x/crypto` v0.62.0, `x/sys` v0.51.0, `x/text` v0.45.0, `klauspost/compress` v1.20.2, `altcha-lib-go/v2` v2.5.0, `bleve/v2` v2.6.4, `goldmark` v1.8.8, `x/image` v0.49.0, `modernc.org/sqlite` v1.64.0; `github/codeql-action` v4.39.7. No code change.
 - 2026-12-23 — Theme on the next page: a page taken from the HTTP cache or a prerender made before the switch showed the old theme. `theme.js` is now blocking in `<head>` (like `transition.js`), reads the `theme` cookie on `pagereveal` and `pageshow` and fixes `data-theme` and `meta[name=color-scheme]` before the first frame, even when the HTML had no `data-theme` at all; its form wiring waits for `DOMContentLoaded`.
 - 2026-12-26 — Preferences on mobile: `POST /prefs` compared `Origin` with `SITE_URL`, so LAN addresses, localhost and alternate hosts got `403`; it now matches the scheme and host the request reached, accepting missing/`null` `Origin` with `Sec-Fetch-Site: same-origin` and requiring a same-origin `Referer` when both headers are absent. The `403` is a rendered error page. HTML responses send `Vary: Cookie` and `Cache-Control: private, no-cache` so a language or theme change is visible on the next load. The language form shows a busy state and posts via `fetch` before reloading; touch prefetch waits for idle, sends one request at a time, respects `Save-Data` and cancels on form interaction or `pagehide`.
+- 2026-12-27 — Accessibility: Google PageSpeed Insights scored the site 96/100; the failing nodes were `--uv`/`--ember` text on the `--uv-soft` tint (10% light, 18% dark), where the contrast came out at 4.45–4.49:1 (phone featured card, callouts). The accent moves from `#2563EB` to `#1D4ED8` in light and from `#3B82F6` to `#60A5FA` in dark, with `--uv-soft` following, and `TestTokenContrast` now also checks `--uv`/`--ember` on `--uv-soft` over `--bg`. README default-color tables updated.
+- 2026-12-27 — Markdown and math: the sanitizer now keeps GFM task list checkboxes, table cell `text-align`, ordered list `start`, and the goldmark Footnote markup (extension enabled, `.footnotes` block with back links), so these no longer lose their meaning. Task lists replace the bullet with the checkbox and footnotes get a plain block style. Display math closes only on a line that ends with `$$` (trailing text stays in the TeX) and a lone `$` inside inline `$$…$$` no longer aborts the formula.
+- 2026-12-27 — Adaptive post images: `/thumb/` gains `m` (720px) and `h` (1080px); the cover template offers 480w/720w/1080w/1600w. Markdown images under `assets/` get `src` = largest thumbnail below the source, `srcset` of thumbnails below the source width and `sizes="(max-width: 712px) calc(100vw - 32px), 680px"`, so a phone no longer downloads the 4K original. Widths live in `content.ThumbSizes`; the renderer gets URLs through `content.Renderer.Thumb` fed by `server.ThumbURL`.
+- 2026-12-27 — Wide reading: on screens from 1000px `post.js` adds a `.wide-toggle` button (fixed above back-to-top, `aria-pressed`) that toggles `.wide` on the article: the side contents column folds away and the header and body take the full 1180px main column; prose image `sizes` follow the toggle. Below 1000px the button is hidden.
