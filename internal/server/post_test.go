@@ -61,11 +61,19 @@ func TestPostLayout(t *testing.T) {
 			`<button type="button" class="vote share" aria-label="Share" title="Share" hidden><svg`, `</footer>`,
 			`<nav class="post-nav" lang="en" aria-label="More posts">`,
 			`<a class="post-card" href="/posts/plain"><span class="label">Previous post</span><strong lang="ru">Plain</strong></a>`,
-			`<nav class="toc toc-side" lang="en" aria-label="Contents">`,
+			`<div class="toc-rail" lang="en">`,
+			`<a class="toc-tick l2" href="#one-two" aria-label="One &amp; two" title="One &amp; two"></a>`,
+			`<a class="toc-tick l3" href="#sub" aria-label="Sub" title="Sub"></a>`,
+			`<a class="toc-tick l4" href="#deep" aria-label="Deep" title="Deep"></a>`,
+			`<nav class="toc-pop" aria-label="Contents">`,
+			`<dialog class="toc-sheet" id="toc-sheet" lang="en" aria-label="Contents">`,
+			`<button type="button" class="toc-sheet-close" aria-label="Close" title="Close">`,
+			`<nav class="toc toc-sheet-nav" aria-label="Contents">`,
 		)
+		mustContain(t, body, `<button type="button" class="icon toc-toggle" aria-controls="toc-sheet" aria-expanded="false" aria-label="Contents" title="Contents">`)
 		const items = `<ul><li class="l2"><a href="#one-two">One &amp; two</a></li><li class="l3"><a href="#sub">Sub</a></li><li class="l4"><a href="#deep">Deep</a></li></ul>`
-		if n := strings.Count(body, items); n != 2 {
-			t.Errorf("contents appear %d times, want 2 (details and column)\n%s", n, body)
+		if n := strings.Count(body, items); n != 3 {
+			t.Errorf("contents appear %d times, want 3 (details, hover card and sheet)\n%s", n, body)
 		}
 		mustContain(t, body, `data-copy="Copy"`, `data-copied="Copied"`, `data-link-copied="Link copied"`)
 		// The Copy buttons are added by the script.

@@ -109,40 +109,9 @@
   // An item for h3 or h4 also marks its parent h2.
   const heads = [...article.querySelectorAll(".prose h2[id], .prose h3[id], .prose h4[id]")];
   const items = article.querySelectorAll(".toc a");
+  const ticks = article.querySelectorAll(".toc-tick");
   if (items.length) {
     let active, pinned, queued;
-    // One --uv bar slides between the side contents items. Moving down, its bottom edge
-    // leads and the top follows (up: the reverse), so it stretches on the way.
-    const side = article.querySelector(".toc-side");
-    const ink = document.createElement("span");
-    ink.className = "toc-ink";
-    if (side) {
-      side.append(ink);
-      side.classList.add("has-ink");
-    }
-    const moveInk = () => {
-      const a = side?.querySelector("a[aria-current]");
-      if (!a) {
-        ink.classList.remove("on");
-        return;
-      }
-      const top = a.offsetTop;
-      const bottom = side.clientHeight - top - a.offsetHeight;
-      if (!ink.classList.contains("on")) {
-        ink.classList.add("jump"); // first show: appear in place, no slide from the top
-        ink.style.top = top + "px";
-        ink.style.bottom = bottom + "px";
-        ink.getBoundingClientRect();
-        ink.classList.remove("jump");
-        ink.classList.add("on");
-        return;
-      }
-      const down = top > parseFloat(ink.style.top);
-      ink.classList.toggle("down", down);
-      ink.classList.toggle("up", !down);
-      ink.style.top = top + "px";
-      ink.style.bottom = bottom + "px";
-    };
     const mark = () => {
       queued = false;
       const top = (document.querySelector(".topbar")?.offsetHeight || 0) + 32;
@@ -152,8 +121,9 @@
       }
       if (cur === active) return;
       active = cur;
+      const href = cur ? "#" + cur.id : "";
       items.forEach((a) => {
-        const on = !!cur && a.getAttribute("href") === "#" + cur.id;
+        const on = a.getAttribute("href") === href;
         if (on) a.setAttribute("aria-current", "location");
         else a.removeAttribute("aria-current");
         a.classList.remove("parent");
@@ -162,7 +132,10 @@
         while (li && !li.classList.contains("l2")) li = li.previousElementSibling;
         li?.firstElementChild.classList.add("parent");
       });
-      moveInk();
+      ticks.forEach((t) => {
+        if (cur && t.getAttribute("href") === href) t.setAttribute("aria-current", "location");
+        else t.removeAttribute("aria-current");
+      });
     };
     const later = () => {
       if (!queued) {
@@ -170,7 +143,7 @@
         requestAnimationFrame(mark);
       }
     };
-    items.forEach((a) =>
+    article.querySelectorAll(".toc a, .toc-tick").forEach((a) =>
       a.addEventListener("click", () => {
         pinned = heads.find((h) => "#" + h.id === a.getAttribute("href"));
         mark();
@@ -181,15 +154,31 @@
       addEventListener(t, () => { if (pinned) { pinned = undefined; later(); } }, { passive: true });
     }
     addEventListener("scroll", later, { passive: true });
-    addEventListener("resize", () => {
-      later();
-      if (ink.classList.contains("on")) {
-        ink.classList.add("jump");
-        moveInk();
-        ink.getBoundingClientRect();
-        ink.classList.remove("jump");
-      }
-    });
+    addEventListener("resize", later);
+
+    // Mobile contents sheet: the top bar button opens the outline dialog; a link, the
+    // close button or the backdrop closes it.
+    const sheet = article.querySelector(".toc-sheet");
+    const toggle = document.querySelector(".toc-toggle");
+    if (sheet && toggle) {
+      const close = () => {
+        if (!sheet.open) return;
+        sheet.close();
+        toggle.setAttribute("aria-expanded", "false");
+      };
+      toggle.addEventListener("click", () => {
+        sheet.showModal();
+        toggle.setAttribute("aria-expanded", "true");
+      });
+      sheet.addEventListener("cancel", () => toggle.setAttribute("aria-expanded", "false"));
+      sheet.querySelector(".toc-sheet-close")?.addEventListener("click", close);
+      sheet.querySelectorAll(".toc a").forEach((a) => a.addEventListener("click", close));
+      // A ::backdrop click also targets the dialog; clicks inside its box must not close.
+      sheet.addEventListener("click", (e) => {
+        const r = sheet.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
+      });
+    }
     mark();
   }
 
