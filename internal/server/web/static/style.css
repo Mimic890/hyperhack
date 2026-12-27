@@ -88,7 +88,7 @@ html { scrollbar-color: color-mix(in srgb, var(--text) 25%, transparent) transpa
 /* Theme wave: the one piece of motion that also runs when the system asks for less
    motion, so switching the theme stays readable on every machine. */
 .theme-wave { position: fixed; inset: 0; z-index: 30; pointer-events: none; background: var(--wave-bg); }
-:root.vt-theme::view-transition-old(root), :root.vt-theme::view-transition-new(root) { animation: none; }
+:root.vt-theme::view-transition-old(root), :root.vt-theme::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 /* Light to dark: the dark snapshot grows out of the pressed button. */
 :root.vt-to-dark::view-transition-new(root) { animation: theme-in 480ms cubic-bezier(0.4, 0, 0.2, 1) both; }
 @keyframes theme-in {
@@ -695,35 +695,29 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   @view-transition { navigation: auto; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 280ms; }
   ::view-transition-old(.cover), ::view-transition-new(.cover) { height: 100%; object-fit: cover; overflow: clip; }
-  /* Page transitions. transition.js names the topbar, the post and the list card pieces. */
-  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-  ::view-transition-old(topbar), ::view-transition-new(topbar), ::view-transition-group(topbar) { animation: none; }
-  :root.vt-nav::view-transition-old(root) { animation: page-fade-out 140ms ease both; }
+  /* Page transitions. transition.js names the topbar and the list card pieces. */
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+  ::view-transition-old(topbar), ::view-transition-new(topbar), ::view-transition-group(topbar) { animation: none; mix-blend-mode: normal; }
+  :root.vt-nav::view-transition-old(root) { animation: none; }
   :root.vt-nav::view-transition-new(root) { animation: page-fade-in 200ms ease both; }
-  /* Home to post: the old page is wiped away top to bottom in chunky steps while the
-     new page emerges from dark blur, its post body revealed from the top down. */
-  :root.vt-home-to-post::view-transition-old(root) { animation: page-wipe 420ms steps(14, end) both; }
+  /* Home to post: the old page is wiped away top to bottom in chunky steps; beneath it
+     the new page brightens out of dark blur. */
+  :root.vt-home-to-post::view-transition-old(root) { z-index: 2; animation: page-wipe 420ms steps(14, end) both; }
   @keyframes page-wipe {
     from { clip-path: inset(0 0 0 0); }
     to { clip-path: inset(100% 0 0 0); }
   }
-  :root.vt-home-to-post::view-transition-new(root) { animation: page-glow 520ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+  :root.vt-home-to-post::view-transition-new(root) { z-index: 1; animation: page-glow 520ms cubic-bezier(0.4, 0, 0.2, 1) both; }
   @keyframes page-glow {
     from { filter: brightness(0.25) blur(6px); }
     to { filter: none; }
   }
-  :root.vt-home-to-post::view-transition-new(post) { animation: post-in 520ms cubic-bezier(0.4, 0, 0.2, 1) 80ms both; }
-  @keyframes post-in {
-    from { clip-path: inset(0 0 100% 0); filter: brightness(0.25) blur(6px); }
-    to { clip-path: inset(0 0 0 0); filter: none; }
-  }
-  /* Leaving a post: the article and its banner slide down, the next page waits behind. */
-  :root.vt-leave-post::view-transition-old(root), :root.vt-leave-post::view-transition-new(root) { animation: none; }
-  :root.vt-leave-post::view-transition-old(post), :root.vt-leave-post::view-transition-old(post-cover) { animation: post-fall 340ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+  /* Leaving a post: the visible page slides down, the next page waits behind it. */
+  :root.vt-leave-post::view-transition-old(root) { z-index: 2; animation: post-fall 340ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+  :root.vt-leave-post::view-transition-new(root) { z-index: 1; animation: none; }
   @keyframes post-fall {
     to { transform: translateY(105vh); }
   }
-  @keyframes page-fade-out { to { opacity: 0; } }
   @keyframes page-fade-in { from { opacity: 0; } }
 
 

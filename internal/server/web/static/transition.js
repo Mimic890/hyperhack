@@ -1,6 +1,7 @@
 // Names for the page view transitions. CSP forbids inline styles, so they are set
-// through the CSSOM. Not deferred: pagereveal fires before the first frame.
+// through the CSSOM. This file is not deferred: it runs before the first frame.
 (() => {
+  const root = document.documentElement;
   const slugOf = (url) => {
     try {
       return /^\/posts\/([a-z0-9-]{1,100})$/.exec(new URL(url).pathname)?.[1];
@@ -16,6 +17,21 @@
       return "";
     }
   };
+  let saved = "";
+  try {
+    saved = sessionStorage.getItem("vt-from") || "";
+    sessionStorage.removeItem("vt-from");
+  } catch {}
+  const initialFrom = globalThis.navigation?.activation?.from?.url || saved || document.referrer || "";
+  const clearClasses = () => root.classList.remove("vt-nav", "vt-leave-post", "vt-home-to-post");
+  if (initialFrom && pathOf(initialFrom)) {
+    const fromSlug = slugOf(initialFrom);
+    const hereSlug = slugOf(location.href);
+    root.classList.add("vt-nav");
+    if (fromSlug && !hereSlug) root.classList.add("vt-leave-post");
+    else if (!fromSlug && hereSlug && pathOf(initialFrom) === "/") root.classList.add("vt-home-to-post");
+    setTimeout(clearClasses, 1500);
+  }
   const inView = (el) => {
     const r = el.getBoundingClientRect();
     return r.bottom > 0 && r.top < innerHeight;
@@ -52,38 +68,25 @@
     mark(vt, named.filter(([el]) => el && inView(el)));
   };
   addEventListener("pageswap", (e) => {
+    try {
+      sessionStorage.setItem("vt-from", location.href);
+    } catch {}
     const vt = e.viewTransition;
     if (!vt) return;
-    const fromSlug = slugOf(location.href);
-    const toSlug = slugOf(e.activation?.entry?.url);
-    const fromPost = document.querySelector("article.post[data-slug]");
     mark(vt, [[document.querySelector(".topbar"), "topbar"]]);
-    if (fromPost) {
-      mark(vt, [[fromPost, "post"]]);
-      // Leaving a post: its banner slides down with the article, no title/cover morph.
-      if (!toSlug) mark(vt, [[document.querySelector(".banner"), "post-cover"]]);
-      return;
-    }
-    name(vt, toSlug || fromSlug);
+    if (document.querySelector("article.post[data-slug]")) return;
+    name(vt, slugOf(e.activation?.entry?.url) || slugOf(location.href));
   });
   addEventListener("pagereveal", (e) => {
     const vt = e.viewTransition;
-    const root = document.documentElement;
-    const fromUrl = globalThis.navigation?.activation?.from?.url;
-    const fromSlug = slugOf(fromUrl);
-    const hereSlug = slugOf(location.href);
-    if (vt) {
-      const post = document.querySelector("article.post[data-slug]");
-      const pins = [[document.querySelector(".topbar"), "topbar"]];
-      if (post) pins.push([post, "post"]);
-      mark(vt, pins);
-      root.classList.add("vt-nav");
-      if (fromSlug && !hereSlug) root.classList.add("vt-leave-post");
-      else if (!fromSlug && hereSlug && pathOf(fromUrl) === "/") root.classList.add("vt-home-to-post");
-      const clear = () => root.classList.remove("vt-nav", "vt-leave-post", "vt-home-to-post");
-      vt.finished.then(clear, clear);
-      if (fromSlug) return;
+    if (!vt) {
+      clearClasses();
+      return;
     }
-    name(vt, hereSlug || fromSlug);
+    mark(vt, [[document.querySelector(".topbar"), "topbar"]]);
+    vt.finished.then(clearClasses, clearClasses);
+    const fromSlug = slugOf(globalThis.navigation?.activation?.from?.url || initialFrom);
+    if (fromSlug) return;
+    name(vt, slugOf(location.href));
   });
 })();
