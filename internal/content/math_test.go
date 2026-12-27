@@ -28,6 +28,9 @@ func TestMath(t *testing.T) {
 		{"too long shows code", "$" + strings.Repeat("x", maxTeX+1) + "$", []string{`<code class="math-error">xxx`}, []string{"<math"}},
 		{"color is kept", "$\\color{red}{x}$", []string{`mathcolor="red"`}, nil},
 		{"no style attribute", "$\\LaTeX$", nil, []string{" style="}},
+		{"closing $$ must end the line", "$$\nx\n$$ tail", []string{"<p>$$"}, []string{"<math"}},
+		{"text after $$ stays in the block", "$$\nx\n$$ y\n$$", []string{"<annotation encoding=\"application/x-tex\">x\n$$ y</annotation>"}, nil},
+		{"lone $ inside inline $$", "a $$x $ y$$ b", []string{"<p>a <math", "<mo>$</mo>", "</math> b</p>"}, []string{"$<math"}},
 	} {
 		got, err := r.render([]byte(c.src), "en")
 		if err != nil {

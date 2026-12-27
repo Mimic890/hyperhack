@@ -68,13 +68,9 @@ func (mathBlockParser) Open(_ ast.Node, reader text.Reader, pc parser.Context) (
 		return nil, parser.NoChildren
 	}
 	start := seg.Start + pos + 2
-	body := line[pos+2:]
 	node := &mathBlock{}
-	if i := bytes.Index(body, dollars); i >= 0 {
+	if i := blockClose(line[pos+2:]); i >= 0 {
 		// $$…$$ on one line is a block only when nothing follows it.
-		if len(util.TrimRightSpace(body[i+2:])) > 0 {
-			return nil, parser.NoChildren
-		}
 		node.Lines().Append(text.NewSegment(start, start+i))
 		node.closed = true
 		reader.AdvanceToEOL()
@@ -88,7 +84,17 @@ func (mathBlockParser) Open(_ ast.Node, reader text.Reader, pc parser.Context) (
 	return node, parser.NoChildren
 }
 
-// closerAhead reports whether a later line holds $$. The scan stops at the first
+// blockClose returns the index of the closing $$ when it ends the line, so text
+// after $$ stays in the block's TeX instead of being dropped. -1 means no close.
+func blockClose(line []byte) int {
+	t := util.TrimRightSpace(line)
+	if !bytes.HasSuffix(t, dollars) {
+		return -1
+	}
+	return len(t) - 2
+}
+
+// closerAhead reports whether a later line ends with $$. The scan stops at the first
 // such line, and that line closes the block, so scans never overlap.
 func closerAhead(reader text.Reader) bool {
 	line, seg := reader.Position()
@@ -99,7 +105,7 @@ func closerAhead(reader text.Reader) bool {
 		if next == nil {
 			return false
 		}
-		if bytes.Contains(next, dollars) {
+		if blockClose(next) >= 0 {
 			return true
 		}
 	}
@@ -113,7 +119,7 @@ func (mathBlockParser) Continue(node ast.Node, reader text.Reader, _ parser.Cont
 	if line == nil {
 		return parser.Close
 	}
-	if i := bytes.Index(line, dollars); i >= 0 {
+	if i := blockClose(line); i >= 0 {
 		node.Lines().Append(text.NewSegment(seg.Start, seg.Start+i))
 		reader.AdvanceToEOL()
 		return parser.Close
@@ -164,10 +170,10 @@ func closingDollar(s []byte, double bool) int {
 			i++
 		case s[i] != '$':
 		case double:
+			// A lone $ inside $$…$$ is part of the TeX (for example $$	ext{costs $5}$$).
 			if i+1 < len(s) && s[i+1] == '$' {
 				return i
 			}
-			return -1
 		case i > 0 && !util.IsSpace(s[i-1]) && (i+1 == len(s) || !isDigit(s[i+1])):
 			return i
 		}
