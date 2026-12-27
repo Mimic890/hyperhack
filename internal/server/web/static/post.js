@@ -314,7 +314,10 @@
   toTop.setAttribute("aria-label", article.dataset.toTop);
   toTop.title = article.dataset.toTop;
   article.after(toTop);
-  const onScroll = () => toTop.classList.toggle("on", scrollY > innerHeight * 1.5);
+  const onScroll = () => {
+    const nearEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 24;
+    toTop.classList.toggle("on", scrollY > innerHeight * 1.5 && !(innerWidth < 1000 && nearEnd));
+  };
   toTop.addEventListener("click", () => {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
@@ -325,6 +328,7 @@
     }
   });
   addEventListener("scroll", onScroll, { passive: true });
+  addEventListener("resize", onScroll);
   onScroll();
 
   // Wide reading: the CSS shows this button only from 1000px. It stretches the article
