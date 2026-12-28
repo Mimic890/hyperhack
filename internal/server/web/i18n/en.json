@@ -75,5 +75,6 @@
   "more_posts": "More posts",
   "vote_error": "Could not save the vote. Try again.",
   "too_many": "Too many requests",
-  "too_many_text": "Please wait a moment and try again."
+  "too_many_text": "Please wait a moment and try again.",
+  "toc_section": "Contents section"
 }

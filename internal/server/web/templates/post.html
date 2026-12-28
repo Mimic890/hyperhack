@@ -2,7 +2,14 @@
 {{define "banner"}}{{with .Post}}{{if .Cover}}
 <div class="banner"><img class="cover" src="{{thumb .Cover "l"}}" srcset="{{thumb .Cover "s"}} 480w, {{thumb .Cover "m"}} 720w, {{thumb .Cover "h"}} 1080w, {{thumb .Cover "b"}} 1200w, {{thumb .Cover "l"}} 1600w" sizes="100vw" alt=""{{if .CoverW}} width="{{.CoverW}}" height="{{.CoverH}}"{{end}} fetchpriority="high" decoding="async"></div>
 {{- end}}{{end}}{{end}}
-{{define "toc"}}<ul>{{range .}}<li class="l{{.Level}}"><a href="#{{.ID}}">{{.Title}}</a></li>{{end}}</ul>{{end}}
+{{define "toc"}}<div class="branched-menu"><span class="branched-menu__marker" aria-hidden="true"></span><span class="branched-menu__glow" aria-hidden="true"></span>{{range .}}{{template "tocNode" .}}{{end}}</div>{{end}}
+{{define "tocNode"}}{{if .Children}}<div class="branched-menu__section" data-id="{{.ID}}" data-open>
+  <div class="branched-menu__head-row"><a class="branched-menu__head" href="#{{.ID}}"><span class="branched-menu__label">{{.Title}}</span></a><button type="button" class="branched-menu__chev" aria-expanded="true" aria-label="{{t "toc_section"}}"></button></div>
+  <div class="branched-menu__body"><div class="branched-menu__fold"><div class="branched-menu__tree">
+    <svg class="branched-menu__lines" width="40" height="{{.BodyH}}" aria-hidden="true"><path class="branched-menu__base" d="{{.Trunk}}"/>{{range .Children}}<path class="branched-menu__base" d="{{.Branch}}"/><path class="branched-menu__reach" data-id="{{.ID}}" pathLength="1" d="{{.Reach}}"/>{{end}}</svg>
+    {{range .Children}}{{template "tocNode" .}}{{end}}
+  </div></div></div>
+</div>{{else}}<div class="branched-menu__section" data-id="{{.ID}}"><a class="branched-menu__item" href="#{{.ID}}"><span class="branched-menu__label">{{.Title}}</span></a></div>{{end}}{{end}}
 {{define "main"}}
 {{- $d := .}}
 {{- with .Post}}
@@ -19,7 +26,7 @@
       {{- with .TOC}}
       <details class="toc toc-details" lang="{{$d.Lang}}">
         <summary>{{t "contents"}}</summary>
-        <nav aria-label="{{t "contents"}}">{{template "toc" .}}</nav>
+        <nav aria-label="{{t "contents"}}">{{template "toc" (tocTree .)}}</nav>
       </details>
       {{- end}}
       <div class="prose">
@@ -49,14 +56,14 @@
     <div class="toc-ticks">
       {{- range .}}<a class="toc-tick l{{.Level}}" href="#{{.ID}}" aria-label="{{.Title}}" title="{{.Title}}"></a>{{end -}}
     </div>
-    <nav class="toc-pop" aria-label="{{t "contents"}}"><div class="toc toc-pop-box">{{template "toc" .}}</div></nav>
+    <nav class="toc-pop" aria-label="{{t "contents"}}"><div class="toc toc-pop-box">{{template "toc" (tocTree .)}}</div></nav>
   </div>
   <dialog class="toc-sheet" id="toc-sheet" closedby="any" lang="{{$d.Lang}}" aria-label="{{t "contents"}}">
     <div class="toc-sheet-head">
       <span>{{t "contents"}}</span>
       <button type="button" class="toc-sheet-close" aria-label="{{t "close"}}" title="{{t "close"}}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
-    <nav class="toc toc-sheet-nav" aria-label="{{t "contents"}}">{{template "toc" .}}</nav>
+    <nav class="toc toc-sheet-nav" aria-label="{{t "contents"}}">{{template "toc" (tocTree .)}}</nav>
   </dialog>
   {{- end}}
 </article>

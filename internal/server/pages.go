@@ -267,6 +267,7 @@ func funcs(msgs map[string]string, wpm int, thumb func(key, size string) string)
 		"add":     func(a, b int) int { return a + b },
 		"tagPath": tagPath,
 		"pageURL": pageURL,
+		"tocTree": tocTree,
 	}
 }
 
