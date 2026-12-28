@@ -57,8 +57,16 @@
       if (b && b.offsetParent !== null) b.focus({ preventScroll: true });
     };
 
-    // Browsers without View Transitions: a full-screen colour sheet grows from the click
-    // point to dark, or shrinks back into it to light, through the Web Animations API.
+    // Phones (coarse pointer) and WebKit: clipping the View Transition snapshots runs on
+    // the main thread or too slowly for a phone GPU, so they get the transform disc below,
+    // which runs on the compositor at the display's refresh rate.
+    const webkit = typeof navigator !== "undefined" &&
+      /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
+    const discOnly = webkit || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
+
+    // Click-point wave without View Transitions (and on phones/WebKit): a disc of the new
+    // theme colour grows out of the click point to dark, or the old colour shrinks back
+    // into it to light. Only transform animates, so the compositor keeps the circle smooth.
     const disc = (next, x, y, r) => {
       const had = root.hasAttribute("data-theme");
       const was = root.dataset.theme;
@@ -68,13 +76,17 @@
       else delete root.dataset.theme;
       const oldBg = getComputedStyle(root).getPropertyValue("--bg").trim() || getComputedStyle(root).backgroundColor;
       const toDark = next === "dark";
-      const from = toDark ? `circle(0px at ${x}px ${y}px)` : `circle(${r}px at ${x}px ${y}px)`;
-      const to = toDark ? `circle(${r}px at ${x}px ${y}px)` : `circle(0px at ${x}px ${y}px)`;
+      const base = Math.ceil(Math.hypot(innerWidth, innerHeight));
+      const grow = (2 * r) / base;
       const el = document.createElement("div");
       el.className = "theme-wave";
       el.setAttribute("aria-hidden", "true");
       el.style.setProperty("--wave-bg", toDark ? nextBg : oldBg);
-      el.style.clipPath = from;
+      el.style.left = x - base / 2 + "px";
+      el.style.top = y - base / 2 + "px";
+      el.style.width = base + "px";
+      el.style.height = base + "px";
+      el.style.transform = `scale(${toDark ? 0 : grow})`;
       document.body.append(el);
       const done = () => {
         el.remove();
@@ -85,17 +97,17 @@
         done();
         return;
       }
-      if (!toDark) apply(next); // the light page sits under the dark sheet being clipped away
-      const anim = el.animate([{ clipPath: from }, { clipPath: to }], {
-        duration: 480,
-        easing: "cubic-bezier(0.4, 0, 0.2, 1)",
-      });
+      if (!toDark) apply(next); // the light page sits under the dark disc being scaled away
+      const anim = el.animate(
+        [{ transform: `scale(${toDark ? 0 : grow})` }, { transform: `scale(${toDark ? grow : 0})` }],
+        { duration: 480, easing: "cubic-bezier(0.4, 0, 0.2, 1)" }
+      );
       const flip = () => {
         if (toDark) apply(next);
         done();
       };
       anim.finished.then(flip, flip);
-      // Never leave the sheet behind if something cancels the animation.
+      // Never leave the disc behind if something cancels the animation.
       setTimeout(() => {
         if (el.isConnected) flip();
       }, 900);
@@ -104,8 +116,9 @@
     const swap = (next, x, y) => {
       const r = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
       // The theme wave is the one motion that runs even when the system asks for less motion
-      // (its CSS sits outside the reduced-motion query), so only a missing API falls back.
-      if (typeof document.startViewTransition !== "function") {
+      // (its CSS sits outside the reduced-motion query), so only phones, WebKit and a
+      // missing API take the disc.
+      if (discOnly || typeof document.startViewTransition !== "function") {
         disc(next, x, y, r);
         return;
       }

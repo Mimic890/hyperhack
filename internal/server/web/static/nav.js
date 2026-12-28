@@ -20,6 +20,8 @@
     if (url.origin !== location.origin) return;
     if (url.pathname === location.pathname && url.hash) return;
     if (url.pathname === "/prefs" || url.pathname.startsWith("/api/")) return;
+    // Browsers download the feed instead of navigating, so pagehide never clears the bar.
+    if (url.pathname === "/rss.xml") return;
     stop();
     timer = setTimeout(() => {
       bar = document.createElement("div");

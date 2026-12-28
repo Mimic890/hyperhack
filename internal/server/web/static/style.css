@@ -87,7 +87,7 @@ html { scrollbar-color: color-mix(in srgb, var(--text) 25%, transparent) transpa
 
 /* Theme wave: the one piece of motion that also runs when the system asks for less
    motion, so switching the theme stays readable on every machine. */
-.theme-wave { position: fixed; inset: 0; z-index: 30; pointer-events: none; background: var(--wave-bg); }
+.theme-wave { position: fixed; z-index: 30; pointer-events: none; border-radius: 50%; background: var(--wave-bg); }
 :root.vt-theme::view-transition-old(root), :root.vt-theme::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 /* Light to dark: the dark snapshot grows out of the pressed button. */
 :root.vt-to-dark::view-transition-new(root) { animation: theme-in 480ms cubic-bezier(0.4, 0, 0.2, 1) both; }
