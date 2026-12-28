@@ -660,8 +660,9 @@ void main() {
     view.width = Math.max(1, canvas.clientWidth);
     view.height = Math.max(1, canvas.clientHeight);
     view.ratio = Math.min(settings.dpr || window.devicePixelRatio || 1, 2);
-    // Full-bleed canvases (narrow screens) fade nothing: the dome reaches the edges.
-    view.fade = view.width >= document.documentElement.clientWidth - 1 ? 0 : 0.1;
+    // Narrow screens keep the dome full-bleed to the edges; wide ones fade it softly
+    // over the outer 10% instead of a hard cutoff.
+    view.fade = window.innerWidth > 900 ? 0.1 : 0;
     canvas.width = Math.max(1, Math.round(view.width * view.ratio));
     canvas.height = Math.max(1, Math.round(view.height * view.ratio));
     sizeTarget(gl, fieldTarget, Math.max(1, Math.round(canvas.width / 2)), Math.max(1, Math.round(canvas.height / 2)));

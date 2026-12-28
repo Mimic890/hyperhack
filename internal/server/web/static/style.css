@@ -65,7 +65,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 /* The padding keeps anchors and focused elements clear of the sticky top bar. */
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 76px; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 76px; overflow-x: clip; }
 body {
   /* A column of at least the screen height, so a short page keeps the footer at the bottom. */
   display: flex; flex-direction: column; min-height: 100dvh;
@@ -199,21 +199,19 @@ svg.logo path { stroke: var(--bg); }
   width: 100%; max-width: calc(1180px + 2 * var(--gutter)); margin: 0 auto; padding: 1.5rem var(--gutter) var(--foot-space);
 }
 .foot > * { position: relative; z-index: 1; }
-/* Backlight on the main page: 80vw wide (10vw off each screen edge) on wide screens, full
-   width on screens up to 900px; as tall as 2.5x the footer's bottom padding, so the top
-   of the dome reaches the footer row and peeks up in the empty gap between the name and
-   the links, and the footer row never overlaps the effect. The side fade is in the field
-   shader (a CSS mask blanks WebGL canvases in some browsers). No-JS fallback is the
-   gradient. */
+/* Backlight on the main page: viewport-wide on every screen (no side margin, even when
+   the footer column is narrower); as tall as 2.5x the footer's bottom padding, so the
+   top of the dome reaches the footer row and peeks up in the empty gap between the name
+   and the links, and the footer row never overlaps the effect. On wide screens the
+   field shader fades the dome out smoothly over the last 10% at each edge; on narrow
+   ones the fade is off (`uFade = 0`) so the effect reaches the edges. No-JS fallback is
+   the gradient. */
 .foot-fx {
   position: absolute; left: 50%; bottom: 0; z-index: 0;
-  width: 80vw; height: calc(var(--foot-space) * 2.5); transform: translateX(-50%);
+  width: 100vw; height: calc(var(--foot-space) * 2.5); transform: translateX(-50%);
   pointer-events: none;
   background: radial-gradient(70% 110% at 50% 105%, #ff8a2e, transparent 70%);
   opacity: .35;
-}
-@media (max-width: 900px) {
-  .foot-fx { width: 100%; }
 }
 .foot-fx.on { background: none; opacity: 1; }
 .foot-name { color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
