@@ -30,10 +30,6 @@
   --uv: #1D4ED8;
   --ember: #1D4ED8;
   --uv-soft: rgba(29,78,216,.10);
-  /* Footer backlight: dim edge → accent → hot core. */
-  --fx-1: #ff7f35;
-  --fx-2: #ee5406;
-  --fx-3: #a83a0a;
   --gutter: 32px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -52,9 +48,6 @@
     --uv: #60A5FA;
     --ember: #60A5FA;
     --uv-soft: rgba(96,165,250,.18);
-    --fx-1: #ff5d00;
-    --fx-2: #ff8a2e;
-    --fx-3: #ffd9bd;
     color-scheme: dark;
   }
 }
@@ -67,9 +60,6 @@
   --uv: #60A5FA;
   --ember: #60A5FA;
   --uv-soft: rgba(96,165,250,.18);
-  --fx-1: #ff5d00;
-  --fx-2: #ff8a2e;
-  --fx-3: #ffd9bd;
   color-scheme: dark;
 }
 
@@ -207,12 +197,15 @@ svg.logo path { stroke: var(--bg); }
   min-height: 132px;
 }
 .foot > * { position: relative; z-index: 1; }
-/* Backlight on the main page, drawn once by footfx.js; the radial gradient is the no-JS fallback. */
+/* Backlight on the main page, painted by footfx.js (WebGL); the gradient is the no-JS fallback.
+   A centered box, so the rise shape keeps a dome form; the side mask softens its edges. */
 .foot-fx {
   position: absolute; inset: 0; z-index: 0;
-  width: 100%; height: 100%; pointer-events: none;
-  background: radial-gradient(90% 130% at 50% 120%, var(--fx-2), transparent 70%);
+  width: min(100%, 760px); height: 100%; margin-inline: auto; pointer-events: none;
+  background: radial-gradient(70% 110% at 50% 105%, #ff8a2e, transparent 70%);
   opacity: .35;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
 }
 .foot-fx.on { background: none; opacity: 1; }
 @media (max-width: 640px) {
