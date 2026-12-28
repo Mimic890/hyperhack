@@ -111,6 +111,25 @@ func TestTokenContrast(t *testing.T) {
 	}
 }
 
+func TestModalScrollContained(t *testing.T) {
+	b, err := webFS.ReadFile("web/static/style.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := string(b)
+	for _, want := range []string{
+		"dialog:modal { overscroll-behavior: contain; }",
+		"dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(css, "html:has(.toc-sheet[open])") {
+		t.Error("the page is locked through html overflow instead of dialog scroll containment")
+	}
+}
+
 func TestCSSFontsExist(t *testing.T) {
 	b, err := webFS.ReadFile("web/static/style.css")
 	if err != nil {

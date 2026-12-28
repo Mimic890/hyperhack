@@ -289,6 +289,10 @@ main > .section-title, main > .search, main > #status { margin-inline: auto; }
 .snippet mark { background: var(--uv-soft); color: var(--text); border-radius: 3px; padding: 0 0.1em; }
 .hit-title mark { background: none; color: var(--uv); text-decoration: underline; text-underline-offset: 0.18em; }
 
+/* Modal dialogs keep a scroll gesture from chaining to the page behind them. */
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+
 /* Search palette. A closed <dialog> stays hidden, so display is set only while open. */
 .palette {
   width: min(660px, 100vw - 2 * var(--gutter)); max-width: none; max-height: calc(100dvh - 126px);
@@ -434,7 +438,6 @@ html.at-end .to-top, html.at-end .wide-toggle { opacity: 0; visibility: hidden; 
 .toc-sheet-close { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer; }
 .toc-sheet-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0.75rem 1rem 1.5rem; }
 .toc-sheet-nav a { font-size: 1rem; }
-html:has(.toc-sheet[open]) { overflow: hidden; }
 @media (pointer: coarse) {
   .toc a { min-height: 44px; }
 }
