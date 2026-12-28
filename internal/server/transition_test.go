@@ -8,9 +8,10 @@ import (
 	"testing"
 )
 
-// TestRevealScript runs static/transition.js in node: it marks the root for the CSS
-// hidden state, observes the content blocks and reveals the ones in view with a 50ms
-// stagger between blocks that enter together; blocks below the fold stay hidden.
+// TestRevealScript runs static/transition.js in node: blocks already on screen at
+// load are marked settled at once and left alone, while blocks below the fold are
+// observed and revealed in waves with a 50ms stagger; each new wave settles the
+// previous one.
 func TestRevealScript(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -29,12 +30,13 @@ func TestRevealScript(t *testing.T) {
 	}
 	const script = `const fs = require("fs");
 const src = fs.readFileSync(process.argv[1], "utf8");
-const els = [];
-for (let i = 0; i < 3; i++) {
+const tops = [100, 300, 900, 1300, 1700];
+const els = tops.map((top) => {
   const el = { style: {}, set: new Set() };
-  el.classList = { add(c) { el.set.add(c); } };
-  els.push(el);
-}
+  el.classList = { add(...cs) { for (const c of cs) el.set.add(c); } };
+  el.getBoundingClientRect = () => ({ top });
+  return el;
+});
 let cb = null;
 const observed = [];
 globalThis.IntersectionObserver = class {
@@ -42,6 +44,7 @@ globalThis.IntersectionObserver = class {
   observe(el) { observed.push(el); }
   unobserve(el) { const i = observed.indexOf(el); if (i >= 0) observed.splice(i, 1); }
 };
+globalThis.innerHeight = 800;
 const root = { set: new Set() };
 root.classList = { add(c) { root.set.add(c); } };
 globalThis.document = {
@@ -51,14 +54,16 @@ globalThis.document = {
 };
 globalThis.addEventListener = () => {};
 (0, eval)(src);
+const initialObserved = observed.map((e) => els.indexOf(e));
 cb([
-  { isIntersecting: true, target: els[0] },
-  { isIntersecting: false, target: els[1] },
   { isIntersecting: true, target: els[2] },
+  { isIntersecting: false, target: els[3] },
+  { isIntersecting: true, target: els[4] },
 ]);
-cb([{ isIntersecting: true, target: els[1] }]);
+cb([{ isIntersecting: true, target: els[3] }]);
 process.stdout.write(JSON.stringify({
   root: [...root.set],
+  initialObserved,
   delays: els.map((e) => e.style.animationDelay || ""),
   shown: els.map((e) => e.set.has("in")),
   settled: els.map((e) => e.set.has("settled")),
@@ -69,11 +74,12 @@ process.stdout.write(JSON.stringify({
 		t.Fatalf("node: %v", err)
 	}
 	var got struct {
-		Root     []string
-		Delays   []string
-		Shown    []bool
-		Settled  []bool
-		Observed []int
+		Root            []string
+		InitialObserved []int
+		Delays          []string
+		Shown           []bool
+		Settled         []bool
+		Observed        []int
 	}
 	if err := json.Unmarshal(out, &got); err != nil {
 		t.Fatalf("output %s: %v", out, err)
@@ -81,17 +87,20 @@ process.stdout.write(JSON.stringify({
 	if len(got.Root) != 1 || got.Root[0] != "rv" {
 		t.Errorf("root classes = %v, want [rv]", got.Root)
 	}
-	for i, want := range []string{"0ms", "0ms", "50ms"} {
+	if len(got.InitialObserved) != 3 || got.InitialObserved[0] != 2 || got.InitialObserved[1] != 3 || got.InitialObserved[2] != 4 {
+		t.Errorf("initially observed = %v, want [2 3 4]", got.InitialObserved)
+	}
+	for i, want := range []string{"", "", "0ms", "0ms", "50ms"} {
 		if got.Delays[i] != want {
 			t.Errorf("delay[%d] = %q, want %q", i, got.Delays[i], want)
 		}
 	}
-	for i, want := range []bool{true, true, true} {
+	for i, want := range []bool{true, true, true, true, true} {
 		if got.Shown[i] != want {
 			t.Errorf("shown[%d] = %v, want %v", i, got.Shown[i], want)
 		}
 	}
-	for i, want := range []bool{true, false, true} {
+	for i, want := range []bool{true, true, true, false, true} {
 		if got.Settled[i] != want {
 			t.Errorf("settled[%d] = %v, want %v", i, got.Settled[i], want)
 		}
