@@ -333,6 +333,21 @@ func TestTopBarSearch(t *testing.T) {
 	}
 }
 
+func TestFooterBacklight(t *testing.T) {
+	s := newSite(t, testConfig(), testIndex(1))
+	home := s.get("/").Body.String()
+	mustContain(t, home, `<footer class="foot" lang="en"><canvas class="foot-fx" aria-hidden="true"></canvas>`, `src="/static/footfx.js?v=`)
+	if rec := s.get("/static/footfx.js"); rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/javascript") {
+		t.Errorf("footfx.js = %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	for _, path := range []string{"/posts/post-a", "/search", "/nope"} {
+		body := s.get(path).Body.String()
+		if strings.Contains(body, "foot-fx") || strings.Contains(body, "footfx.js") {
+			t.Errorf("%s carries the footer backlight", path)
+		}
+	}
+}
+
 func TestThemeScript(t *testing.T) {
 	s := newSite(t, testConfig(), testIndex(1))
 	for _, path := range []string{"/", "/posts/post-a", "/search"} {
