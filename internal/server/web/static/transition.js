@@ -17,16 +17,38 @@
     ".prose > *:not(.depth)",
   ].join(", ");
 
+  let wave = [];
+  let intro = true;
+  const settle = () => {
+    for (const el of wave) el.classList.add("settled");
+    wave = [];
+  };
+  // The reader's first scroll ends the intro wave instead of letting it run alongside.
+  addEventListener("scroll", () => {
+    if (!intro) return;
+    intro = false;
+    settle();
+  }, { passive: true });
+
   const start = () => {
     const io = new IntersectionObserver(
       (entries) => {
         let i = 0;
+        const next = [];
         for (const e of entries) {
           if (!e.isIntersecting) continue;
-          // Inline style would be blocked by the CSP; the CSSOM is not.
-          e.target.style.animationDelay = i++ * 50 + "ms";
+          // Inline style would be blocked by the CSP; the CSSOM is not. The stagger is
+          // capped so a batch of adjacent headings does not queue for seconds.
+          e.target.style.animationDelay = Math.min(i++, 6) * 50 + "ms";
           e.target.classList.add("in");
           io.unobserve(e.target);
+          next.push(e.target);
+        }
+        if (next.length) {
+          // A new wave settles the previous one: scrolling never runs two waves at once.
+          if (wave.length) intro = false;
+          settle();
+          wave = next;
         }
       },
       // A huge top margin counts blocks above the viewport as in view: a jump down
