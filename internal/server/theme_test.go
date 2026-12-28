@@ -180,7 +180,7 @@ process.stdout.write(JSON.stringify({ theme: root.dataset.theme || "", scheme, c
 func TestThemeWaveDisc(t *testing.T) {
 	const script = `const fs = require("fs");
 const src = fs.readFileSync(process.argv[1], "utf8");
-const [ua, click, hasVT, sysDark] = process.argv.slice(2);
+const [ua, click, hasVT, sysDark, pointer] = process.argv.slice(2);
 const listeners = {};
 Object.defineProperty(globalThis, "navigator", { value: { userAgent: ua }, configurable: true });
 const root = {
@@ -235,7 +235,7 @@ globalThis.innerWidth = 390;
 globalThis.innerHeight = 844;
 globalThis.location = { protocol: "https:" };
 globalThis.addEventListener = () => {};
-globalThis.matchMedia = () => ({ matches: sysDark === "dark" });
+globalThis.matchMedia = (q) => ({ matches: q === "(prefers-color-scheme: dark)" ? sysDark === "dark" : pointer === "coarse" });
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", backgroundColor: "#0a0a0a" });
 (0, eval)(src);
 listeners["form-click"]({
@@ -255,22 +255,25 @@ setTimeout(() => {
   }));
 }, 20);`
 	for _, tc := range []struct {
-		name, ua, click, hasVT, sysDark string
-		disc, transitions               int
-		theme, first                    string
+		name, ua, click, hasVT, sysDark, pointer string
+		disc, transitions                        int
+		theme, first                             string
 	}{
 		{"iphone safari takes the disc even with view transitions",
 			"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1",
-			"dark", "hasvt", "light", 1, 0, "dark", "transform:scale(0)"},
-		{"ios chrome is webkit too and shrinks the dark disc back",
-			"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/142.0.0.0 Mobile/15E148 Safari/604.1",
-			"light", "hasvt", "dark", 1, 0, "light", "transform:scale(1."},
-		{"chrome keeps view transitions",
+			"dark", "hasvt", "light", "coarse", 1, 0, "dark", "transform:scale(0)"},
+		{"android chrome is a phone and takes the disc",
+			"Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36",
+			"dark", "hasvt", "light", "coarse", 1, 0, "dark", "transform:scale(0)"},
+		{"android firefox is a phone and takes the disc",
+			"Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
+			"light", "hasvt", "dark", "coarse", 1, 0, "light", "transform:scale(1."},
+		{"desktop chrome keeps view transitions",
 			"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
-			"dark", "hasvt", "light", 0, 1, "dark", ""},
+			"dark", "hasvt", "light", "fine", 0, 1, "dark", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			out := runNode(t, script, "theme.js", tc.ua, tc.click, tc.hasVT, tc.sysDark)
+			out := runNode(t, script, "theme.js", tc.ua, tc.click, tc.hasVT, tc.sysDark, tc.pointer)
 			var got struct {
 				Transitions int
 				Created     int

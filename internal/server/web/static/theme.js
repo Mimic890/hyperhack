@@ -57,15 +57,16 @@
       if (b && b.offsetParent !== null) b.focus({ preventScroll: true });
     };
 
-    // WebKit (Safari, including every iOS browser) animates clip-path on the main thread
-    // and caps it at 60Hz, so clipped snapshots run unevenly there; the transform-scaled
-    // disc below runs on the compositor at the display's refresh rate.
+    // Phones (coarse pointer) and WebKit: clipping the View Transition snapshots runs on
+    // the main thread or too slowly for a phone GPU, so they get the transform disc below,
+    // which runs on the compositor at the display's refresh rate.
     const webkit = typeof navigator !== "undefined" &&
       /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
+    const discOnly = webkit || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
 
-    // Click-point wave without View Transitions (and on WebKit): a disc of the new theme
-    // colour grows out of the click point to dark, or the old colour shrinks back into it
-    // to light. Only transform animates, so the compositor keeps the circle smooth.
+    // Click-point wave without View Transitions (and on phones/WebKit): a disc of the new
+    // theme colour grows out of the click point to dark, or the old colour shrinks back
+    // into it to light. Only transform animates, so the compositor keeps the circle smooth.
     const disc = (next, x, y, r) => {
       const had = root.hasAttribute("data-theme");
       const was = root.dataset.theme;
@@ -115,9 +116,9 @@
     const swap = (next, x, y) => {
       const r = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
       // The theme wave is the one motion that runs even when the system asks for less motion
-      // (its CSS sits outside the reduced-motion query), so only WebKit and a missing API
-      // take the disc.
-      if (webkit || typeof document.startViewTransition !== "function") {
+      // (its CSS sits outside the reduced-motion query), so only phones, WebKit and a
+      // missing API take the disc.
+      if (discOnly || typeof document.startViewTransition !== "function") {
         disc(next, x, y, r);
         return;
       }
