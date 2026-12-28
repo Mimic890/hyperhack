@@ -186,10 +186,48 @@
         requestAnimationFrame(mark);
       }
     };
+    // Contents links glide instead of teleporting: start slow, accelerate, settle.
+    // Very long jumps (a long article) still teleport.
+    let glide = 0;
+    const stopGlide = () => {
+      if (glide) cancelAnimationFrame(glide);
+      glide = 0;
+    };
+    const glideTo = (el) => {
+      stopGlide();
+      const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      const max = document.documentElement.scrollHeight - innerHeight;
+      const to = Math.max(0, Math.min(max, Math.round(el.getBoundingClientRect().top + scrollY - pad)));
+      const from = scrollY, delta = to - from;
+      if (!delta) return;
+      if (Math.abs(delta) > innerHeight * 4) {
+        scrollTo({ top: to, behavior: "instant" });
+        return;
+      }
+      const duration = Math.min(800, Math.max(360, Math.abs(delta) * 0.28));
+      const started = performance.now();
+      const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      const step = (now) => {
+        const t = Math.min(1, (now - started) / duration);
+        scrollTo({ top: Math.round(from + delta * ease(t)), behavior: "instant" });
+        glide = t < 1 ? requestAnimationFrame(step) : 0;
+      };
+      glide = requestAnimationFrame(step);
+    };
+    for (const t of ["wheel", "touchstart", "keydown", "pointerdown"]) {
+      addEventListener(t, stopGlide, { passive: true });
+    }
     article.querySelectorAll(".toc a, .toc-tick").forEach((a) =>
-      a.addEventListener("click", () => {
+      a.addEventListener("click", (e) => {
         pinned = heads.find((h) => "#" + h.id === a.getAttribute("href"));
         mark();
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const href = a.getAttribute("href") || "";
+        const target = href.length > 1 ? document.getElementById(decodeURIComponent(href.slice(1))) : null;
+        if (!target) return;
+        e.preventDefault();
+        if (location.hash !== href) history.pushState(null, "", href);
+        glideTo(target);
       }),
     );
     // Sections fold with the chevron; the marker and the accent line follow the new layout.
