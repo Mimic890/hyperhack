@@ -189,29 +189,26 @@ svg.logo path { stroke: var(--bg); }
   :root:not([data-theme="light"]) .to-dark { display: none !important; }
 }
 
-/* Footer: the site name and the links that used to sit in the top bar. */
+/* Footer: the site name and the links that used to sit in the top bar. The bottom padding
+   lifts the row 18vh off the bottom edge and leaves the room for the backlight. */
 .foot {
-  position: relative; overflow: hidden;
+  position: relative;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
-  width: 100%; max-width: calc(1180px + 2 * var(--gutter)); margin: 0 auto; padding: 1.5rem var(--gutter) 2rem;
-  min-height: 132px;
+  width: 100%; max-width: calc(1180px + 2 * var(--gutter)); margin: 0 auto; padding: 1.5rem var(--gutter) 18vh;
 }
 .foot > * { position: relative; z-index: 1; }
-/* Backlight on the main page, painted by footfx.js (WebGL); the gradient is the no-JS fallback.
-   A centered box, so the rise shape keeps a dome form; the side mask softens its edges. */
+/* Backlight on the main page: 80vw wide (10vw off each screen edge), 15vh tall, on the
+   bottom edge of the page, not tied to the content column. No-JS fallback is the gradient. */
 .foot-fx {
-  position: absolute; inset: 0; z-index: 0;
-  width: min(100%, 760px); height: 100%; margin-inline: auto; pointer-events: none;
+  position: absolute; left: 50%; bottom: 0; z-index: 0;
+  width: 80vw; height: 15vh; transform: translateX(-50%);
+  pointer-events: none;
   background: radial-gradient(70% 110% at 50% 105%, #ff8a2e, transparent 70%);
   opacity: .35;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
 }
 .foot-fx.on { background: none; opacity: 1; }
-@media (max-width: 640px) {
-  /* Room for the backlight under the links instead of behind them. */
-  .foot { min-height: 168px; align-items: flex-start; padding-top: 1.5rem; }
-}
 .foot-name { color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
 .foot-links { display: flex; align-items: center; gap: 0.25rem; }
 .foot-links a {
