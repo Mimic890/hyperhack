@@ -12,9 +12,9 @@ import (
 const (
 	tocRow    = 30
 	tocPad    = 6
-	tocTrunk  = 14
-	tocRadius = 10
-	tocEndX   = 32 // indent 40 minus 8
+	tocTrunk  = 17
+	tocRadius = 8
+	tocEndX   = 37 // indent 45 minus 8
 )
 
 // tocNode is one heading of the contents tree. Children are the deeper headings

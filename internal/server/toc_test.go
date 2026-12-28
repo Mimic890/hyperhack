@@ -43,11 +43,11 @@ func TestTOCTree(t *testing.T) {
 	if h := a; h.BodyH != tocPad*2+(tocRow+tocPad*2+tocRow)+tocRow {
 		t.Errorf("a body = %d", h.BodyH)
 	}
-	// Branches: the first child of a1 centers in the first 44px row after the 6px pad.
-	if want := "M 14 11 A 10 10 0 0 0 24 21 H 32"; a.Children[0].Branch != want {
+	// Branches: the first child of a1 centers in its row after the 6px pad.
+	if want := "M 17 13 A 8 8 0 0 0 25 21 H 37"; a.Children[0].Branch != want {
 		t.Errorf("a1 branch = %q, want %q", a.Children[0].Branch, want)
 	}
-	if want := "M 14 0 V 83"; a.Trunk != want {
+	if want := "M 17 0 V 85"; a.Trunk != want {
 		t.Errorf("a trunk = %q, want %q", a.Trunk, want)
 	}
 	if got := tocTree(nil); got != nil {

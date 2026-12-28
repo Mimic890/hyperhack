@@ -6,7 +6,7 @@
 {{define "tocNode"}}{{if .Children}}<div class="branched-menu__section" data-id="{{.ID}}" data-open>
   <div class="branched-menu__head-row"><a class="branched-menu__head" href="#{{.ID}}"><span class="branched-menu__label">{{.Title}}</span></a><button type="button" class="branched-menu__chev" aria-expanded="true" aria-label="{{t "toc_section"}}"></button></div>
   <div class="branched-menu__body"><div class="branched-menu__fold"><div class="branched-menu__tree">
-    <svg class="branched-menu__lines" width="40" height="{{.BodyH}}" aria-hidden="true"><path class="branched-menu__base" d="{{.Trunk}}"/>{{range .Children}}<path class="branched-menu__base" d="{{.Branch}}"/><path class="branched-menu__reach" data-id="{{.ID}}" pathLength="1" d="{{.Reach}}"/>{{end}}</svg>
+    <svg class="branched-menu__lines" width="45" height="{{.BodyH}}" aria-hidden="true"><path class="branched-menu__base" d="{{.Trunk}}"/>{{range .Children}}<path class="branched-menu__base" d="{{.Branch}}"/><path class="branched-menu__reach" data-id="{{.ID}}" pathLength="1" d="{{.Reach}}"/>{{end}}</svg>
     {{range .Children}}{{template "tocNode" .}}{{end}}
   </div></div></div>
 </div>{{else}}<div class="branched-menu__section" data-id="{{.ID}}"><a class="branched-menu__item" href="#{{.ID}}"><span class="branched-menu__label">{{.Title}}</span></a></div>{{end}}{{end}}
