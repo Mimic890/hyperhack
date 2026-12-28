@@ -202,6 +202,27 @@
         mark();
       });
     });
+
+    // The left rail lights up around the pointer; its length is a share of the menu height.
+    article.querySelectorAll(".branched-menu").forEach((menu) => {
+      const glow = menu.querySelector(":scope > .branched-menu__glow");
+      if (!glow) return;
+      const railTop = 8;
+      const place = (e) => {
+        const mr = menu.getBoundingClientRect();
+        const railH = mr.height - railTop;
+        if (railH <= 0) return;
+        const gh = Math.round(railH * 0.35);
+        const y = Math.max(0, Math.min(railH, e.clientY - mr.top - railTop));
+        glow.style.height = gh + "px";
+        glow.style.transform = `translateY(${Math.round(Math.max(0, Math.min(railH - gh, y - gh / 2)))}px)`;
+        glow.classList.add("on");
+      };
+      menu.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "touch") place(e);
+      });
+      menu.addEventListener("pointerleave", () => glow.classList.remove("on"));
+    });
     // Only the reader's own input unpins; the link's smooth scroll fires none of these.
     for (const t of ["wheel", "touchstart", "keydown"]) {
       addEventListener(t, () => { if (pinned) { pinned = undefined; later(); } }, { passive: true });

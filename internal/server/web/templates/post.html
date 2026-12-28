@@ -2,7 +2,7 @@
 {{define "banner"}}{{with .Post}}{{if .Cover}}
 <div class="banner"><img class="cover" src="{{thumb .Cover "l"}}" srcset="{{thumb .Cover "s"}} 480w, {{thumb .Cover "m"}} 720w, {{thumb .Cover "h"}} 1080w, {{thumb .Cover "b"}} 1200w, {{thumb .Cover "l"}} 1600w" sizes="100vw" alt=""{{if .CoverW}} width="{{.CoverW}}" height="{{.CoverH}}"{{end}} fetchpriority="high" decoding="async"></div>
 {{- end}}{{end}}{{end}}
-{{define "toc"}}<div class="branched-menu"><span class="branched-menu__marker" aria-hidden="true"></span>{{range .}}{{template "tocNode" .}}{{end}}</div>{{end}}
+{{define "toc"}}<div class="branched-menu"><span class="branched-menu__marker" aria-hidden="true"></span><span class="branched-menu__glow" aria-hidden="true"></span>{{range .}}{{template "tocNode" .}}{{end}}</div>{{end}}
 {{define "tocNode"}}{{if .Children}}<div class="branched-menu__section" data-id="{{.ID}}" data-open>
   <div class="branched-menu__head-row"><a class="branched-menu__head" href="#{{.ID}}"><span class="branched-menu__label">{{.Title}}</span></a><button type="button" class="branched-menu__chev" aria-expanded="true" aria-label="{{t "toc_section"}}"></button></div>
   <div class="branched-menu__body"><div class="branched-menu__fold"><div class="branched-menu__tree">
