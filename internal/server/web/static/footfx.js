@@ -196,13 +196,16 @@ void main() {
       scramble = max(scramble, (1.0 - smoothstep(size * 0.6, size, d)) * c.w);
     }
   }
+  // Side fade inside the shader rather than a CSS mask: masking a WebGL canvas blanks it
+  // in some desktop browsers.
+  float fade = smoothstep(0.0, 0.1, vUv.x) * smoothstep(1.0, 0.9, vUv.x);
   vec2 t = clamp(shape.xy * mix(0.7, 1.0, reveal), 0.0, 1.0);
   vec4 mixed = mix(tone(t.x), tone(t.y), shape.z);
   vec3 color = encode(labToRgb(mixed.rgb));
   float alpha = mixed.a * reveal;
   float dither = (hash12(gl_FragCoord.xy + uFrame * 13.7) - 0.5) / 255.0;
-  outColor = clamp(vec4(color * alpha + dither, alpha + dither), 0.0, 1.0);
-  outAux = vec4(reveal, scramble, 0.0, 1.0);
+  outColor = clamp(vec4(color * alpha + dither, alpha + dither), 0.0, 1.0) * fade;
+  outAux = vec4(reveal, scramble, 0.0, 1.0) * fade;
 }`;
 
   const GLYPHS = `
@@ -502,7 +505,6 @@ void main() {
     return rgb;
   };
 
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const view = { width: 1, height: 1, ratio: 1 };
   const ramp = new Float32Array(MAX_COLORS * 3);
   const clickData = new Float32Array(MAX_CLICKS * 4);
@@ -515,7 +517,7 @@ void main() {
   let paletteKey = '';
   let time = 0;
   let glyphTime = 0;
-  let introClock = settings.intro && !reduce ? 0 : 1;
+  let introClock = settings.intro ? 0 : 1;
   let frameSeed = 0;
   let grainClock = 0;
   let raf = 0;
@@ -575,7 +577,7 @@ void main() {
     gl.uniform1f(u.uCount, atlas.count);
     gl.uniform1f(u.uDensity, settings.density);
     gl.uniform1f(u.uOpacity, settings.glyphOpacity);
-    gl.uniform1f(u.uFlicker, reduce ? 0 : settings.flicker);
+    gl.uniform1f(u.uFlicker, settings.flicker);
     gl.uniform1f(u.uDepth, settings.depthOfField);
     gl.uniform1f(u.uGlyphTime, glyphTime);
     gl.uniform1f(u.uSeedValue, settings.variation);
@@ -709,21 +711,17 @@ void main() {
     }
     const dt = last ? clamp((now - last) / 1000, 0.001, 0.05) : 1 / 60;
     last = now;
-    if (!reduce) {
-      time += dt * settings.speed * 0.5;
-      glyphTime += dt * Math.max(settings.speed, 0.15);
-    }
+    time += dt * settings.speed * 0.5;
+    glyphTime += dt * Math.max(settings.speed, 0.15);
     if (introClock < 1) introClock = Math.min(1, introClock + dt / INTRO_SECONDS);
     grainClock += dt;
-    if (!reduce && grainClock > 1 / 24) {
+    if (grainClock > 1 / 24) {
       grainClock = 0;
       frameSeed = (frameSeed + 1) % 97;
     }
     updateInput(dt);
     draw();
-    const busy = !reduce || introClock < 1 || clicks.length > 0 || trail.length > 0;
-    if (busy) raf = requestAnimationFrame(frame);
-    else last = 0;
+    raf = requestAnimationFrame(frame);
   };
 
   function wake() {
@@ -742,7 +740,7 @@ void main() {
 
   const onPointerMove = event => {
     locate(event);
-    if (!pointer.inside || !settings.mouseInteraction || reduce) return;
+    if (!pointer.inside || !settings.mouseInteraction) return;
     const head = trail[0];
     const gap = head ? Math.hypot(pointer.x - head.x, pointer.y - head.y) : Infinity;
     if (gap < TRAIL_STEP) return;
@@ -760,7 +758,7 @@ void main() {
 
   const onPointerDown = event => {
     locate(event);
-    if (!pointer.inside || !settings.clickEffect || reduce) return;
+    if (!pointer.inside || !settings.clickEffect) return;
     clicks.unshift({ x: pointer.x, y: pointer.y, age: 0 });
     if (clicks.length > MAX_CLICKS) clicks.pop();
     wake();
