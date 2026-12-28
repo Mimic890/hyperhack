@@ -656,6 +656,12 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 .popular .stat svg { width: 1em; height: 1em; flex: none; }
 
 .error { max-width: 520px; padding: 2rem 0; }
+/* The number is drawn by errorfx.js on this canvas; the -74px cancels the canvas side
+   padding (fuzzRange 30 + 20 + splitPad 19 + inset 5) so the digits start at the h1 edge. */
+.error-code {
+  display: block; margin: 0 0 1rem -74px; cursor: pointer;
+  font-size: clamp(4rem, 18vw, 11rem); font-weight: 900;
+}
 .error h1 { margin: 0 0 0.75rem; font-size: 2.25rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
 .error p { margin: 0 0 1.5rem; color: var(--muted); font-size: 1.0625rem; }
 .error p:last-child { margin: 0; }
