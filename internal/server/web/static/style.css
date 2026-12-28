@@ -199,6 +199,10 @@ svg.logo path { stroke: var(--bg); }
   width: 100%; max-width: calc(1180px + 2 * var(--gutter)); margin: 0 auto; padding: 1.5rem var(--gutter) var(--foot-space);
 }
 .foot > * { position: relative; z-index: 1; }
+/* Desktop: the footer row and the backlight below it are half as tall as the base size. */
+@media (min-width: 901px) {
+  .foot { --foot-space: clamp(56px, 6.3vw, 9vh); }
+}
 /* Backlight on the main page: viewport-wide on every screen (no side margin, even when
    the footer column is narrower); as tall as 2.5x the footer's bottom padding, so the
    top of the dome reaches the footer row and peeks up in the empty gap between the name
