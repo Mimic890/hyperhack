@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -168,6 +169,136 @@ process.stdout.write(JSON.stringify({ theme: root.dataset.theme || "", scheme, c
 			}
 			if got.Theme != tc.theme || got.Scheme != tc.scheme || got.Cookie != tc.cookie {
 				t.Errorf("theme = %q, scheme = %q, cookie = %q; want %q, %q, %q", got.Theme, got.Scheme, got.Cookie, tc.theme, tc.scheme, tc.cookie)
+			}
+		})
+	}
+}
+
+// TestThemeWaveDisc: WebKit takes the click-point disc and animates only transform,
+// because WebKit clips View Transition snapshots on the main thread; other engines keep
+// the View Transition snapshots when the API exists.
+func TestThemeWaveDisc(t *testing.T) {
+	const script = `const fs = require("fs");
+const src = fs.readFileSync(process.argv[1], "utf8");
+const [ua, click, hasVT, sysDark] = process.argv.slice(2);
+const listeners = {};
+Object.defineProperty(globalThis, "navigator", { value: { userAgent: ua }, configurable: true });
+const root = {
+  dataset: {},
+  hasAttribute: () => false,
+  classList: { add() {}, remove() {} },
+  style: { setProperty() {}, removeProperty() {} },
+};
+let scheme = "light dark";
+let transitions = 0;
+const created = [];
+const doc = {
+  documentElement: root,
+  readyState: "complete",
+  cookie: "",
+  querySelector(sel) {
+    if (sel === 'meta[name="color-scheme"]') return { setAttribute(k, v) { scheme = v; } };
+    if (sel === 'button[name="theme"]') return btn;
+    return null;
+  },
+  createElement() {
+    const el = {
+      style: { setProperty() {} },
+      setAttribute() {},
+      className: "",
+      remove() {},
+      animate(frames, opts) {
+        el.frames = frames;
+        el.opts = opts;
+        return { finished: Promise.resolve() };
+      },
+    };
+    created.push(el);
+    return el;
+  },
+  body: { append() {} },
+  addEventListener() {},
+};
+if (hasVT === "hasvt") doc.startViewTransition = (cb) => { transitions++; cb(); return { finished: Promise.resolve() }; };
+globalThis.document = doc;
+const other = { offsetParent: null, focus() {} };
+const btn = {
+  value: click,
+  getBoundingClientRect: () => ({ left: 100, top: 10, width: 44, height: 44 }),
+  closest(sel) { return sel === 'button[name="theme"]' ? btn : sel === "form" ? form : null; },
+};
+const form = {
+  addEventListener(type, fn) { listeners["form-" + type] = fn; },
+  querySelector(sel) { return sel === ".to-light" || sel === ".to-dark" ? other : null; },
+};
+globalThis.innerWidth = 390;
+globalThis.innerHeight = 844;
+globalThis.location = { protocol: "https:" };
+globalThis.addEventListener = () => {};
+globalThis.matchMedia = () => ({ matches: sysDark === "dark" });
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", backgroundColor: "#0a0a0a" });
+(0, eval)(src);
+listeners["form-click"]({
+  target: btn, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false,
+  detail: 1, clientX: 120, clientY: 30, preventDefault() {},
+});
+setTimeout(() => {
+  const el = created[0];
+  process.stdout.write(JSON.stringify({
+    transitions,
+    created: created.length,
+    cls: el ? el.className : "",
+    width: el ? el.style.width : "",
+    frames: el && el.frames ? el.frames.map((f) => Object.keys(f).sort().join(",") + ":" + (f.transform || "")) : [],
+    duration: el && el.opts ? el.opts.duration : 0,
+    theme: root.dataset.theme || "",
+  }));
+}, 20);`
+	for _, tc := range []struct {
+		name, ua, click, hasVT, sysDark string
+		disc, transitions               int
+		theme, first                    string
+	}{
+		{"iphone safari takes the disc even with view transitions",
+			"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1",
+			"dark", "hasvt", "light", 1, 0, "dark", "transform:scale(0)"},
+		{"ios chrome is webkit too and shrinks the dark disc back",
+			"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/142.0.0.0 Mobile/15E148 Safari/604.1",
+			"light", "hasvt", "dark", 1, 0, "light", "transform:scale(1."},
+		{"chrome keeps view transitions",
+			"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+			"dark", "hasvt", "light", 0, 1, "dark", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := runNode(t, script, "theme.js", tc.ua, tc.click, tc.hasVT, tc.sysDark)
+			var got struct {
+				Transitions int
+				Created     int
+				Cls         string
+				Width       string
+				Frames      []string
+				Duration    int
+				Theme       string
+			}
+			if err := json.Unmarshal(out, &got); err != nil {
+				t.Fatalf("output %s: %v", out, err)
+			}
+			if got.Created != tc.disc || got.Transitions != tc.transitions {
+				t.Errorf("disc = %d, transitions = %d; want %d, %d", got.Created, got.Transitions, tc.disc, tc.transitions)
+			}
+			if tc.disc == 1 {
+				if got.Cls != "theme-wave" || got.Width != "930px" {
+					t.Errorf("disc class = %q, width = %q", got.Cls, got.Width)
+				}
+				if len(got.Frames) != 2 || !strings.HasPrefix(got.Frames[0], tc.first) || !strings.HasPrefix(got.Frames[1], "transform:scale(") {
+					t.Errorf("disc frames = %v", got.Frames)
+				}
+				if got.Duration != 480 {
+					t.Errorf("disc duration = %d", got.Duration)
+				}
+			}
+			if got.Theme != tc.theme {
+				t.Errorf("theme = %q, want %q", got.Theme, tc.theme)
 			}
 		})
 	}
