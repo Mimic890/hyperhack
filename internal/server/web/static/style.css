@@ -711,11 +711,23 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .nav-bar { animation: nav-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) both; }
   @keyframes nav-progress { from { transform: scaleX(0.08); } to { transform: scaleX(0.9); } }
 
-  /* Search palette. */
-  .palette[open] { animation: palette-in 160ms var(--ease-out); }
-  .palette[open]::backdrop { animation: fade-in 120ms var(--ease-out); }
-  @keyframes palette-in { from { opacity: 0; transform: scale(0.98); } }
-  @keyframes fade-in { from { opacity: 0; } }
+  /* Search palette: a short fade and scale, into and out of the top layer. */
+  .palette {
+    opacity: 0; transform: scale(0.98);
+    transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out), display 160ms, overlay 160ms;
+    transition-behavior: allow-discrete;
+  }
+  .palette[open] { opacity: 1; transform: none; }
+  .palette::backdrop {
+    opacity: 0;
+    transition: opacity 120ms var(--ease-out), display 120ms, overlay 120ms;
+    transition-behavior: allow-discrete;
+  }
+  .palette[open]::backdrop { opacity: 1; }
+  @starting-style {
+    .palette[open] { opacity: 0; transform: scale(0.98); }
+    .palette[open]::backdrop { opacity: 0; }
+  }
 
   /* Like and dislike. */
   @media (hover: hover) and (pointer: fine) {
@@ -725,8 +737,14 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
   .vote .n.changed { animation: count-up 160ms var(--ease-out); }
   @keyframes count-up { from { opacity: 0; transform: translateY(0.6em); } }
 
-  /* Language menu. */
-  .lang-menu:popover-open { animation: fade-in 120ms var(--ease-out); }
+  /* Language menu: fades in and out of the top layer. */
+  .lang-menu {
+    opacity: 0;
+    transition: opacity 120ms var(--ease-out), display 120ms, overlay 120ms;
+    transition-behavior: allow-discrete;
+  }
+  .lang-menu:popover-open { opacity: 1; }
+  @starting-style { .lang-menu:popover-open { opacity: 0; } }
 
 }
 

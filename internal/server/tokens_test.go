@@ -190,7 +190,7 @@ func TestMotionGated(t *testing.T) {
 		}
 	}
 	// Timings from the SPEC.
-	for _, want := range []string{"palette-in 160ms", "fade-in 120ms", "scale(0.98)", "scale(0.94)", "animation-timeline: scroll(root)", "@supports (animation-timeline: scroll())"} {
+	for _, want := range []string{"160ms var(--ease-out)", "120ms var(--ease-out)", "scale(0.98)", "scale(0.94)", "transition-behavior: allow-discrete", "animation-timeline: scroll(root)", "@supports (animation-timeline: scroll())"} {
 		if !strings.Contains(block, want) {
 			t.Errorf("missing %q", want)
 		}
