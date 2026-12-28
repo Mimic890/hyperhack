@@ -335,16 +335,12 @@ func TestTopBarSearch(t *testing.T) {
 
 func TestFooterBacklight(t *testing.T) {
 	s := newSite(t, testConfig(), testIndex(1))
-	home := s.get("/").Body.String()
-	mustContain(t, home, `<footer class="foot" lang="en"><canvas class="foot-fx" aria-hidden="true"></canvas>`, `src="/static/footfx.js?v=`)
 	if rec := s.get("/static/footfx.js"); rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/javascript") {
 		t.Errorf("footfx.js = %d %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
-	for _, path := range []string{"/posts/post-a", "/search", "/nope"} {
+	for _, path := range []string{"/", "/posts/post-a", "/search", "/nope"} {
 		body := s.get(path).Body.String()
-		if strings.Contains(body, "foot-fx") || strings.Contains(body, "footfx.js") {
-			t.Errorf("%s carries the footer backlight", path)
-		}
+		mustContain(t, body, `<canvas class="foot-fx" aria-hidden="true"></canvas>`, `src="/static/footfx.js?v=`)
 	}
 }
 
@@ -580,10 +576,12 @@ func TestStatic(t *testing.T) {
 		t.Fatalf("css = %d %v", rec.Code, rec.Header())
 	}
 	css := rec.Body.String()
-	mustContain(t, css, `:root[data-theme="dark"] .chroma .k {`, `:root:not([data-theme="light"]) .chroma .k {`,
-		`:root[data-theme="light"] .chroma .k {`, "@font-face")
-	if strings.Contains(css, ".bg {") {
+	mustContain(t, css, ".chroma .k", "light-dark(", "@font-face", "calc(1180px + 2 * var(--gutter))")
+	if strings.Contains(css, ".chroma .bg") || strings.Contains(css, ".bg{") {
 		t.Error("chroma .bg rule not dropped")
+	}
+	if strings.Contains(css, "/*") {
+		t.Error("served css still has comments")
 	}
 	if rec := s.get("/static/fonts/onest-latin-wght-normal.woff2"); rec.Code != 200 || rec.Body.Len() < 10000 {
 		t.Errorf("font = %d, %d bytes", rec.Code, rec.Body.Len())
