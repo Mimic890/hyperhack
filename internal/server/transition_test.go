@@ -56,10 +56,12 @@ cb([
   { isIntersecting: false, target: els[1] },
   { isIntersecting: true, target: els[2] },
 ]);
+cb([{ isIntersecting: true, target: els[1] }]);
 process.stdout.write(JSON.stringify({
   root: [...root.set],
   delays: els.map((e) => e.style.animationDelay || ""),
   shown: els.map((e) => e.set.has("in")),
+  settled: els.map((e) => e.set.has("settled")),
   observed: observed.map((e) => els.indexOf(e)),
 }));`
 	out, err := exec.Command(node, "-e", script, scriptFile).Output()
@@ -70,6 +72,7 @@ process.stdout.write(JSON.stringify({
 		Root     []string
 		Delays   []string
 		Shown    []bool
+		Settled  []bool
 		Observed []int
 	}
 	if err := json.Unmarshal(out, &got); err != nil {
@@ -78,17 +81,22 @@ process.stdout.write(JSON.stringify({
 	if len(got.Root) != 1 || got.Root[0] != "rv" {
 		t.Errorf("root classes = %v, want [rv]", got.Root)
 	}
-	for i, want := range []string{"0ms", "", "50ms"} {
+	for i, want := range []string{"0ms", "0ms", "50ms"} {
 		if got.Delays[i] != want {
 			t.Errorf("delay[%d] = %q, want %q", i, got.Delays[i], want)
 		}
 	}
-	for i, want := range []bool{true, false, true} {
+	for i, want := range []bool{true, true, true} {
 		if got.Shown[i] != want {
 			t.Errorf("shown[%d] = %v, want %v", i, got.Shown[i], want)
 		}
 	}
-	if len(got.Observed) != 1 || got.Observed[0] != 1 {
-		t.Errorf("still observed = %v, want [1]", got.Observed)
+	for i, want := range []bool{true, false, true} {
+		if got.Settled[i] != want {
+			t.Errorf("settled[%d] = %v, want %v", i, got.Settled[i], want)
+		}
+	}
+	if len(got.Observed) != 0 {
+		t.Errorf("still observed = %v, want []", got.Observed)
 	}
 }
