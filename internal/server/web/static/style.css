@@ -749,27 +749,17 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 .press { transform: scale(0.96); }
 /* Tick grow follows the pointer; neighbours ease with it. */
 .toc-tick::before { transition: width 240ms var(--ease-out), height 240ms var(--ease-out), background-color 180ms ease, opacity 180ms ease; }
-/* Language switch: prefs.js swaps the changed text for these spans and they unfold
-   from the top edge like FoldText (paper style, 92deg, perspective 700px). The delay
-   comes from --fold-delay set per character. */
-.fold-run { display: contents; }
-.fold-word { display: inline-block; white-space: nowrap; }
-.fold-seg { display: inline-block; perspective: 700px; vertical-align: baseline; }
-.fold-piece {
-  --fold-shade: linear-gradient(180deg, rgba(0, 0, 0, .58) 0%, rgba(0, 0, 0, .22) 42%, rgba(255, 255, 255, .26) 100%);
-  position: relative; display: inline-block; backface-visibility: hidden; transform-origin: 50% 0%;
-  animation: fold-in 650ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
-  animation-delay: var(--fold-delay, 0ms);
+/* Language switch: prefs.js swaps the changed text for one span per word and these
+   blur in from above (BlurText defaults: 10px blur, 50px rise, 200ms per word).
+   The delay comes from --blur-delay. */
+.blur-run { display: contents; }
+.blur-word {
+  display: inline-block; will-change: transform, filter, opacity;
+  animation: blur-fade 700ms linear both, blur-rise 500ms cubic-bezier(0.34, 1.3, 0.64, 1) both;
+  animation-delay: var(--blur-delay, 0ms), var(--blur-delay, 0ms);
 }
-.fold-piece::after {
-  content: attr(data-c); position: absolute; inset: 0; pointer-events: none; color: transparent;
-  -webkit-text-fill-color: transparent; background-image: var(--fold-shade);
-  -webkit-background-clip: text; background-clip: text;
-  animation: fold-shade 650ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
-  animation-delay: var(--fold-delay, 0ms);
-}
-@keyframes fold-in { from { transform: rotateX(92deg); opacity: 0; } to { transform: rotateX(0deg); opacity: 1; } }
-@keyframes fold-shade { from { opacity: .55; } to { opacity: 0; } }
+@keyframes blur-fade { from { opacity: 0; filter: blur(10px); } to { opacity: 1; filter: blur(0px); } }
+@keyframes blur-rise { from { transform: translateY(-50px); } to { transform: translateY(0px); } }
 /* End interactions. */
 
 /* Contents tree: fold, marker, chevron and accent line run even with reduced

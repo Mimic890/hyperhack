@@ -1,7 +1,7 @@
 // The language form switches the page in place. It posts the choice (the lang cookie
 // is HttpOnly), fetches the same page in the new language and swaps the text that
 // differs: the live DOM has no markup for translations, so the fetched page is the
-// source. Changed text unfolds character by character like FoldText (paper, top hinge).
+// source. Changed text blurs in from above word by word like BlurText.
 // Without JS the form still posts to /prefs and the page reloads.
 (() => {
   const form = document.querySelector('form.prefs button[name="lang"]')?.closest("form");
@@ -15,63 +15,54 @@
   const SKIP = ".prose, .palette-list, .palette-chips";
   // Nodes scripts add on top of the server markup; the fetched page does not have them.
   const EXTRA = ".copy, .to-top, .wide-toggle, .nav-bar, .theme-wave";
-  const FOLD_MS = 650;
-  const STAGGER_MS = 45;
+  const BLUR_MS = 700;
+  const STAGGER_MS = 200;
   const STAGGER_CAP_MS = 900;
 
-  let runs = []; // text replaced by a fold; restored when the fold ends or before the next swap
+  let runs = []; // text replaced by a blur run; restored when it ends or before the next swap
 
-  const unfold = (rec) => {
+  const restoreRun = (rec) => {
     clearTimeout(rec.timer);
     if (rec.run.parentNode) rec.run.parentNode.replaceChild(document.createTextNode(rec.text), rec.run);
     runs = runs.filter((r) => r !== rec);
   };
 
-  const fold = (node, text) => {
+  const blurIn = (node, text) => {
     const parent = node.parentNode;
     if (!parent || !text.trim()) {
       node.nodeValue = text;
       return;
     }
-    const count = [...text].filter((c) => !/\s/.test(c)).length;
+    const parts = text.split(/(\s+)/).filter(Boolean);
+    const count = parts.filter((p) => !/^\s+$/.test(p)).length;
     const step = count > 1 ? Math.min(STAGGER_MS, STAGGER_CAP_MS / (count - 1)) : 0;
     const run = document.createElement("span");
-    run.className = "fold-run";
+    run.className = "blur-run";
     let i = 0;
-    for (const part of text.split(/(\s+)/)) {
-      if (!part) continue;
+    for (const part of parts) {
       if (/^\s+$/.test(part)) {
         run.append(part);
         continue;
       }
       const word = document.createElement("span");
-      word.className = "fold-word";
-      for (const ch of part) {
-        const seg = document.createElement("span");
-        seg.className = "fold-seg";
-        const piece = document.createElement("span");
-        piece.className = "fold-piece";
-        piece.setAttribute("data-c", ch);
-        piece.style.setProperty("--fold-delay", Math.round(i * step) + "ms");
-        piece.append(ch);
-        seg.append(piece);
-        word.append(seg);
-        i++;
-      }
+      word.className = "blur-word";
+      word.style.setProperty("--blur-delay", Math.round(i * step) + "ms");
+      word.append(part);
       run.append(word);
+      i++;
     }
     parent.replaceChild(run, node);
     const rec = { run, text, timer: 0 };
-    rec.timer = setTimeout(() => unfold(rec), FOLD_MS + Math.round(Math.max(0, i - 1) * step) + 100);
+    rec.timer = setTimeout(() => restoreRun(rec), BLUR_MS + Math.round(Math.max(0, i - 1) * step) + 100);
     runs.push(rec);
   };
 
   // sync walks the live node and the fresh one together: text that differs is swapped
-  // with the fold, translated attributes are updated. The trees match except for the
+  // with a blur run, translated attributes are updated. The trees match except for the
   // script-made nodes, which are skipped on the live side.
   const sync = (a, b) => {
     if (a.nodeType === 3) {
-      if (a.nodeValue !== b.nodeValue) fold(a, b.nodeValue);
+      if (a.nodeValue !== b.nodeValue) blurIn(a, b.nodeValue);
       return;
     }
     if (a.nodeType !== 1 || a.tagName !== b.tagName) return;
@@ -127,7 +118,7 @@
 
   const apply = (doc, lang) => {
     if (!doc.body) return;
-    for (const rec of [...runs]) unfold(rec);
+    for (const rec of [...runs]) restoreRun(rec);
     document.title = doc.title;
     if (doc.documentElement.lang) document.documentElement.lang = doc.documentElement.lang;
     sync(document.body, doc.body);

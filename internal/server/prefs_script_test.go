@@ -95,8 +95,8 @@ body.append(label, read, extra, prose);
 
 const flabel = new El("p");
 flabel.className = "label";
-flabel.setAttribute("title", "Настройки");
-flabel.append("Настройки");
+flabel.setAttribute("title", "Новый раздел");
+flabel.append("Новый раздел");
 const fread = new El("span");
 fread.className = "read";
 fread.append("3 min read");
@@ -198,7 +198,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   }
   await new Promise((r) => setTimeout(r, 30));
   const run = label.childNodes.length === 1 && label.childNodes[0].nodeType === 1 ? label.childNodes[0] : null;
-  const pieces = run ? run.querySelectorAll(".fold-piece") : [];
+  const pieces = run ? run.querySelectorAll(".blur-word") : [];
   process.stdout.write(JSON.stringify({
     immediate,
     calls: fetchCalls,
@@ -210,9 +210,9 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
     htmlLang: html.lang,
     labelText: label.textContent,
     labelTitle: label.getAttribute("title"),
-    labelFolded: !!(run && run.className === "fold-run"),
+    labelRun: !!(run && run.className === "blur-run"),
     labelPieces: pieces.length,
-    lastDelay: pieces.length ? pieces[pieces.length - 1].style.props["--fold-delay"] : "",
+    delays: pieces.map((p) => p.style.props["--blur-delay"]).join(","),
     readChildren: read.childNodes.length,
     readText: read.textContent,
     proseText: prose.textContent,
@@ -240,9 +240,9 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 		HTMLLang      string
 		LabelText     string
 		LabelTitle    string
-		LabelFolded   bool
+		LabelRun      bool
 		LabelPieces   int
-		LastDelay     string
+		Delays        string
 		ReadChildren  int
 		ReadText      string
 		ProseText     string
@@ -286,7 +286,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 				t.Fatalf("calls = %d, want %d", len(got.Calls), wantCalls)
 			}
 			if !tc.swaps {
-				if got.Title != "Old title" || got.HTMLLang != "en" || got.LabelText != "Settings" || got.LabelTitle != "Settings" || got.LabelFolded {
+				if got.Title != "Old title" || got.HTMLLang != "en" || got.LabelText != "Settings" || got.LabelTitle != "Settings" || got.LabelRun {
 					t.Errorf("page changed on failure: %+v", got)
 				}
 				if got.AriaCurrent != "en:true,ru:false" {
@@ -298,11 +298,11 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 			if page.URL != "https://example.com/posts/a" || page.Credentials != "same-origin" || page.Cache != "no-store" || page.Method != "" {
 				t.Errorf("page fetch = %+v", page)
 			}
-			if got.Title != "Настройки" || got.HTMLLang != "ru" || got.LabelText != "Настройки" || got.LabelTitle != "Настройки" {
+			if got.Title != "Настройки" || got.HTMLLang != "ru" || got.LabelText != "Новый раздел" || got.LabelTitle != "Новый раздел" {
 				t.Errorf("page not swapped: %+v", got)
 			}
-			if !got.LabelFolded || got.LabelPieces != 9 || got.LastDelay != "360ms" {
-				t.Errorf("fold = %v pieces %d last delay %q, want 9 pieces and 360ms", got.LabelFolded, got.LabelPieces, got.LastDelay)
+			if !got.LabelRun || got.LabelPieces != 2 || got.Delays != "0ms,200ms" {
+				t.Errorf("blur = %v words %d delays %q, want 2 words at 0ms,200ms", got.LabelRun, got.LabelPieces, got.Delays)
 			}
 			if got.ReadChildren != 1 || got.ReadText != "3 min read" || got.ProseText != "Old body" || got.ExtraText != "" {
 				t.Errorf("unchanged nodes touched: %+v", got)
