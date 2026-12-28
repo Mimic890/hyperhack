@@ -208,7 +208,10 @@
     });
   }
   // On a phone the palette fills the screen, so the backdrop is not reachable: a visible Close.
-  dialog.querySelector(".palette-close")?.addEventListener("click", () => dialog.close());
+  // It uses the Invoker Commands API; browsers without it get this fallback.
+  if (!("commandForElement" in HTMLButtonElement.prototype)) {
+    dialog.querySelector(".palette-close")?.addEventListener("click", () => dialog.close());
+  }
   dialog.addEventListener("close", live.stop);
 
   addEventListener("keydown", (e) => {
