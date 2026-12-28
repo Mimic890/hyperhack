@@ -84,6 +84,7 @@
 {{block "main" .}}{{end}}
 </main>
 <footer class="foot" lang="{{.Lang}}">
+  {{- if .FooterFX}}<canvas class="foot-fx" aria-hidden="true"></canvas>{{- end}}
   <span class="foot-name">{{.Site.Name}}</span>
   <nav class="foot-links" aria-label="{{t "links"}}">
     {{- with .Site.Links.Telegram}}<a href="{{.}}" rel="noopener noreferrer me" title="{{t "telegram"}}" aria-label="{{t "telegram"}}">{{template "icon-telegram"}}</a>{{end}}
