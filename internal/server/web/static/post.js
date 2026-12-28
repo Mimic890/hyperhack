@@ -483,7 +483,21 @@
     const sizes = on ? "90vw" : "(max-width: 640px) calc(100vw - 32px), (max-width: 1244px) calc(100vw - 64px), 1180px";
     article.querySelectorAll(".prose img[sizes]").forEach((img) => (img.sizes = sizes));
   };
-  wideToggle.addEventListener("click", () => setWide(!article.classList.contains("wide")));
+  // Width: auto cannot transition, so the old and new column widths are read in pixels
+  // and the article eases between them: the text reflows live as the column opens.
+  let wideAnim;
+  const toggleWide = (on) => {
+    const snap = () => {
+      const cs = getComputedStyle(article);
+      return { width: cs.width, marginLeft: cs.marginLeft, marginRight: cs.marginRight };
+    };
+    const from = snap();
+    wideAnim?.cancel();
+    setWide(on);
+    const to = snap();
+    wideAnim = article.animate([from, to], { duration: 420, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)" });
+  };
+  wideToggle.addEventListener("click", () => toggleWide(!article.classList.contains("wide")));
   setWide(false);
   article.after(wideToggle);
 
