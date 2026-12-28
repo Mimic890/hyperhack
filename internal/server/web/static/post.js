@@ -116,6 +116,7 @@
     const clearAccent = () => {
       article.querySelectorAll(".branched-menu__reach[data-on]").forEach((p) => p.removeAttribute("data-on"));
       article.querySelectorAll(".branched-menu__marker.on").forEach((m) => m.classList.remove("on"));
+      article.querySelectorAll(".branched-menu").forEach((m) => m.style.removeProperty("--bm-active"));
     };
     const mark = () => {
       queued = false;
@@ -139,6 +140,14 @@
         }
       });
       for (const a of current) {
+        const menu = a.closest(".branched-menu");
+        if (menu) {
+          const mr = menu.getBoundingClientRect(), ar = a.getBoundingClientRect();
+          if (mr.height > 8) {
+            const y = ar.top + ar.height / 2 - mr.top - 8;
+            menu.style.setProperty("--bm-active", Math.max(0, Math.min(100, (y / (mr.height - 8)) * 100)).toFixed(1) + "%");
+          }
+        }
         let node = a.closest(".branched-menu__section");
         let top = null;
         while (node) {
@@ -157,7 +166,6 @@
         const own = direct && a.parentElement === top && a.classList.contains("branched-menu__item");
         const ownHead = direct && a.parentElement?.classList.contains("branched-menu__head-row");
         if (top && (top.hasAttribute("data-open") || own || ownHead)) {
-          const menu = top.closest(".branched-menu");
           const marker = menu?.querySelector(":scope > .branched-menu__marker");
           const row = own ? a : top.querySelector(":scope > .branched-menu__head-row");
           if (menu && marker && row) {
@@ -284,6 +292,8 @@
       };
       toggle.addEventListener("click", () => {
         sheet.showModal();
+        active = null;
+        mark();
         toggle.setAttribute("aria-expanded", "true");
       });
       sheet.addEventListener("cancel", () => toggle.setAttribute("aria-expanded", "false"));
