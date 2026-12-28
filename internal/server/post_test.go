@@ -75,12 +75,12 @@ func TestPostLayout(t *testing.T) {
 		}
 		mustContain(t, body,
 			`<div class="toc-node toc-sec" data-id="one-two" data-open>`,
-			`<a class="toc-head" href="#one-two" title="One &amp; two"><span>One &amp; two</span></a>`,
+			`<a class="toc-head" href="#one-two"><span>One &amp; two</span></a>`,
 			`<button type="button" class="toc-chev" aria-expanded="true" aria-label="Contents section">`,
 			`<path class="toc-reach" data-id="sub" pathLength="1"`,
 			`<div class="toc-node toc-sec" data-id="sub" data-open>`,
-			`<a class="toc-head" href="#sub" title="Sub"><span>Sub</span></a>`,
-			`<div class="toc-node" data-id="deep"><a class="toc-item" href="#deep" title="Deep"><span>Deep</span></a></div>`,
+			`<a class="toc-head" href="#sub"><span>Sub</span></a>`,
+			`<div class="toc-node" data-id="deep"><a class="toc-item" href="#deep"><span>Deep</span></a></div>`,
 		)
 		mustContain(t, body, `data-copy="Copy"`, `data-copied="Copied"`, `data-link-copied="Link copied"`)
 		// The Copy buttons are added by the script.

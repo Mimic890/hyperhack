@@ -4,12 +4,12 @@
 {{- end}}{{end}}{{end}}
 {{define "toc"}}<div class="toc-branch"><span class="toc-marker" aria-hidden="true"></span>{{range .}}{{template "tocNode" .}}{{end}}</div>{{end}}
 {{define "tocNode"}}{{if .Children}}<div class="toc-node toc-sec" data-id="{{.ID}}" data-open>
-  <div class="toc-row"><a class="toc-head" href="#{{.ID}}" title="{{.Title}}"><span>{{.Title}}</span></a><button type="button" class="toc-chev" aria-expanded="true" aria-label="{{t "toc_section"}}"></button></div>
+  <div class="toc-row"><a class="toc-head" href="#{{.ID}}"><span>{{.Title}}</span></a><button type="button" class="toc-chev" aria-expanded="true" aria-label="{{t "toc_section"}}"></button></div>
   <div class="toc-body"><div class="toc-fold"><div class="toc-kids">
     <svg class="toc-lines" width="40" height="{{.BodyH}}" aria-hidden="true"><path class="toc-base" d="{{.Trunk}}"/>{{range .Children}}<path class="toc-base" d="{{.Branch}}"/><path class="toc-reach" data-id="{{.ID}}" pathLength="1" d="{{.Reach}}"/>{{end}}</svg>
     {{range .Children}}{{template "tocNode" .}}{{end}}
   </div></div></div>
-</div>{{else}}<div class="toc-node" data-id="{{.ID}}"><a class="toc-item" href="#{{.ID}}" title="{{.Title}}"><span>{{.Title}}</span></a></div>{{end}}{{end}}
+</div>{{else}}<div class="toc-node" data-id="{{.ID}}"><a class="toc-item" href="#{{.ID}}"><span>{{.Title}}</span></a></div>{{end}}{{end}}
 {{define "main"}}
 {{- $d := .}}
 {{- with .Post}}
