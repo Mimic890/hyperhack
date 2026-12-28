@@ -106,12 +106,18 @@
   // contents link puts it. At the end of the page the last visible heading wins, since
   // short sections there never reach the top. A clicked item stays active until the
   // reader scrolls: a short section would otherwise hand it to the next heading.
-  // An item for h3 or h4 also marks its parent h2.
+  // The accent line is drawn through the parent sections to the active row, and the
+  // marker moves to its top-level row.
   const heads = [...article.querySelectorAll(".prose h2[id], .prose h3[id], .prose h4[id]")];
   const items = article.querySelectorAll(".toc a");
   const ticks = article.querySelectorAll(".toc-tick");
   if (items.length) {
     let active, pinned, queued;
+    const clearAccent = () => {
+      article.querySelectorAll(".toc-reach[data-on]").forEach((p) => p.removeAttribute("data-on"));
+      article.querySelectorAll(".toc-node.parent").forEach((n) => n.classList.remove("parent"));
+      article.querySelectorAll(".toc-marker.on").forEach((m) => m.classList.remove("on"));
+    };
     const mark = () => {
       queued = false;
       const top = (document.querySelector(".topbar")?.offsetHeight || 0) + 32;
@@ -122,16 +128,38 @@
       if (cur === active) return;
       active = cur;
       const href = cur ? "#" + cur.id : "";
+      clearAccent();
+      const current = [];
       items.forEach((a) => {
         const on = a.getAttribute("href") === href;
-        if (on) a.setAttribute("aria-current", "location");
-        else a.removeAttribute("aria-current");
-        a.classList.remove("parent");
-        if (!on) return;
-        let li = a.parentElement;
-        while (li && !li.classList.contains("l2")) li = li.previousElementSibling;
-        li?.firstElementChild.classList.add("parent");
+        if (on) {
+          a.setAttribute("aria-current", "location");
+          current.push(a);
+        } else {
+          a.removeAttribute("aria-current");
+        }
       });
+      for (const a of current) {
+        let node = a.closest(".toc-node");
+        while (node) {
+          article.querySelectorAll(".toc-reach").forEach((p) => {
+            if (p.dataset.id === node.dataset.id) p.setAttribute("data-on", "");
+          });
+          const parent = node.parentElement?.closest(".toc-node");
+          if (parent) parent.classList.add("parent");
+          else {
+            const br = node.closest(".toc-branch");
+            const marker = br?.querySelector(":scope > .toc-marker");
+            const row = node.querySelector(":scope > .toc-row > .toc-head") || node.querySelector(":scope > .toc-item");
+            if (br && marker && row) {
+              const rr = row.getBoundingClientRect(), brr = br.getBoundingClientRect();
+              marker.style.top = Math.round(rr.top + rr.height / 2 - brr.top - 8) + "px";
+              marker.classList.add("on");
+            }
+          }
+          node = parent;
+        }
+      }
       ticks.forEach((t) => {
         if (cur && t.getAttribute("href") === href) t.setAttribute("aria-current", "location");
         else t.removeAttribute("aria-current");
@@ -149,6 +177,24 @@
         mark();
       }),
     );
+    // Sections fold with the chevron; the marker and the accent line follow the new layout.
+    article.querySelectorAll(".toc-chev").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sec = btn.closest(".toc-sec");
+        if (!sec) return;
+        const open = sec.toggleAttribute("data-open");
+        btn.setAttribute("aria-expanded", String(open));
+        active = null;
+        mark();
+      });
+    });
+    article.querySelectorAll(".toc-body").forEach((body) => {
+      body.addEventListener("transitionend", (e) => {
+        if (e.target !== body || e.propertyName !== "grid-template-rows") return;
+        active = null;
+        mark();
+      });
+    });
     // Only the reader's own input unpins; the link's smooth scroll fires none of these.
     for (const t of ["wheel", "touchstart", "keydown"]) {
       addEventListener(t, () => { if (pinned) { pinned = undefined; later(); } }, { passive: true });

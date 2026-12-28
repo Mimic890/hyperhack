@@ -385,14 +385,40 @@ html.at-end .to-top, html.at-end .wide-toggle { opacity: 0; visibility: hidden; 
 @media (max-width: 999px) { .to-top { bottom: 24px; } }
 @media (max-width: 640px) { .to-top { right: 16px; } }
 
-/* Contents: a sticky column from 1000px, <details> above the text below it. */
-.toc ul { margin: 0; padding: 0; list-style: none; }
-.toc a { display: flex; align-items: center; padding: 0.3rem 0 0.3rem 14px; border-left: 2px solid var(--line); color: var(--muted); font-size: 0.875rem; line-height: 1.4; text-decoration: none; }
-.toc .l3 a { padding-left: 30px; }
-.toc .l4 a { padding-left: 46px; font-size: 0.8125rem; }
-.toc a.parent { color: var(--text); }
-.toc a:focus-visible { outline-offset: -2px; }
-.toc a[aria-current] { border-left-color: var(--uv); color: var(--text); font-weight: 600; }
+/* Contents: a branched tree; sections fold, the accent line follows the active item. */
+.toc-branch { position: relative; padding-left: 14px; color: var(--text); font-size: 0.875rem; line-height: 1.2; letter-spacing: -0.015em; }
+.toc-branch::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 0; width: 2px; border-radius: 1px; background: linear-gradient(to bottom, color-mix(in srgb, var(--muted) 45%, transparent) 66%, transparent); }
+.toc-marker { position: absolute; left: 0; top: 0; width: 2px; height: 16px; border-radius: 1px; background: var(--uv); opacity: 0; }
+.toc-marker.on { opacity: 1; }
+.toc-node { display: flex; flex-direction: column; }
+.toc-row { display: flex; align-items: center; height: 44px; }
+.toc-head, .toc-item { position: relative; display: flex; align-items: center; height: 44px; min-width: 0; color: var(--muted); text-decoration: none; }
+.toc-head { flex: 1; font-size: 0.9375rem; font-weight: 500; }
+.toc-head > span, .toc-item > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toc-node.parent > .toc-row .toc-head, .toc-head[aria-current] { color: var(--text); }
+.toc-item { width: 100%; padding: 0 8px 0 48px; box-sizing: border-box; }
+.toc-item[aria-current] { color: var(--uv); font-weight: 500; }
+.toc-branch > .toc-node > .toc-item { padding-left: 0; }
+.toc-kids > .toc-sec > .toc-row { padding-left: 48px; }
+.toc-item::before { content: ""; position: absolute; inset: 1px 0 1px 40px; border-radius: 8px; background: currentColor; opacity: 0; }
+.toc-branch > .toc-node > .toc-item::before { left: 0; }
+.toc-item[aria-current]::before { opacity: 0.095; }
+.toc-chev { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-left: 2px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.toc-chev::before { content: ""; width: 12px; height: 12px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.toc-sec[data-open] > .toc-row .toc-chev::before { transform: rotate(180deg); }
+.toc-body { display: grid; grid-template-rows: 0fr; }
+.toc-sec[data-open] > .toc-body { grid-template-rows: 1fr; }
+.toc-fold { min-height: 0; overflow: hidden; }
+.toc-kids { position: relative; padding: 6px 0; }
+.toc-kids > .toc-sec > .toc-body { margin-left: 40px; }
+.toc-lines { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; opacity: 0; }
+.toc-sec[data-open] > .toc-body .toc-lines { opacity: 1; }
+.toc-base, .toc-reach { fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.toc-base { stroke: color-mix(in srgb, var(--muted) 38%, transparent); }
+.toc-reach { stroke: var(--uv); stroke-dasharray: 1; stroke-dashoffset: 1; }
+.toc-reach[data-on] { stroke-dashoffset: 0; }
+.toc a:focus-visible, .toc-chev:focus-visible { outline-offset: -1px; }
+@media (scripting: none) { .toc-chev { display: none; } }
 /* Desktop contents: a column of ticks at the right edge; the outline card opens on hover or keyboard focus. */
 .toc-rail { display: none; }
 .toc-ticks { display: flex; flex-direction: column; align-items: flex-end; gap: 0; max-height: 60vh; overflow-y: auto; scrollbar-width: none; padding: 6px 4px; }
@@ -410,7 +436,7 @@ html.at-end .to-top, html.at-end .wide-toggle { opacity: 0; visibility: hidden; 
 .toc-pop { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); padding-right: 12px; visibility: hidden; }
 .toc-rail.anchored .toc-pop { top: var(--pop-top, 0px); transform: none; }
 .toc-rail:hover .toc-pop, .toc-rail:focus-within .toc-pop { visibility: visible; }
-.toc-pop-box { position: relative; max-height: min(68vh, 520px); overflow-y: auto; min-width: 220px; max-width: 300px; padding: 0.65rem 0.75rem; border: 1px solid var(--line); border-radius: 14px; background: var(--raise); box-shadow: 0 12px 32px rgb(0 0 0 / 0.18); }
+.toc-pop-box { position: relative; max-height: min(68vh, 520px); overflow-y: auto; min-width: 250px; max-width: 340px; padding: 0.75rem 0.75rem 0.75rem 0.5rem; border: 1px solid var(--line); border-radius: 14px; background: var(--raise); box-shadow: 0 12px 32px rgb(0 0 0 / 0.18); }
 .toc-pop::after {
   content: ""; position: absolute; right: 7px; top: calc(var(--arrow-y, 50%) - 5px); width: 10px; height: 10px;
   border: 1px solid var(--line); border-left: 0; border-bottom: 0; border-radius: 0 2px 0 0; background: var(--raise); transform: rotate(45deg);
@@ -437,7 +463,7 @@ html.at-end .to-top, html.at-end .wide-toggle { opacity: 0; visibility: hidden; 
 .toc-sheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.5rem 0.5rem 1.25rem; border-bottom: 1px solid var(--line); font-weight: 600; }
 .toc-sheet-close { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer; }
 .toc-sheet-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0.75rem 1rem 1.5rem; }
-.toc-sheet-nav a { font-size: 1rem; }
+.toc-sheet-nav .toc-branch { font-size: 1rem; }
 @media (pointer: coarse) {
   .toc a { min-height: 44px; }
 }
@@ -640,7 +666,8 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 .has-hover .tools .search-field:hover { color: var(--text); border-color: var(--uv); }
 .has-hover .featured:hover, .has-hover .post-card:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgb(0 0 0 / 0.16); }
 .has-hover .tag:hover { border-color: var(--uv); background: var(--uv-soft); }
-.has-hover .toc a:hover { color: var(--text); }
+.has-hover .toc-head:hover, .has-hover .toc-item:hover { color: var(--text); }
+.has-hover .toc-item:hover::before { opacity: 0.055; }
 .has-hover .prose > h2:hover::before, .has-hover .prose > h3:hover::before { opacity: 1; }
 .has-hover .copy:hover, .has-hover .vote:hover:not(:disabled) { color: var(--text); background: var(--uv-soft); }
 .has-hover .vote:hover:not(:disabled) { border-color: var(--uv); }
@@ -684,6 +711,17 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 /* Tick grow follows the pointer; neighbours ease with it. */
 .toc-tick::before { transition: width 240ms var(--ease-out), height 240ms var(--ease-out), background-color 180ms ease, opacity 180ms ease; }
 /* End interactions. */
+
+/* Contents tree: the fold, the marker and the accent line run even with reduced
+   motion, like the other interactions. */
+.toc-head, .toc-item, .toc-chev { transition: color 200ms ease; }
+.toc-marker { transition: top 220ms var(--ease-out), opacity 150ms ease; }
+.toc-chev::before { transition: transform 200ms var(--ease-out); }
+.toc-body { transition: grid-template-rows 300ms var(--ease-out); }
+.toc-lines { transition: opacity 200ms ease; }
+.toc-sec[data-open] > .toc-body .toc-lines { transition: opacity 250ms ease 100ms; }
+.toc-reach { transition: stroke-dashoffset 400ms var(--ease-out); }
+/* End contents tree. */
 
 /* Motion. TestMotionGated keeps all of it in this block. */
 @media (prefers-reduced-motion: no-preference) {

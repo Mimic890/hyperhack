@@ -173,6 +173,7 @@ func TestMotionGated(t *testing.T) {
 	for _, pair := range [][2]string{
 		{"/* Theme wave:", "/* End theme wave. */"},
 		{"/* Interactions:", "/* End interactions. */"},
+		{"/* Contents tree:", "/* End contents tree. */"},
 		{"/* Page motion:", "/* End page motion. */"},
 	} {
 		if a := strings.Index(rest, pair[0]); a >= 0 {
