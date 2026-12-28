@@ -199,9 +199,14 @@
       dialog.close();
     }
   });
-  dialog.addEventListener("click", (e) => {
-    if (e.target === dialog) dialog.close(); // the backdrop
-  });
+  // closedby="any" closes the dialog on a backdrop click; older browsers keep this fallback.
+  // Test the pointer, not the target: a click on the dialog's own padding targets the dialog.
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    dialog.addEventListener("click", (e) => {
+      const r = dialog.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+    });
+  }
   // On a phone the palette fills the screen, so the backdrop is not reachable: a visible Close.
   dialog.querySelector(".palette-close")?.addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", live.stop);

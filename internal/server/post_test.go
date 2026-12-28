@@ -65,7 +65,7 @@ func TestPostLayout(t *testing.T) {
 			`<a class="toc-tick l3" href="#sub" aria-label="Sub" title="Sub"></a>`,
 			`<a class="toc-tick l4" href="#deep" aria-label="Deep" title="Deep"></a>`,
 			`<nav class="toc-pop" aria-label="Contents">`,
-			`<dialog class="toc-sheet" id="toc-sheet" lang="en" aria-label="Contents">`,
+			`<dialog class="toc-sheet" id="toc-sheet" closedby="any" lang="en" aria-label="Contents">`,
 			`<button type="button" class="toc-sheet-close" aria-label="Close" title="Close">`,
 			`<nav class="toc toc-sheet-nav" aria-label="Contents">`,
 		)

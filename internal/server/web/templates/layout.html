@@ -92,7 +92,7 @@
     <a href="/rss.xml" title="{{t "rss"}}" aria-label="{{t "rss"}}">{{template "icon-rss"}}</a>
   </nav>
 </footer>
-<dialog class="palette" id="palette" lang="{{.Lang}}" aria-label="{{t "search"}}">
+<dialog class="palette" id="palette" closedby="any" lang="{{.Lang}}" aria-label="{{t "search"}}">
   <form action="/search" method="get" role="search">
     {{template "searchicon"}}
     <input type="search" name="q" maxlength="200" placeholder="{{t "search_placeholder"}}" autocomplete="off" role="combobox" aria-label="{{t "search"}}" aria-autocomplete="list" aria-controls="palette-list" aria-expanded="false">

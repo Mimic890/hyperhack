@@ -329,7 +329,7 @@ func TestPaletteOnEveryPage(t *testing.T) {
 	s := seoSite(t)
 	for _, path := range []string{"/", "/posts/zametka", "/search", "/tags/go", "/nope"} {
 		body := s.get(path).Body.String()
-		mustContain(t, body, `<dialog class="palette" id="palette"`, `<script src="/static/search.js?v=`,
+		mustContain(t, body, `<dialog class="palette" id="palette" closedby="any"`, `<script src="/static/search.js?v=`,
 			`role="combobox"`, `aria-controls="palette-list"`, `id="palette-list" role="listbox"`,
 			"filters by tag", "<kbd>↑ ↓</kbd>", "<kbd>Enter</kbd>", "<kbd>Esc</kbd>",
 			`<script type="application/json" id="tag-data">[{"Name":"go","Posts":2},{"Name":"dev/tools","Posts":1},{"Name":"заметки","Posts":1}]</script>`)
