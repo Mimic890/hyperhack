@@ -33,7 +33,7 @@
   /* Footer backlight: dim edge → accent → hot core. */
   --fx-1: #ff7f35;
   --fx-2: #ee5406;
-  --fx-3: #8f2c02;
+  --fx-3: #a83a0a;
   --gutter: 32px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -53,8 +53,8 @@
     --ember: #60A5FA;
     --uv-soft: rgba(96,165,250,.18);
     --fx-1: #ff5d00;
-    --fx-2: #ff9c4a;
-    --fx-3: #fff1e0;
+    --fx-2: #ff8a2e;
+    --fx-3: #ffd9bd;
     color-scheme: dark;
   }
 }
@@ -68,8 +68,8 @@
   --ember: #60A5FA;
   --uv-soft: rgba(96,165,250,.18);
   --fx-1: #ff5d00;
-  --fx-2: #ff9c4a;
-  --fx-3: #fff1e0;
+  --fx-2: #ff8a2e;
+  --fx-3: #ffd9bd;
   color-scheme: dark;
 }
 
