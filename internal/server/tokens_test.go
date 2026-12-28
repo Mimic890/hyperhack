@@ -111,6 +111,25 @@ func TestTokenContrast(t *testing.T) {
 	}
 }
 
+func TestModalScrollContained(t *testing.T) {
+	b, err := webFS.ReadFile("web/static/style.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := string(b)
+	for _, want := range []string{
+		"dialog:modal { overscroll-behavior: contain; }",
+		"dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(css, "html:has(.toc-sheet[open])") {
+		t.Error("the page is locked through html overflow instead of dialog scroll containment")
+	}
+}
+
 func TestCSSFontsExist(t *testing.T) {
 	b, err := webFS.ReadFile("web/static/style.css")
 	if err != nil {
@@ -171,7 +190,7 @@ func TestMotionGated(t *testing.T) {
 		}
 	}
 	// Timings from the SPEC.
-	for _, want := range []string{"palette-in 160ms", "fade-in 120ms", "scale(0.98)", "scale(0.94)", "animation-timeline: scroll(root)", "@supports (animation-timeline: scroll())"} {
+	for _, want := range []string{"160ms var(--ease-out)", "120ms var(--ease-out)", "scale(0.98)", "scale(0.94)", "transition-behavior: allow-discrete", "animation-timeline: scroll(root)", "@supports (animation-timeline: scroll())"} {
 		if !strings.Contains(block, want) {
 			t.Errorf("missing %q", want)
 		}

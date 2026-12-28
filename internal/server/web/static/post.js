@@ -213,13 +213,22 @@
         toggle.setAttribute("aria-expanded", "true");
       });
       sheet.addEventListener("cancel", () => toggle.setAttribute("aria-expanded", "false"));
+      // closedby="any" closes the dialog natively without the close() helper above.
+      sheet.addEventListener("close", () => {
+        sheet.style.transform = "";
+        sheet.classList.remove("dragging");
+        toggle.setAttribute("aria-expanded", "false");
+      });
       sheet.querySelector(".toc-sheet-close")?.addEventListener("click", close);
       sheet.querySelectorAll(".toc a").forEach((a) => a.addEventListener("click", close));
-      // A ::backdrop click also targets the dialog; clicks inside its box must not close.
-      sheet.addEventListener("click", (e) => {
-        const r = sheet.getBoundingClientRect();
-        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
-      });
+      // Backdrop fallback for browsers without closedby. A ::backdrop click targets the
+      // dialog; clicks inside its box must not close.
+      if (!("closedBy" in HTMLDialogElement.prototype)) {
+        sheet.addEventListener("click", (e) => {
+          const r = sheet.getBoundingClientRect();
+          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
+        });
+      }
       // Swipe the sheet back to the right: it follows a horizontal drag and closes past
       // a third of its width (or 120px), otherwise it eases back.
       let drag = null;
