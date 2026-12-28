@@ -859,8 +859,9 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, 
 /* Page motion: content enters as the page is scrolled, even when the system asks
    for less motion, like the theme wave and the hover feedback. A block starts 100px
    lower and fades in over 500ms (power3.out); blocks that enter together are
-   staggered by 50ms. `transition.js` sets `.rv` before the first frame and `.in` as
-   each block scrolls into view, so without JavaScript nothing is hidden. */
+   staggered by 50ms. `transition.js` marks the blocks already on screen as settled
+   before it adds `.rv`, then adds `.in` as the rest scrolls into view, so the first
+   screen paints as is and without JavaScript nothing is hidden. */
 .rv main > :not(.home):not(.post):not(.in), .rv .home-main > *:not(.in), .rv .home-side > *:not(.in),
 .rv .post > .post-head:not(.in), .rv .post .votes:not(.in), .rv .post .post-nav:not(.in),
 .rv .prose > *:not(.depth):not(.in) {

@@ -1,11 +1,11 @@
 // Page content enters as it is scrolled into view: a block starts 100px lower,
-// fades in over 500ms, and blocks that come in together are 50ms apart. The hidden
-// starting state needs the `.rv` class set here, before the first frame; without
-// this script the CSS hides nothing and the page is readable as is.
+// fades in over 500ms, and blocks that come in together are 50ms apart. Blocks
+// already on screen at load stay put, so a post never assembles from separately
+// moving headings and images; `.rv` goes on only after those blocks are marked
+// settled, so nothing is hidden at first paint. Without this script nothing is hidden.
 (() => {
   if (!("IntersectionObserver" in globalThis)) return;
   const root = document.documentElement;
-  root.classList.add("rv");
 
   const selector = [
     "main > :not(.home):not(.post)",
@@ -18,19 +18,19 @@
   ].join(", ");
 
   let wave = [];
-  let intro = true;
   const settle = () => {
     for (const el of wave) el.classList.add("settled");
     wave = [];
   };
-  // The reader's first scroll ends the intro wave instead of letting it run alongside.
-  addEventListener("scroll", () => {
-    if (!intro) return;
-    intro = false;
-    settle();
-  }, { passive: true });
 
   const start = () => {
+    const rest = [];
+    for (const el of document.querySelectorAll(selector)) {
+      if (el.getBoundingClientRect().top < innerHeight) el.classList.add("in", "settled");
+      else rest.push(el);
+    }
+    root.classList.add("rv");
+
     const io = new IntersectionObserver(
       (entries) => {
         let i = 0;
@@ -46,7 +46,6 @@
         }
         if (next.length) {
           // A new wave settles the previous one: scrolling never runs two waves at once.
-          if (wave.length) intro = false;
           settle();
           wave = next;
         }
@@ -55,7 +54,7 @@
       // the page (hash link, back-to-top, find) must not leave skipped blocks hidden.
       { rootMargin: "100000px 0px 0px 0px" },
     );
-    for (const el of document.querySelectorAll(selector)) io.observe(el);
+    for (const el of rest) io.observe(el);
   };
 
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", start, { once: true });
