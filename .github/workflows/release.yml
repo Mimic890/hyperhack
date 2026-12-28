@@ -21,13 +21,29 @@ jobs:
           persist-credentials: false
       - name: Image name
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - name: Release check
+        id: ver
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          major="${v%%.*}"
+          rest="${v#*.}"
+          minor="${rest%%.*}"
+          patch="${rest#*.}"
+          stable=false
+          if [ "$major" -ge 1 ] && [ "$minor" -eq 0 ] && [ "$patch" -eq 0 ]; then
+            stable=true
+          fi
+          echo "stable=$stable" >> "$GITHUB_OUTPUT"
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
-          # Semver tags only. No latest, so a tag is never overwritten.
+          # `latest` follows every pushed tag; `stable` moves only on major releases (x.0.0).
           flavor: latest=false
-          tags: type=semver,pattern={{version}}
+          tags: |
+            type=semver,pattern={{version}}
+            type=raw,value=latest
+            type=raw,value=stable,enable=${{ steps.ver.outputs.stable }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
