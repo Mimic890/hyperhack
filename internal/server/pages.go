@@ -88,6 +88,7 @@ type pageData struct {
 	Total int
 
 	Title, Text string // i18n keys for the error page
+	Code        string // HTTP status shown on the error page
 
 	PrefetchAhead int  // touch prefetch distance, from PREFETCH_AHEAD
 	FooterFX      bool // the footer backlight canvas and its script, main page only
@@ -197,7 +198,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	p.css = append(css, themedChromaCSS()...)
 	p.cssV = versioned("/static/style.css", p.css)
 	p.scripts = map[string]script{}
-	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "theme.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "prefetch.js", "pele.js", "diagram.js", "footfx.js"} {
+	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "theme.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "prefetch.js", "pele.js", "diagram.js", "footfx.js", "errorfx.js"} {
 		b, err := webFS.ReadFile("web/static/" + name)
 		if err != nil {
 			panic(err)
@@ -405,6 +406,8 @@ func (p *pages) render(w http.ResponseWriter, status int, name string, d pageDat
 func (p *pages) errorPage(w http.ResponseWriter, r *http.Request, status int) {
 	d := p.data(r)
 	d.Title, d.Text = "not_found", "not_found_text"
+	d.Code = strconv.Itoa(status)
+	d.JS = append(d.JS, p.scripts["errorfx.js"].url)
 	switch status {
 	case http.StatusServiceUnavailable:
 		d.Title, d.Text = "not_ready", "not_ready_text"

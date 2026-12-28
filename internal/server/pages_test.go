@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -276,6 +277,24 @@ func TestHomeEmptyAndNotReady(t *testing.T) {
 			t.Errorf("%s not ready = %d", p, rec.Code)
 		}
 		mustContain(t, rec.Body.String(), "Starting up")
+	}
+}
+
+func TestErrorPageCode(t *testing.T) {
+	p := newPages(slog.New(slog.DiscardHandler), testConfig(), testDeps(t, func() *content.Index { return nil }))
+	for _, status := range []int{http.StatusNotFound, http.StatusForbidden, http.StatusTooManyRequests, http.StatusServiceUnavailable} {
+		rec := httptest.NewRecorder()
+		p.errorPage(rec, httptest.NewRequest("GET", "/gone", nil), status)
+		code := strconv.Itoa(status)
+		if rec.Code != status {
+			t.Errorf("errorPage(%d) status = %d", status, rec.Code)
+		}
+		mustContain(t, rec.Body.String(),
+			`<canvas class="error-code" role="img" aria-label="`+code+`">`+code+`</canvas>`,
+			"errorfx.js?v=")
+	}
+	if strings.Contains(newSite(t, testConfig(), testIndex(1)).get("/").Body.String(), "errorfx.js") {
+		t.Error("the main page loads errorfx.js")
 	}
 }
 
