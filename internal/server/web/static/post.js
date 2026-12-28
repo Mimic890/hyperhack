@@ -212,7 +212,7 @@
         const mr = menu.getBoundingClientRect();
         const railH = mr.height - railTop;
         if (railH <= 0) return;
-        const gh = Math.round(railH * 0.35);
+        const gh = Math.round(Math.max(24, Math.min(railH * 0.15, 64)));
         const y = Math.max(0, Math.min(railH, e.clientY - mr.top - railTop));
         glow.style.height = gh + "px";
         glow.style.transform = `translateY(${Math.round(Math.max(0, Math.min(railH - gh, y - gh / 2)))}px)`;
