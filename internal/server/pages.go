@@ -89,8 +89,7 @@ type pageData struct {
 
 	Title, Text string // i18n keys for the error page
 
-	PrefetchAhead int  // touch prefetch distance, from PREFETCH_AHEAD
-	FooterFX      bool // the footer backlight canvas and its script, main page only
+	PrefetchAhead int // touch prefetch distance, from PREFETCH_AHEAD
 }
 
 // homeBlock is one main page block, ready for the template.
@@ -488,7 +487,7 @@ func (p *pages) data(r *http.Request) pageData {
 		Site:          site{Name: p.cfg.SiteName, Links: content.Links{GitHub: p.cfg.GitHubURL}},
 		OGType:        "website",
 		Favicon:       "/favicon.ico",
-		JS:            []string{p.scripts["nav.js"].url, p.scripts["prefs.js"].url, p.scripts["media.js"].url, p.scripts["press.js"].url, p.scripts["hover.js"].url, p.scripts["topbar.js"].url, p.scripts["featured.js"].url, p.scripts["prefetch.js"].url, p.scripts["search.js"].url},
+		JS:            []string{p.scripts["nav.js"].url, p.scripts["prefs.js"].url, p.scripts["media.js"].url, p.scripts["press.js"].url, p.scripts["hover.js"].url, p.scripts["topbar.js"].url, p.scripts["featured.js"].url, p.scripts["prefetch.js"].url, p.scripts["search.js"].url, p.scripts["footfx.js"].url},
 		TransitionJS:  p.scripts["transition.js"].url,
 		ThemeJS:       p.scripts["theme.js"].url,
 		PrefetchAhead: p.cfg.PrefetchAhead,
@@ -558,8 +557,6 @@ func (p *pages) home(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := p.data(r)
-	d.FooterFX = true
-	d.JS = append(d.JS, p.scripts["footfx.js"].url)
 	all := ix.Posts()
 	isType := func(t string) func(content.Block) bool {
 		return func(b content.Block) bool { return b.Type == t }

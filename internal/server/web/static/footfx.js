@@ -266,8 +266,10 @@ vec4 glyphAt(vec2 px) {
     vec3 light = field.rgb * 0.55 + vec3(0.03) * field.a;
     return vec4(light * alpha, 0.6 * field.a * alpha);
   }
-  vec3 ink = visible * 0.8;
-  return vec4(ink * alpha, alpha);
+  // Light theme: dark gray ink over the warm glow, readable on white.
+  float inkAlpha = clamp(alpha * 1.7, 0.0, 0.92);
+  vec3 ink = vec3(0.17, 0.17, 0.18);
+  return vec4(ink * inkAlpha, inkAlpha);
 }
 `;
 
@@ -778,9 +780,11 @@ void main() {
   // Palette follows the site theme: the dark theme uses the colors from the example
   // as is, the light theme a deeper orange ramp that stays readable on white.
   const applyTheme = () => {
-    const colors = isDark() ? DARK_COLORS : LIGHT_COLORS;
-    if (settings.colors !== colors) {
+    const dark = isDark();
+    const colors = dark ? DARK_COLORS : LIGHT_COLORS;
+    if (settings.colors !== colors || settings.lightMode !== !dark) {
       settings.colors = colors;
+      settings.lightMode = !dark;
       draw();
     }
   };
