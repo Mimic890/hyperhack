@@ -64,6 +64,7 @@ uniform vec4 uClicks[4];
 uniform int uClickEffect;
 uniform float uIntro;
 uniform float uFrame;
+uniform float uFade;
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 outAux;
@@ -197,8 +198,9 @@ void main() {
     }
   }
   // Side fade inside the shader rather than a CSS mask: masking a WebGL canvas blanks it
-  // in some desktop browsers.
-  float fade = smoothstep(0.0, 0.1, vUv.x) * smoothstep(1.0, 0.9, vUv.x);
+  // in some desktop browsers. uFade is 0 on full-bleed layouts, so the dome hits the edges.
+  float fade = 1.0;
+  if (uFade > 0.0) fade = smoothstep(0.0, uFade, vUv.x) * smoothstep(1.0, 1.0 - uFade, vUv.x);
   vec2 t = clamp(shape.xy * mix(0.7, 1.0, reveal), 0.0, 1.0);
   vec4 mixed = mix(tone(t.x), tone(t.y), shape.z);
   vec3 color = encode(labToRgb(mixed.rgb));
@@ -505,7 +507,7 @@ void main() {
     return rgb;
   };
 
-  const view = { width: 1, height: 1, ratio: 1 };
+  const view = { width: 1, height: 1, ratio: 1, fade: 0.1 };
   const ramp = new Float32Array(MAX_COLORS * 3);
   const clickData = new Float32Array(MAX_CLICKS * 4);
   const clicks = [];
@@ -612,6 +614,7 @@ void main() {
     gl.uniform1i(fu.uClickEffect, settings.clickEffect);
     gl.uniform1f(fu.uIntro, introClock);
     gl.uniform1f(fu.uFrame, frameSeed);
+    gl.uniform1f(fu.uFade, view.fade);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     const glowing = settings.glow > 0.001;
@@ -657,6 +660,8 @@ void main() {
     view.width = Math.max(1, canvas.clientWidth);
     view.height = Math.max(1, canvas.clientHeight);
     view.ratio = Math.min(settings.dpr || window.devicePixelRatio || 1, 2);
+    // Full-bleed canvases (narrow screens) fade nothing: the dome reaches the edges.
+    view.fade = view.width >= document.documentElement.clientWidth - 1 ? 0 : 0.1;
     canvas.width = Math.max(1, Math.round(view.width * view.ratio));
     canvas.height = Math.max(1, Math.round(view.height * view.ratio));
     sizeTarget(gl, fieldTarget, Math.max(1, Math.round(canvas.width / 2)), Math.max(1, Math.round(canvas.height / 2)));
