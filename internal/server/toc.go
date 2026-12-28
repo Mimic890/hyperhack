@@ -10,7 +10,7 @@ import (
 // A row is the height of one heading; the tree inside a section starts with the
 // top padding and ends with the same padding below the last child.
 const (
-	tocRow    = 44
+	tocRow    = 36
 	tocPad    = 6
 	tocTrunk  = 14
 	tocRadius = 10

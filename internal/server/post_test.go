@@ -70,17 +70,17 @@ func TestPostLayout(t *testing.T) {
 			`<nav class="toc toc-sheet-nav" aria-label="Contents">`,
 		)
 		mustContain(t, body, `<button type="button" class="icon toc-toggle" aria-controls="toc-sheet" aria-expanded="false" aria-label="Contents" title="Contents">`)
-		if n := strings.Count(body, `class="toc-branch"`); n != 3 {
+		if n := strings.Count(body, `class="branched-menu"`); n != 3 {
 			t.Errorf("contents tree appears %d times, want 3 (details, hover card and sheet)", n)
 		}
 		mustContain(t, body,
-			`<div class="toc-node toc-sec" data-id="one-two" data-open>`,
-			`<a class="toc-head" href="#one-two"><span>One &amp; two</span></a>`,
-			`<button type="button" class="toc-chev" aria-expanded="true" aria-label="Contents section">`,
-			`<path class="toc-reach" data-id="sub" pathLength="1"`,
-			`<div class="toc-node toc-sec" data-id="sub" data-open>`,
-			`<a class="toc-head" href="#sub"><span>Sub</span></a>`,
-			`<div class="toc-node" data-id="deep"><a class="toc-item" href="#deep"><span>Deep</span></a></div>`,
+			`<div class="branched-menu__section" data-id="one-two" data-open>`,
+			`<a class="branched-menu__head" href="#one-two"><span class="branched-menu__label">One &amp; two</span></a>`,
+			`<button type="button" class="branched-menu__chev" aria-expanded="true" aria-label="Contents section">`,
+			`<path class="branched-menu__reach" data-id="sub" pathLength="1"`,
+			`<div class="branched-menu__section" data-id="sub" data-open>`,
+			`<a class="branched-menu__head" href="#sub"><span class="branched-menu__label">Sub</span></a>`,
+			`<div class="branched-menu__section" data-id="deep"><a class="branched-menu__item" href="#deep"><span class="branched-menu__label">Deep</span></a></div>`,
 		)
 		mustContain(t, body, `data-copy="Copy"`, `data-copied="Copied"`, `data-link-copied="Link copied"`)
 		// The Copy buttons are added by the script.

@@ -114,9 +114,8 @@
   if (items.length) {
     let active, pinned, queued;
     const clearAccent = () => {
-      article.querySelectorAll(".toc-reach[data-on]").forEach((p) => p.removeAttribute("data-on"));
-      article.querySelectorAll(".toc-node.parent").forEach((n) => n.classList.remove("parent"));
-      article.querySelectorAll(".toc-marker.on").forEach((m) => m.classList.remove("on"));
+      article.querySelectorAll(".branched-menu__reach[data-on]").forEach((p) => p.removeAttribute("data-on"));
+      article.querySelectorAll(".branched-menu__marker.on").forEach((m) => m.classList.remove("on"));
     };
     const mark = () => {
       queued = false;
@@ -140,24 +139,28 @@
         }
       });
       for (const a of current) {
-        let node = a.closest(".toc-node");
+        let node = a.closest(".branched-menu__section");
+        let top = null;
         while (node) {
-          article.querySelectorAll(".toc-reach").forEach((p) => {
-            if (p.dataset.id === node.dataset.id) p.setAttribute("data-on", "");
-          });
-          const parent = node.parentElement?.closest(".toc-node");
-          if (parent) parent.classList.add("parent");
-          else {
-            const br = node.closest(".toc-branch");
-            const marker = br?.querySelector(":scope > .toc-marker");
-            const row = node.querySelector(":scope > .toc-row > .toc-head") || node.querySelector(":scope > .toc-item");
-            if (br && marker && row) {
-              const rr = row.getBoundingClientRect(), brr = br.getBoundingClientRect();
-              marker.style.top = Math.round(rr.top + rr.height / 2 - brr.top - 8) + "px";
-              marker.classList.add("on");
-            }
+          if (node.dataset.id) {
+            article.querySelectorAll(".branched-menu__reach").forEach((p) => {
+              if (p.dataset.id === node.dataset.id) p.setAttribute("data-on", "");
+            });
           }
+          const parent = node.parentElement?.closest(".branched-menu__section");
+          if (!parent) top = node;
           node = parent;
+        }
+        // Like the component: the marker points at the open top-level section head.
+        if (top?.hasAttribute("data-open")) {
+          const menu = top.closest(".branched-menu");
+          const marker = menu?.querySelector(":scope > .branched-menu__marker");
+          const row = top.querySelector(":scope > .branched-menu__head-row");
+          if (menu && marker && row) {
+            const rr = row.getBoundingClientRect(), mr = menu.getBoundingClientRect();
+            marker.style.top = Math.round(rr.top + rr.height / 2 - mr.top - 8) + "px";
+            marker.classList.add("on");
+          }
         }
       }
       ticks.forEach((t) => {
@@ -178,9 +181,9 @@
       }),
     );
     // Sections fold with the chevron; the marker and the accent line follow the new layout.
-    article.querySelectorAll(".toc-chev").forEach((btn) => {
+    article.querySelectorAll(".branched-menu__chev").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const sec = btn.closest(".toc-sec");
+        const sec = btn.closest(".branched-menu__section");
         if (!sec) return;
         const open = sec.toggleAttribute("data-open");
         btn.setAttribute("aria-expanded", String(open));
@@ -188,7 +191,7 @@
         mark();
       });
     });
-    article.querySelectorAll(".toc-body").forEach((body) => {
+    article.querySelectorAll(".branched-menu__body").forEach((body) => {
       body.addEventListener("transitionend", (e) => {
         if (e.target !== body || e.propertyName !== "grid-template-rows") return;
         active = null;
