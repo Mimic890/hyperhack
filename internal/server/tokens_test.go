@@ -195,9 +195,12 @@ func TestMotionGated(t *testing.T) {
 			t.Errorf("missing %q", want)
 		}
 	}
-	for _, want := range []string{"@view-transition { navigation: auto; }", "animation-duration: 280ms"} {
+	for _, want := range []string{"page-in 500ms cubic-bezier(0.215, 0.61, 0.355, 1)", "translateY(100px)", ".rv .in", ".rv .home-main > *"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("missing %q", want)
 		}
+	}
+	if strings.Contains(css, "@view-transition") {
+		t.Error("the cross-document view transition is gone; content reveal replaced it")
 	}
 }

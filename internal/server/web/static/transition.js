@@ -1,88 +1,41 @@
-// Names for the page view transitions. CSP forbids inline styles, so they are set
-// through the CSSOM. This file is not deferred: it runs before the first frame.
+// Page content enters as it is scrolled into view: a block starts 100px lower,
+// fades in over 500ms, and blocks that come in together are 50ms apart. The hidden
+// starting state needs the `.rv` class set here, before the first frame; without
+// this script the CSS hides nothing and the page is readable as is.
 (() => {
+  if (!("IntersectionObserver" in globalThis)) return;
   const root = document.documentElement;
-  const slugOf = (url) => {
-    try {
-      return /^\/posts\/([a-z0-9-]{1,100})$/.exec(new URL(url).pathname)?.[1];
-    } catch {
-      return undefined;
-    }
+  root.classList.add("rv");
+
+  const selector = [
+    "main > :not(.home):not(.post)",
+    ".home-main > *",
+    ".home-side > *",
+    ".post > .post-head",
+    ".post .votes",
+    ".post .post-nav",
+    ".prose > *:not(.depth)",
+  ].join(", ");
+
+  const start = () => {
+    const io = new IntersectionObserver(
+      (entries) => {
+        let i = 0;
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          // Inline style would be blocked by the CSP; the CSSOM is not.
+          e.target.style.animationDelay = i++ * 50 + "ms";
+          e.target.classList.add("in");
+          io.unobserve(e.target);
+        }
+      },
+      // A huge top margin counts blocks above the viewport as in view: a jump down
+      // the page (hash link, back-to-top, find) must not leave skipped blocks hidden.
+      { rootMargin: "100000px 0px 0px 0px" },
+    );
+    for (const el of document.querySelectorAll(selector)) io.observe(el);
   };
-  const pathOf = (url) => {
-    if (!url) return "";
-    try {
-      return new URL(url, location.href).pathname;
-    } catch {
-      return "";
-    }
-  };
-  let saved = "";
-  try {
-    saved = sessionStorage.getItem("vt-from") || "";
-    sessionStorage.removeItem("vt-from");
-  } catch {}
-  const initialFrom = globalThis.navigation?.activation?.from?.url || saved || document.referrer || "";
-  const clearClasses = () => root.classList.remove("vt-nav");
-  if (initialFrom && pathOf(initialFrom)) {
-    root.classList.add("vt-nav");
-    setTimeout(clearClasses, 1500);
-  }
-  const inView = (el) => {
-    const r = el.getBoundingClientRect();
-    return r.bottom > 0 && r.top < innerHeight;
-  };
-  const mark = (vt, named) => {
-    const set = named.filter(([el]) => el);
-    for (const [el, n, cls] of set) {
-      el.style.viewTransitionName = n;
-      if (cls) el.style.viewTransitionClass = cls;
-    }
-    // A page restored from the back-forward cache must not keep them.
-    const clear = () => {
-      for (const [el] of set) {
-        el.style.viewTransitionName = "";
-        el.style.viewTransitionClass = "";
-      }
-    };
-    if (vt) vt.finished.then(clear, clear);
-  };
-  const name = (vt, slug) => {
-    if (!vt || !slug) return;
-    const post = document.querySelector("article.post[data-slug]");
-    const named = [];
-    if (post?.dataset.slug === slug) {
-      // The tags and metadata get a name too: a named cover would paint over them otherwise.
-      named.push([post.querySelector(".post-head"), "post-head"], [post.querySelector("h1"), "title-" + slug]);
-      named.push([document.querySelector(".banner"), "cover-" + slug, "cover"]);
-    } else {
-      const has = `:has(a[href="/posts/${slug}"])`;
-      // Block boxes only: a name on a wrapped inline link would skip the whole transition.
-      const title = document.querySelector(`.featured h2${has}, .row h3${has}, .card h2${has}, a.post-card[href="/posts/${slug}"] strong`);
-      named.push([title, "title-" + slug], [title?.closest(".featured")?.querySelector("img"), "cover-" + slug, "cover"]);
-    }
-    mark(vt, named.filter(([el]) => el && inView(el)));
-  };
-  addEventListener("pageswap", (e) => {
-    try {
-      sessionStorage.setItem("vt-from", location.href);
-    } catch {}
-    const vt = e.viewTransition;
-    if (!vt) return;
-    mark(vt, [[document.querySelector(".topbar"), "topbar"]]);
-    if (document.querySelector("article.post[data-slug]")) return;
-    name(vt, slugOf(e.activation?.entry?.url) || slugOf(location.href));
-  });
-  addEventListener("pagereveal", (e) => {
-    const vt = e.viewTransition;
-    if (!vt) {
-      clearClasses();
-      return;
-    }
-    mark(vt, [[document.querySelector(".topbar"), "topbar"]]);
-    vt.finished.then(clearClasses, clearClasses);
-    const fromSlug = slugOf(globalThis.navigation?.activation?.from?.url || initialFrom);
-    if (fromSlug) return;
-    name(vt, slugOf(location.href));
-  });
+
+  if (document.readyState === "loading") addEventListener("DOMContentLoaded", start, { once: true });
+  else start();
 })();
