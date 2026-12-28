@@ -580,10 +580,12 @@ func TestStatic(t *testing.T) {
 		t.Fatalf("css = %d %v", rec.Code, rec.Header())
 	}
 	css := rec.Body.String()
-	mustContain(t, css, `:root[data-theme="dark"] .chroma .k {`, `:root:not([data-theme="light"]) .chroma .k {`,
-		`:root[data-theme="light"] .chroma .k {`, "@font-face")
-	if strings.Contains(css, ".bg {") {
+	mustContain(t, css, ".chroma .k", "light-dark(", "@font-face", "calc(1180px + 2 * var(--gutter))")
+	if strings.Contains(css, ".chroma .bg") || strings.Contains(css, ".bg{") {
 		t.Error("chroma .bg rule not dropped")
+	}
+	if strings.Contains(css, "/*") {
+		t.Error("served css still has comments")
 	}
 	if rec := s.get("/static/fonts/onest-latin-wght-normal.woff2"); rec.Code != 200 || rec.Body.Len() < 10000 {
 		t.Errorf("font = %d, %d bytes", rec.Code, rec.Body.Len())

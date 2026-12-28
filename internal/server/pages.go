@@ -194,7 +194,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	if err != nil {
 		panic(err)
 	}
-	p.css = append(css, themedChromaCSS()...)
+	p.css = minifyCSS(append(css, chromaCSS()...))
 	p.cssV = versioned("/static/style.css", p.css)
 	p.scripts = map[string]script{}
 	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "theme.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "prefetch.js", "pele.js", "diagram.js", "footfx.js"} {
@@ -271,40 +271,174 @@ func funcs(msgs map[string]string, wpm int, thumb func(key, size string) string)
 	}
 }
 
-// themedChromaCSS scopes the light and dark code palettes to the effective theme,
-// the same way style.css scopes its tokens.
-func themedChromaCSS() []byte {
-	var b bytes.Buffer
-	for _, th := range []struct{ name, style, other string }{{"light", "github", "dark"}, {"dark", "github-dark", "light"}} {
-		b.WriteString(chromaCSS(th.style, `:root[data-theme="`+th.name+`"]`))
-		b.WriteString("@media (prefers-color-scheme: " + th.name + ") {\n")
-		b.WriteString(chromaCSS(th.style, `:root:not([data-theme="`+th.other+`"])`))
-		b.WriteString("}\n")
+// chromaCSS merges the light and dark code palettes into one rule set: colours use
+// light-dark(), which follows the color-scheme that style.css sets for each theme, so
+// the palette is not written four times (explicit theme + system fallback). Font style
+// and weight differences that exist in only one palette stay as tiny theme-scoped
+// rules. The wrapper and .bg rules are dropped: style.css sets the code block background.
+func chromaCSS() []byte {
+	lightRules, darkRules := chromaRules("github"), chromaRules("github-dark")
+	lightOrder, light := indexChroma(lightRules)
+	darkOrder, dark := indexChroma(darkRules)
+
+	selectors := append([]string{}, lightOrder...)
+	for _, sel := range darkOrder {
+		if _, ok := light[sel]; !ok {
+			selectors = append(selectors, sel)
+		}
 	}
-	return b.Bytes()
+
+	type scopedDecl struct {
+		theme string
+		decl  string
+	}
+	var scopedOrder []scopedDecl
+	scoped := map[scopedDecl][]string{}
+	addScoped := func(theme, sel, decl string) {
+		k := scopedDecl{theme, decl}
+		if _, ok := scoped[k]; !ok {
+			scopedOrder = append(scopedOrder, k)
+		}
+		scoped[k] = append(scoped[k], sel)
+	}
+
+	var groupOrder []string
+	groups := map[string][]string{}
+	for _, sel := range selectors {
+		lp, dp := light[sel], dark[sel]
+		var props []string
+		seen := map[string]bool{}
+		for _, d := range append(append([]string{}, lp...), dp...) {
+			name, _ := splitDecl(d)
+			if !seen[name] {
+				seen[name] = true
+				props = append(props, name)
+			}
+		}
+		var decls []string
+		for _, name := range props {
+			lv, dv := propValue(lp, name), propValue(dp, name)
+			if name == "color" || name == "background-color" {
+				fb := "transparent"
+				if name == "color" {
+					fb = "var(--text)"
+				}
+				if lv == "" {
+					lv = fb
+				}
+				if dv == "" {
+					dv = fb
+				}
+				if lv == dv {
+					decls = append(decls, name+": "+lv)
+				} else {
+					decls = append(decls, name+": light-dark("+lv+", "+dv+")")
+				}
+				continue
+			}
+			switch {
+			case lv == dv && lv != "":
+				decls = append(decls, name+": "+lv)
+			case lv != "" && dv == "":
+				addScoped("light", sel, name+": "+lv)
+			case lv == "" && dv != "":
+				addScoped("dark", sel, name+": "+dv)
+			case lv != "" && dv != "":
+				addScoped("light", sel, name+": "+lv)
+				addScoped("dark", sel, name+": "+dv)
+			}
+		}
+		if len(decls) == 0 {
+			continue
+		}
+		key := strings.Join(decls, "; ")
+		if _, ok := groups[key]; !ok {
+			groupOrder = append(groupOrder, key)
+		}
+		groups[key] = append(groups[key], sel)
+	}
+
+	var out strings.Builder
+	for _, key := range groupOrder {
+		out.WriteString(strings.Join(groups[key], ","))
+		out.WriteString("{" + key + "}\n")
+	}
+	// Theme-scoped rules: explicit data-theme and the system preference fallback.
+	theme := func(name string) (explicit, media, other string) {
+		if name == "dark" {
+			return `:root[data-theme="dark"]`, "@media (prefers-color-scheme: dark)", "light"
+		}
+		return `:root[data-theme="light"]`, "@media (prefers-color-scheme: light)", "dark"
+	}
+	for _, sc := range scopedOrder {
+		explicit, media, other := theme(sc.theme)
+		var explicitSels, mediaSels []string
+		for _, sel := range scoped[sc] {
+			explicitSels = append(explicitSels, explicit+" "+sel)
+			mediaSels = append(mediaSels, `:root:not([data-theme="`+other+`"]) `+sel)
+		}
+		out.WriteString(strings.Join(explicitSels, ",") + "{" + sc.decl + "}\n")
+		out.WriteString(media + "{" + strings.Join(mediaSels, ",") + "{" + sc.decl + "}}\n")
+	}
+	return []byte(out.String())
 }
 
-// chromaCSS writes the token rules of a chroma style under scope.
-// The wrapper and .bg rules are dropped: style.css sets the code block background.
-func chromaCSS(style, scope string) string {
+// chromaRule is one chroma selector with its declarations in source order.
+type chromaRule struct {
+	sel   string
+	props []string
+}
+
+func chromaRules(style string) []chromaRule {
 	var buf strings.Builder
 	if err := chromahtml.New(chromahtml.WithClasses(true)).WriteCSS(&buf, styles.Get(style)); err != nil {
 		panic(err)
 	}
-	var out strings.Builder
+	var rules []chromaRule
 	for line := range strings.Lines(buf.String()) {
 		_, rule, ok := strings.Cut(line, "*/ ")
 		if !ok || !strings.HasPrefix(rule, ".chroma .") {
 			continue
 		}
 		sel, body, _ := strings.Cut(rule, "{")
-		var scoped []string
-		for s := range strings.SplitSeq(sel, ",") {
-			scoped = append(scoped, scope+" "+strings.TrimSpace(s))
+		body = strings.TrimSuffix(strings.TrimSpace(body), "}")
+		var props []string
+		for p := range strings.SplitSeq(body, ";") {
+			if p = strings.TrimSpace(p); p != "" {
+				props = append(props, p)
+			}
 		}
-		out.WriteString(strings.Join(scoped, ", ") + " {" + body)
+		for s := range strings.SplitSeq(sel, ",") {
+			rules = append(rules, chromaRule{sel: strings.TrimSpace(s), props: props})
+		}
 	}
-	return out.String()
+	return rules
+}
+
+func indexChroma(rules []chromaRule) ([]string, map[string][]string) {
+	order := make([]string, 0, len(rules))
+	m := make(map[string][]string, len(rules))
+	for _, r := range rules {
+		if _, ok := m[r.sel]; !ok {
+			order = append(order, r.sel)
+		}
+		m[r.sel] = r.props
+	}
+	return order, m
+}
+
+func splitDecl(d string) (string, string) {
+	name, val, _ := strings.Cut(d, ":")
+	return strings.TrimSpace(name), strings.TrimSpace(val)
+}
+
+func propValue(decls []string, prop string) string {
+	for _, d := range decls {
+		if name, val := splitDecl(d); name == prop {
+			return val
+		}
+	}
+	return ""
 }
 
 // pageURL is base for page 1, else base with ?page=n (base may have a query).
