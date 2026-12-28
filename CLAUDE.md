@@ -11,6 +11,7 @@
 ## Language
 
 - Everything in English: code, comments, commit messages, PR text, docs, UI strings.
+- Commits and docs never mention an AI or an assistant. Commits are authored and committed under the human author's name and email, never an agent or bot identity, and carry no co-author trailers.
 - Every doc has a Russian copy: `README.md` + `README.ru.md`, `SPEC.md` + `SPEC.ru.md`, `CLAUDE.md` + `CLAUDE.ru.md`. A doc change updates both.
 - Russian UI strings live in the i18n files next to the English ones.
 
@@ -38,6 +39,10 @@ One stage = one branch = one PR. Do not start the next stage before the current 
 - Small commits, one logical change each.
 - Never delete branches or commits. Use `git revert`. No rebase or force push on pushed branches.
 - Never mention AI, Claude or any assistant in commits, PRs, docs or code comments.
+- Versioning: `0.0.x` — small fixes and features; `0.x.0` — a big functionality change that alters the service's core logic or UX/UI; `x.0.0` (from `1.0.0` up) — the service is ready for other people with every known bug fixed. Before `1.0.0` the service is in alpha/beta development.
+- Tags are created and moved only by the developer; an agent creates a tag only when told to. Not every change deserves a tag: a tested change still lands as a plain commit.
+- Non-release tags may be moved when one was made by mistake. Release tags are never moved.
+- After pushing a tag, wait for GitHub Actions and check the run has no errors.
 
 ## Security rules
 
@@ -65,8 +70,12 @@ go test -race ./...
 
 - Bind mounts to subfolders only (`./data`, `./vault`). Never named volumes.
 - Static binary, distroless or `scratch` runtime image, non-root user. See SPEC → Container.
+- Published images carry `:x.y.z`, `latest` (the newest pushed tag, release or not) and `stable` (only major releases; moves on `x.0.0`, starting from `1.0.0`). See SPEC → Deployment.
 
 ## Communication
 
 - Short, direct answers. No filler.
+- When asked what you think of an idea or a component: give a short opinion with reasons first, implement only after an explicit go-ahead.
+- Do not change components, layout or settings nobody asked about.
+- Questions: plain words, 2–3 concrete options; no timed interactive prompt forms.
 - When a task is done: what changed, what was not checked, any risk.
