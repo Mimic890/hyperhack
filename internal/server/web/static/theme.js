@@ -12,9 +12,20 @@
     if (meta) meta.setAttribute("content", next);
   };
 
+  const system = () => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+
+  // Choosing the scheme the system already shows returns to following the system: the
+  // cookie is cleared and data-theme removed, so the page tracks later system changes.
   const apply = (next) => {
-    paint(next);
     const secure = location.protocol === "https:" ? "; Secure" : "";
+    if (next === system()) {
+      delete root.dataset.theme;
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      if (meta) meta.setAttribute("content", "light dark");
+      document.cookie = `theme=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+      return;
+    }
+    paint(next);
     document.cookie = `theme=${next}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
   };
 
