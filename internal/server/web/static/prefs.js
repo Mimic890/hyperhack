@@ -15,9 +15,9 @@
   const SKIP = ".prose, .palette-list, .palette-chips";
   // Nodes scripts add on top of the server markup; the fetched page does not have them.
   const EXTRA = ".copy, .to-top, .wide-toggle, .nav-bar, .theme-wave";
-  const BLUR_MS = 700;
-  const STAGGER_MS = 200;
-  const STAGGER_CAP_MS = 900;
+  const BLUR_MS = 380;
+  const STAGGER_MS = 60;
+  const STAGGER_CAP_MS = 120;
 
   let runs = []; // text replaced by a blur run; restored when it ends or before the next swap
 

@@ -301,8 +301,8 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 			if got.Title != "Настройки" || got.HTMLLang != "ru" || got.LabelText != "Новый раздел" || got.LabelTitle != "Новый раздел" {
 				t.Errorf("page not swapped: %+v", got)
 			}
-			if !got.LabelRun || got.LabelPieces != 2 || got.Delays != "0ms,200ms" {
-				t.Errorf("blur = %v words %d delays %q, want 2 words at 0ms,200ms", got.LabelRun, got.LabelPieces, got.Delays)
+			if !got.LabelRun || got.LabelPieces != 2 || got.Delays != "0ms,60ms" {
+				t.Errorf("blur = %v words %d delays %q, want 2 words at 0ms,60ms", got.LabelRun, got.LabelPieces, got.Delays)
 			}
 			if got.ReadChildren != 1 || got.ReadText != "3 min read" || got.ProseText != "Old body" || got.ExtraText != "" {
 				t.Errorf("unchanged nodes touched: %+v", got)
