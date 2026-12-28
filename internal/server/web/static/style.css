@@ -30,6 +30,10 @@
   --uv: #1D4ED8;
   --ember: #1D4ED8;
   --uv-soft: rgba(29,78,216,.10);
+  /* Footer backlight: dim edge → accent → hot core. */
+  --fx-1: #ff7f35;
+  --fx-2: #ee5406;
+  --fx-3: #8f2c02;
   --gutter: 32px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -48,6 +52,9 @@
     --uv: #60A5FA;
     --ember: #60A5FA;
     --uv-soft: rgba(96,165,250,.18);
+    --fx-1: #ff5d00;
+    --fx-2: #ff9c4a;
+    --fx-3: #fff1e0;
     color-scheme: dark;
   }
 }
@@ -60,6 +67,9 @@
   --uv: #60A5FA;
   --ember: #60A5FA;
   --uv-soft: rgba(96,165,250,.18);
+  --fx-1: #ff5d00;
+  --fx-2: #ff9c4a;
+  --fx-3: #fff1e0;
   color-scheme: dark;
 }
 
@@ -191,8 +201,23 @@ svg.logo path { stroke: var(--bg); }
 
 /* Footer: the site name and the links that used to sit in the top bar. */
 .foot {
+  position: relative; overflow: hidden;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
-  width: 100%; max-width: calc(1180px + 2 * var(--gutter)); margin: 0 auto; padding: 1.25rem var(--gutter) 2rem;
+  width: 100%; max-width: calc(1180px + 2 * var(--gutter)); margin: 0 auto; padding: 1.5rem var(--gutter) 2rem;
+  min-height: 132px;
+}
+.foot > * { position: relative; z-index: 1; }
+/* Backlight on the main page, drawn once by footfx.js; the radial gradient is the no-JS fallback. */
+.foot-fx {
+  position: absolute; inset: 0; z-index: 0;
+  width: 100%; height: 100%; pointer-events: none;
+  background: radial-gradient(90% 130% at 50% 120%, var(--fx-2), transparent 70%);
+  opacity: .35;
+}
+.foot-fx.on { background: none; opacity: 1; }
+@media (max-width: 640px) {
+  /* Room for the backlight under the links instead of behind them. */
+  .foot { min-height: 168px; align-items: flex-start; padding-top: 1.5rem; }
 }
 .foot-name { color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
 .foot-links { display: flex; align-items: center; gap: 0.25rem; }

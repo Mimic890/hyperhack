@@ -70,11 +70,15 @@ CSS custom properties. The theme mechanism does not change: `prefers-color-schem
 | `--uv` | `#60A5FA` | `#1D4ED8` | accent: links, `#`, active states |
 | `--ember` | `#60A5FA` | `#1D4ED8` | second accent: "New post", gradient end; the same blue by default |
 | `--uv-soft` | `rgba(96,165,250,.18)` | `rgba(29,78,216,.10)` | background of active elements |
+| `--fx-1` | `#ff5d00` | `#ff7f35` | footer backlight, dim edge |
+| `--fx-2` | `#ff9c4a` | `#ee5406` | footer backlight, middle |
+| `--fx-3` | `#fff1e0` | `#8f2c02` | footer backlight, hot core |
 
 - The `--uv` → `--ember` gradient appears only in the reading progress bar.
 - Text contrast is at least 4.5:1, checked in a test.
 - Callouts keep `--text` on `--uv-soft`. Links and the phone featured label use `--uv` there, so the accent is checked against `--uv-soft` over `--bg` too; Google's accessibility audit likes these pairs at 4.5:1 or more.
 - `--ember` text also goes on `--uv-soft` (the featured label), covered by the same test.
+- `--fx-1` → `--fx-3` is the three-colour ramp of the main page footer backlight; it is fixed, not part of `theme` in `home.md`.
 
 #### Own colors
 
@@ -198,6 +202,7 @@ blocks:
 - The `featured` post does not repeat in `posts`, on any page.
 - Page 2+ shows only the `posts` block and pagination. Without a `posts` block, `/?page=2` is `404`.
 - One `h1` per page: the `intro` title, else the site name, visually hidden.
+- Footer backlight, main page only: `layout.html` adds `<canvas class="foot-fx" aria-hidden="true">` when `FooterFX` is set, and the deferred `footfx.js` (not on post, tag, search or error pages) paints it once with Canvas 2D. A grid of monospace cells, characters ` =+xX0S8#@` from dim to bright, colour ramping `--fx-1` → `--fx-2` → `--fx-3` with a cell-sized translucent block under each glyph (the light pixelation). The image is a dome of light in the footer, fading to nothing at the top, the bottom edge and both sides; it never animates, so reduced motion needs no exception. The canvas stays at 1× (no DPR scaling): pixels stay chunky on retina screens and phones draw fewer of them. It redraws only on resize (rAF-debounced) and on a theme change (`data-theme` and `prefers-color-scheme`), straight from the observer so the theme view transition snapshots the new colours. On wide screens the dome keeps a 220px gutter to the footer links; at ≤ 640px the footer grows to 168px, the links sit at the top and the dome sits below them. Without JS `.foot-fx` shows a radial `--fx-2` gradient as a fallback. No new requests besides the script (about 4 KB, cached like the rest of `/static`).
 
 ### Post page
 
@@ -885,3 +890,4 @@ Other methods → `405`. Unknown paths → `404`.
 - 2026-12-28 — Top-layer motion: the search palette, its backdrop and the language popover animate with `transition` on `opacity`/`transform` plus `@starting-style`, `transition-behavior: allow-discrete` and `overlay`, instead of `animation` on the open state; both entry and exit are animated (160ms palette, 120ms backdrop and menu). All of it stays inside the reduced-motion block.
 - 2026-12-28 — Theme toggle returns to the system: `theme.js` compares the picked scheme with `prefers-color-scheme`; picking the one the system already shows clears the `theme` cookie (`Max-Age=0`), removes `data-theme` and sets `meta[name=color-scheme]` back to `light dark`, so the page follows later system changes. Any other pick stores the theme as before. Without JS the `/prefs` form still pins the theme.
 - 2026-12-28 — Content reveal instead of the page wipe: the cross-document view transition (wipe, blur glow, title/cover morph, `vt-nav` names) is removed. `transition.js` still runs blocking in `<head>`: it adds `.rv` to `<html>` and an `IntersectionObserver` marks each content block (home blocks, post header/votes/nav, every prose child, main blocks of search/tag/error pages) with `.in` as it scrolls into view; the block starts 100px lower, fades in over 500ms with `cubic-bezier(0.215, 0.61, 0.355, 1)` (power3.out), and blocks entering in the same batch are staggered by 50ms through the CSSOM. Runs under reduced motion like the other page motion; without JS nothing is hidden. The observer's top root margin reaches 100000px above the viewport, so a jump down the page (hash link, back-to-top, find) still reveals skipped blocks.
+- 2026-12-28 — Main-page footer backlight: the footer gets a static ASCII gradient (`<canvas class="foot-fx" aria-hidden="true">` plus the deferred `footfx.js`, main page only, nothing on post/tag/search/error pages) drawn once at 1× with Canvas 2D: monospace cells with ` =+xX0S8#@` glyphs, colour ramp `--fx-1` → `--fx-2` → `--fx-3`, cell-sized translucent blocks for the light pixelation, a dome of light fading out at the sides, the top and the bottom edge. No animation at all, so reduced motion needs no exception; it redraws on resize and on a theme change. A 220px gutter keeps the dome clear of the footer links on wide screens; at ≤ 640px the footer grows to 168px with the links on top and the dome below. No-JS fallback is a radial `--fx-2` gradient on the canvas element.

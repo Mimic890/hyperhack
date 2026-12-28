@@ -89,7 +89,8 @@ type pageData struct {
 
 	Title, Text string // i18n keys for the error page
 
-	PrefetchAhead int // touch prefetch distance, from PREFETCH_AHEAD
+	PrefetchAhead int  // touch prefetch distance, from PREFETCH_AHEAD
+	FooterFX      bool // the footer backlight canvas and its script, main page only
 }
 
 // homeBlock is one main page block, ready for the template.
@@ -196,7 +197,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	p.css = append(css, themedChromaCSS()...)
 	p.cssV = versioned("/static/style.css", p.css)
 	p.scripts = map[string]script{}
-	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "theme.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "prefetch.js", "pele.js", "diagram.js"} {
+	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "theme.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "prefetch.js", "pele.js", "diagram.js", "footfx.js"} {
 		b, err := webFS.ReadFile("web/static/" + name)
 		if err != nil {
 			panic(err)
@@ -422,6 +423,8 @@ func (p *pages) home(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := p.data(r)
+	d.FooterFX = true
+	d.JS = append(d.JS, p.scripts["footfx.js"].url)
 	all := ix.Posts()
 	isType := func(t string) func(content.Block) bool {
 		return func(b content.Block) bool { return b.Type == t }
