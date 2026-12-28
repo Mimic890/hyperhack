@@ -151,14 +151,18 @@
           if (!parent) top = node;
           node = parent;
         }
-        // Like the component: the marker points at the open top-level section head.
-        if (top?.hasAttribute("data-open")) {
+        // The marker points at the top-level heading: its own head when active, or the
+        // open top-level section that holds the active child; top-level leaves get one too.
+        const direct = top?.parentElement?.classList.contains("branched-menu");
+        const own = direct && a.parentElement === top && a.classList.contains("branched-menu__item");
+        const ownHead = direct && a.parentElement?.classList.contains("branched-menu__head-row");
+        if (top && (top.hasAttribute("data-open") || own || ownHead)) {
           const menu = top.closest(".branched-menu");
           const marker = menu?.querySelector(":scope > .branched-menu__marker");
-          const row = top.querySelector(":scope > .branched-menu__head-row");
+          const row = own ? a : top.querySelector(":scope > .branched-menu__head-row");
           if (menu && marker && row) {
             const rr = row.getBoundingClientRect(), mr = menu.getBoundingClientRect();
-            marker.style.top = Math.round(rr.top + rr.height / 2 - mr.top - 8) + "px";
+            marker.style.top = Math.round(rr.top + rr.height / 2 - mr.top - 12) + "px";
             marker.classList.add("on");
           }
         }

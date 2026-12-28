@@ -394,7 +394,7 @@ html.at-end .to-top, html.at-end .wide-toggle { opacity: 0; visibility: hidden; 
   --bm-font: 14px;
   --bm-row: 36px;
   --bm-indent: 40px;
-  --bm-line-w: 1.5;
+  --bm-line-w: 2;
   --bm-draw: 400ms;
   --bm-fold: 300ms;
   --bm-ease-out: var(--ease-out);
@@ -414,7 +414,7 @@ html.at-end .to-top, html.at-end .wide-toggle { opacity: 0; visibility: hidden; 
   line-height: 1.2;
 }
 .branched-menu::before { content: ""; position: absolute; top: 8px; bottom: 0; left: 0; width: 2px; border-radius: 1px; background: linear-gradient(to bottom, var(--bm-line) 0%, var(--bm-line) 66%, transparent 100%); }
-.branched-menu__marker { position: absolute; top: -1px; left: 0; z-index: 1; width: 2px; height: 16px; border-radius: 1px; background: var(--bm-accent); opacity: 0; }
+.branched-menu__marker { position: absolute; top: -1px; left: 0; z-index: 1; width: 2px; height: 24px; border-radius: 1px; background: var(--bm-accent); opacity: 0; }
 .branched-menu__marker.on { opacity: 1; }
 .branched-menu__section { display: flex; flex-direction: column; }
 .branched-menu__head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--bm-row); }
