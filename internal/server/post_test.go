@@ -50,26 +50,26 @@ func TestPostLayout(t *testing.T) {
 		inOrder(body,
 			`class="brand"`, `<span class="bar-title" aria-hidden="true">Full &lt;b&gt;post&lt;/b&gt;</span>`, `<nav class="tools"`,
 			`<div class="banner"><img class="cover" src="/assets/c.png" srcset="/assets/c.png 480w, /assets/c.png 720w, /assets/c.png 1080w, /assets/c.png 1200w, /assets/c.png 1600w" sizes="100vw" alt="" fetchpriority="high" decoding="async">`, `<main id="main">`,
-			`<header class="post-head">`, `class="tag"`, `<h1>Full &lt;b&gt;post&lt;/b&gt;</h1>`,
+			`<header class="post-head">`, `class="tag specular-button"`, `<h1>Full &lt;b&gt;post&lt;/b&gt;</h1>`,
 			`datetime="2026-11-03"`, "Updated November 5, 2026", "1 min read", "Views: 0", `</header>`,
 			`<details class="toc toc-details" lang="en">`, `<summary>Contents</summary>`, `</details>`,
 			`<div class="prose">`, `<h2 id="one-two">`,
 			`<blockquote class="callout callout-tip"><p class="callout-title">Hint</p>`,
 			`<div class="code-block"><div class="code-head" data-lang="go"></div>`,
 			`Was this post helpful?`, `data-vote="like"`, `data-vote="dislike"`, `role="status"`,
-			`<button type="button" class="vote share" aria-label="Share" title="Share" hidden><svg`, `</footer>`,
+			`<button type="button" class="vote share specular-button" aria-label="Share" title="Share" hidden><canvas class="specular-button__light" aria-hidden="true"></canvas><svg`, `</footer>`,
 			`<nav class="post-nav" lang="en" aria-label="More posts">`,
-			`<a class="post-card" href="/posts/plain"><span class="label">Previous post</span><strong lang="ru">Plain</strong></a>`,
+			`<a class="post-card specular-button" href="/posts/plain"><canvas class="specular-button__light" aria-hidden="true"></canvas><span class="label">Previous post</span><strong lang="ru">Plain</strong></a>`,
 			`<div class="toc-rail" lang="en">`,
 			`<a class="toc-tick l2" href="#one-two" aria-label="One &amp; two" title="One &amp; two"></a>`,
 			`<a class="toc-tick l3" href="#sub" aria-label="Sub" title="Sub"></a>`,
 			`<a class="toc-tick l4" href="#deep" aria-label="Deep" title="Deep"></a>`,
 			`<nav class="toc-pop" aria-label="Contents">`,
 			`<dialog class="toc-sheet" id="toc-sheet" closedby="any" lang="en" aria-label="Contents">`,
-			`<button type="button" class="toc-sheet-close" aria-label="Close" title="Close">`,
+			`<button type="button" class="toc-sheet-close specular-button" aria-label="Close" title="Close"><canvas class="specular-button__light" aria-hidden="true"></canvas>`,
 			`<nav class="toc toc-sheet-nav" aria-label="Contents">`,
 		)
-		mustContain(t, body, `<button type="button" class="icon toc-toggle" aria-controls="toc-sheet" aria-expanded="false" aria-label="Contents" title="Contents">`)
+		mustContain(t, body, `<button type="button" class="icon toc-toggle specular-button" aria-controls="toc-sheet" aria-expanded="false" aria-label="Contents" title="Contents"><canvas class="specular-button__light" aria-hidden="true"></canvas>`)
 		if n := strings.Count(body, `class="branched-menu"`); n != 3 {
 			t.Errorf("contents tree appears %d times, want 3 (details, hover card and sheet)", n)
 		}

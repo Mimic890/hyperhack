@@ -5,7 +5,7 @@
 <p id="status" class="meta" role="status">{{if .Query}}{{t "found" "n" .Total}}{{end}}</p>
 <section id="results" aria-label="{{t "results"}}">
   {{- range .Hits}}
-  <article class="card">
+  <article class="card specular-button">{{template "speclight"}}
     <h2 class="hit-title"><a href="/posts/{{.Post.Slug}}">{{with .Title}}{{.}}{{else}}{{.Post.Title}}{{end}}</a></h2>
     <p class="meta">{{template "date" .Post.Date}}</p>
     {{- if .Snippet}}<p class="desc snippet">{{.Snippet}}</p>{{else}}{{with .Post.Description}}<p class="desc">{{.}}</p>{{end}}{{end}}

@@ -199,7 +199,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	p.css = minifyCSS(append(css, chromaCSS()...))
 	p.cssV = versioned("/static/style.css", p.css)
 	p.scripts = map[string]script{}
-	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "theme.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "glow.js", "prefetch.js", "pele.js", "diagram.js", "footfx.js", "errorfx.js"} {
+	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "theme.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "glow.js", "prefetch.js", "pele.js", "diagram.js", "footfx.js", "errorfx.js", "specular.js"} {
 		b, err := webFS.ReadFile("web/static/" + name)
 		if err != nil {
 			panic(err)
@@ -522,6 +522,8 @@ func (p *pages) data(r *http.Request) pageData {
 }
 
 func (p *pages) render(w http.ResponseWriter, status int, name string, d pageData) {
+	// Last, so it finds the buttons post.js and the error page add at run time.
+	d.JS = append(d.JS, p.scripts["specular.js"].url)
 	var buf bytes.Buffer
 	if err := p.tmpl[d.Lang][name].ExecuteTemplate(&buf, "layout.html", d); err != nil {
 		p.log.Error("template", "page", name, "err", err)

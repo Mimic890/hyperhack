@@ -386,8 +386,8 @@ svg.logo path {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
-  height: 44px;
+  min-width: 36px;
+  height: 36px;
   padding: 0 0.5rem;
   border: 0;
   border-radius: 12px;
@@ -499,7 +499,7 @@ svg.logo path {
   --gs-accent: var(--uv);
   --gs-radius: 12px;
   --gs-inner-radius: 8px;
-  --gs-chip: 38px;
+  --gs-chip: 36px;
   --gs-row: 34px;
   --gs-font: 13px;
   --gs-menu-w: 208px;
@@ -641,6 +641,7 @@ svg.logo path {
   min-width: 0;
   overflow: hidden;
   font-weight: 500;
+  line-height: 1.35;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -694,6 +695,14 @@ svg.logo path {
 }
 /* Phones take the component's large size: 44px chip and 40px rows and swatches. */
 @media (max-width: 640px) {
+  .tools button,
+  .tools .icon {
+    min-width: 44px;
+    height: 44px;
+  }
+  .tools .search-field {
+    height: 44px;
+  }
   .glide-select {
     --gs-chip: 44px;
     --gs-row: 40px;
@@ -2693,16 +2702,11 @@ pre {
 }
 .has-hover .tools .search-field:hover {
   color: var(--text);
-  border-color: var(--uv);
 }
 .has-hover .featured:hover,
 .has-hover .post-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 30px rgb(0 0 0 / 0.16);
-}
-.has-hover .tag:hover {
-  border-color: var(--uv);
-  background: var(--uv-soft);
 }
 .has-hover .prose > h2:hover::before,
 .has-hover .prose > h3:hover::before {
@@ -2746,9 +2750,7 @@ pre {
 /* Press: a tint and a dip. Mouse only, because after a tap a touch browser keeps :active. */
 .has-hover .tools button:active,
 .has-hover .tools .icon:active,
-.has-hover .tools .search-field:active,
 .has-hover .foot-links a:active,
-.has-hover .tag:active,
 .has-hover .copy:active,
 .has-hover .search button:active,
 .has-hover .palette-close:active,
@@ -2756,7 +2758,6 @@ pre {
   background-color: var(--uv-soft);
   color: var(--text);
 }
-.has-hover .tag:active,
 .has-hover .post-card:active {
   border-color: var(--uv);
 }
@@ -2783,6 +2784,69 @@ pre {
 }
 .has-hover .featured:active {
   transform: scale(0.995);
+}
+
+/* Specular buttons: React Bits SpecularButton ported to the site stack. The light rim
+   is painted by specular.js on a canvas under the content and above the button
+   surface (`z-index: -1` inside the button's own stacking context). Buttons with a
+   border at rest keep an idle light; borderless top bar, footer and copy controls
+   light only on hover and press (the script reads both from computed styles). */
+.specular-button {
+  position: relative;
+  isolation: isolate;
+}
+.to-top.specular-button,
+.wide-toggle.specular-button {
+  position: fixed;
+}
+.specular-button__light {
+  position: absolute;
+  inset: -24px;
+  z-index: -1;
+  display: block;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  pointer-events: none;
+}
+.pager a.specular-button {
+  padding: 0 0.75rem;
+  border-radius: 12px;
+}
+.copy.specular-button {
+  border-radius: 12px;
+}
+/* Tag pills, post rows and post cards keep their light inside their own shape. The
+   row canvas reaches 12px past the row on each side to line up with the hovered row
+   plate (the same inset as .row::before) and is clipped to it. */
+.tag.specular-button > .specular-button__light {
+  clip-path: inset(24px round 999px);
+}
+.row.specular-button > .specular-button__light {
+  left: -36px;
+  right: -36px;
+  width: auto;
+  height: auto;
+  clip-path: inset(24px round 12px);
+}
+.card.specular-button > .specular-button__light {
+  clip-path: inset(24px round 12px);
+}
+.post-card.specular-button > .specular-button__light {
+  clip-path: inset(24px round 16px);
+}
+
+/* Clickable controls and cards do not select their labels: a long press or drag on a
+   button, chip or post card is a press, not a text selection. */
+button,
+summary,
+.specular-button,
+.tag,
+.featured,
+.brand,
+.hit,
+.tag-option {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* Interactions: hover and press feedback runs on every machine, also with reduced motion
@@ -2882,6 +2946,13 @@ a,
 @keyframes blur-rise {
   from { transform: translateY(-50px); }
   to { transform: translateY(0px); }
+}
+/* While the site color walks across the palette the tokens already change every
+   frame; the per-element colour transitions would only chase them. */
+.accent-mixing *,
+.accent-mixing *::before,
+.accent-mixing *::after {
+  transition: none !important;
 }
 /* End interactions. */
 

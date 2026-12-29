@@ -4,6 +4,6 @@
   <canvas class="error-code" role="img" aria-label="{{.Code}}">{{.Code}}</canvas>
   <h1>{{t .Title}}</h1>
   <p>{{t .Text}}</p>
-  <p><a href="/">{{t "back_home"}}</a></p>
+  <p><a class="specular-button" href="/">{{template "speclight"}}{{t "back_home"}}</a></p>
 </section>
 {{end}}

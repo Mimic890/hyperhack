@@ -113,7 +113,7 @@ func TestPostHead(t *testing.T) {
 		`<meta name="twitter:card" content="summary_large_image">`,
 		`<link rel="alternate" type="application/rss+xml"`,
 		`<img class="cover" src="/assets/c.png" srcset="/assets/c.png 480w, /assets/c.png 720w, /assets/c.png 1080w, /assets/c.png 1200w, /assets/c.png 1600w" sizes="100vw" alt="" width="1200" height="630" fetchpriority="high" decoding="async">`,
-		`href="/tags/dev/tools"><span>#</span>dev/tools</a>`,
+		`href="/tags/dev/tools"><canvas class="specular-button__light" aria-hidden="true"></canvas><span>#</span>dev/tools</a>`,
 	)
 	m := regexp.MustCompile(`(?s)<script type="application/ld\+json">(.*?)</script>`).FindStringSubmatch(body)
 	if m == nil {
@@ -330,7 +330,7 @@ func TestPaletteOnEveryPage(t *testing.T) {
 	for _, path := range []string{"/", "/posts/zametka", "/search", "/tags/go", "/nope"} {
 		body := s.get(path).Body.String()
 		mustContain(t, body, `<dialog class="palette" id="palette" closedby="any"`, `<script src="/static/search.js?v=`,
-			`class="palette-close" commandfor="palette" command="close"`,
+			`class="palette-close specular-button" commandfor="palette" command="close"`,
 			`role="combobox"`, `aria-controls="palette-list"`, `id="palette-list" role="listbox"`,
 			"filters by tag", "<kbd>↑ ↓</kbd>", "<kbd>Enter</kbd>", "<kbd>Esc</kbd>",
 			`<script type="application/json" id="tag-data">[{"Name":"go","Posts":2},{"Name":"dev/tools","Posts":1},{"Name":"заметки","Posts":1}]</script>`)

@@ -528,6 +528,8 @@ void main() {
   let atlas = null;
   let atlasKey = '';
   let paletteKey = '';
+  let paletteInit = false;
+  let colorMix = null;
   let time = 0;
   let glyphTime = 0;
   let introClock = settings.intro ? 0 : 1;
@@ -736,6 +738,15 @@ void main() {
       grainClock = 0;
       frameSeed = (frameSeed + 1) % 97;
     }
+    if (colorMix) {
+      const k = Math.min(1, Math.max(0, (now - colorMix.start) / 600));
+      const e = k * k * (3 - 2 * k);
+      settings.colors = colorMix.from.map((c, i) => mixHex(c, colorMix.to[i], e));
+      if (k >= 1) {
+        settings.colors = colorMix.to;
+        colorMix = null;
+      }
+    }
     updateInput(dt);
     draw();
     raf = requestAnimationFrame(frame);
@@ -786,16 +797,54 @@ void main() {
     wake();
   };
 
+  // The footer palette follows the site color along a straight chord on the color
+  // wheel: mix the old and the new palette in Oklab over the same 600ms the tokens
+  // take, so the canvas and the page arrive at the new accent together.
+  const lin = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const gam = c => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+  const toOklab = ([r, g, b]) => {
+    const R = lin(r), G = lin(g), B = lin(b);
+    const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+    const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+    const ss = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * ss,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * ss,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * ss
+    ];
+  };
+  const fromOklab = ([L, a, b]) => {
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const ss = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    return [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * ss,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * ss,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * ss
+    ];
+  };
+  const hex = rgb => '#' + rgb.map(v => Math.round(Math.min(1, Math.max(0, gam(v))) * 255).toString(16).padStart(2, '0')).join('');
+  const mixHex = (from, to, t) => {
+    const A = toOklab(parse(from)), B = toOklab(parse(to));
+    return hex(fromOklab([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]));
+  };
+
   // Palette follows the site theme and the site color: the dark theme uses the accent
   // colors as is, the light theme a deeper ramp that stays readable on white.
   const applyTheme = () => {
     const dark = isDark();
     const colors = FOOT_COLORS[accent()][dark ? 'dark' : 'light'];
-    if (settings.colors !== colors || settings.lightMode !== !dark) {
-      settings.colors = colors;
+    if (!paletteInit || settings.lightMode !== !dark) {
+      paletteInit = true;
       settings.lightMode = !dark;
+      settings.colors = colors;
+      colorMix = null;
       draw();
+      return;
     }
+    if (settings.colors === colors || settings.colors.join() === colors.join()) return;
+    colorMix = { from: settings.colors.slice(), to: colors, start: performance.now() };
+    wake();
   };
   new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent'] });
   window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
