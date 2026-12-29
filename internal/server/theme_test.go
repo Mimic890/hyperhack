@@ -176,7 +176,8 @@ process.stdout.write(JSON.stringify({ theme: root.dataset.theme || "", scheme, c
 
 // TestThemeWaveDisc: WebKit takes the click-point disc and animates only transform,
 // because WebKit clips View Transition snapshots on the main thread; other engines keep
-// the View Transition snapshots when the API exists.
+// the View Transition snapshots when the API exists, phones included, so the circle
+// reveals the page instead of a flat colour.
 func TestThemeWaveDisc(t *testing.T) {
 	const script = `const fs = require("fs");
 const src = fs.readFileSync(process.argv[1], "utf8");
@@ -262,12 +263,12 @@ setTimeout(() => {
 		{"iphone safari takes the disc even with view transitions",
 			"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1",
 			"dark", "hasvt", "light", "coarse", 1, 0, "dark", "transform:scale(0)"},
-		{"android chrome is a phone and takes the disc",
+		{"android chrome keeps view transitions",
 			"Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36",
-			"dark", "hasvt", "light", "coarse", 1, 0, "dark", "transform:scale(0)"},
-		{"android firefox is a phone and takes the disc",
+			"dark", "hasvt", "light", "coarse", 0, 1, "dark", ""},
+		{"android firefox keeps view transitions",
 			"Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0",
-			"light", "hasvt", "dark", "coarse", 1, 0, "light", "transform:scale(1."},
+			"light", "hasvt", "dark", "coarse", 0, 1, "light", ""},
 		{"desktop chrome keeps view transitions",
 			"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
 			"dark", "hasvt", "light", "fine", 0, 1, "dark", ""},
