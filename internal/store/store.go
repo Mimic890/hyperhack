@@ -74,7 +74,23 @@ CREATE TABLE IF NOT EXISTS mfa_challenges (
 	next TEXT NOT NULL DEFAULT '', expires INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS user_views (
 	user_id TEXT NOT NULL, slug TEXT NOT NULL, PRIMARY KEY (user_id, slug)) WITHOUT ROWID;
-PRAGMA user_version = 2;
+CREATE TABLE IF NOT EXISTS daily_stats (
+	day TEXT NOT NULL, slug TEXT NOT NULL,
+	views INTEGER NOT NULL DEFAULT 0, likes INTEGER NOT NULL DEFAULT 0,
+	reads INTEGER NOT NULL DEFAULT 0, read_s INTEGER NOT NULL DEFAULT 0,
+	finished INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (day, slug)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS daily_uniques (
+	day TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS rum (
+	day TEXT NOT NULL, slug TEXT NOT NULL, metric TEXT NOT NULL,
+	n INTEGER NOT NULL, sum INTEGER NOT NULL, buckets TEXT NOT NULL,
+	PRIMARY KEY (day, slug, metric)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS http_daily (
+	day TEXT NOT NULL, route TEXT NOT NULL,
+	n INTEGER NOT NULL, sum REAL NOT NULL, buckets TEXT NOT NULL,
+	PRIMARY KEY (day, route)) WITHOUT ROWID;
+PRAGMA user_version = 3;
 `
 
 // Store is safe for concurrent use.
@@ -107,9 +123,22 @@ func Open(dir string, log *slog.Logger) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate votes: %w", err)
 	}
+	var oldVer int
+	if err := db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&oldVer); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("schema version: %w", err)
+	}
 	if _, err := db.ExecContext(ctx, schema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
+	}
+	if oldVer < 3 {
+		// The per-post daily table arrived with analytics; seed its views from daily_views.
+		if _, err := db.ExecContext(ctx, `INSERT OR REPLACE INTO daily_stats (day, slug, views)
+			SELECT day, slug, n FROM daily_views`); err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("seed daily stats: %w", err)
+		}
 	}
 	// Older databases kept dislike counters; only "like" remains.
 	if _, err := db.ExecContext(ctx, `DELETE FROM counters WHERE metric = ? AND label <> 'like'`, VoteCast); err != nil {
@@ -165,17 +194,50 @@ func (s *Store) Add(ctx context.Context, day string, incs ...Inc) error {
 				ON CONFLICT (slug, metric, label) DO UPDATE SET n = n + excluded.n`, in.Slug, in.Metric, in.Label, in.N); err != nil {
 				return err
 			}
-			if in.Metric == View {
-				if _, err := tx.ExecContext(ctx, `INSERT INTO daily_views (day, slug, n) VALUES (?, ?, ?)
-					ON CONFLICT (day, slug) DO UPDATE SET n = n + excluded.n`, day, in.Slug, in.N); err != nil {
-					return err
-				}
+			if err := addDaily(ctx, tx, day, in); err != nil {
+				return err
 			}
 		}
 		return nil
 	})
 	s.log.Debug("counters added", "rows", len(incs), "err", err)
 	return s.fail("add counters", err)
+}
+
+// addDaily keeps the permanent daily tables in step with the counters:
+// per post and day views, likes, reading time and finished reads; site-wide uniques.
+func addDaily(ctx context.Context, tx *sql.Tx, day string, in Inc) error {
+	if in.Metric == View {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO daily_views (day, slug, n) VALUES (?, ?, ?)
+			ON CONFLICT (day, slug) DO UPDATE SET n = n + excluded.n`, day, in.Slug, in.N); err != nil {
+			return err
+		}
+	}
+	const up = `INSERT INTO daily_stats (day, slug, %s) VALUES (?, ?, ?)
+		ON CONFLICT (day, slug) DO UPDATE SET %s = %s + excluded.%s`
+	col := ""
+	switch {
+	case in.Metric == View:
+		col = "views"
+	case in.Metric == VoteCast && in.Label == "like":
+		col = "likes"
+	case in.Metric == ReadView:
+		col = "reads"
+	case in.Metric == ReadSecs:
+		col = "read_s"
+	case in.Metric == Depth && in.Label == "100":
+		col = "finished"
+	case in.Metric == Uniques:
+		_, err := tx.ExecContext(ctx, `INSERT INTO daily_uniques (day, n) VALUES (?, ?)
+			ON CONFLICT (day) DO UPDATE SET n = n + excluded.n`, day, in.N)
+		return err
+	}
+	if col == "" {
+		return nil
+	}
+	// col is one of the literals above, never input.
+	_, err := tx.ExecContext(ctx, fmt.Sprintf(up, col, col, col, col), day, in.Slug, in.N)
+	return err
 }
 
 // Total is one counter value.
@@ -371,8 +433,9 @@ func (s *Store) TopSearches(ctx context.Context, n int, zero bool) ([]QueryCount
 }
 
 // Prune drops search queries last seen before searchDay, keeps at most maxSearches
-// (most frequent), and drops daily views before viewDay.
-func (s *Store) Prune(ctx context.Context, searchDay, viewDay string, maxSearches int) error {
+// (most frequent), drops daily views before viewDay and RUM/HTTP latency rows
+// before analyticsDay. Permanent daily_stats and daily_uniques are never pruned.
+func (s *Store) Prune(ctx context.Context, searchDay, viewDay, analyticsDay string, maxSearches int) error {
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM searches WHERE day < ?`, searchDay); err != nil {
 			return err
@@ -381,7 +444,13 @@ func (s *Store) Prune(ctx context.Context, searchDay, viewDay string, maxSearche
 			(SELECT query FROM searches ORDER BY n DESC, day DESC, query LIMIT ?)`, maxSearches); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `DELETE FROM daily_views WHERE day < ?`, viewDay)
+		if _, err := tx.ExecContext(ctx, `DELETE FROM daily_views WHERE day < ?`, viewDay); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM rum WHERE day < ?`, analyticsDay); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM http_daily WHERE day < ?`, analyticsDay)
 		return err
 	})
 	return s.fail("prune", err)

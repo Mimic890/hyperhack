@@ -588,6 +588,31 @@
     copies = 0;
     post("/api/beacon", b, true).catch(() => {});
   };
+  // RUM: one timing report per page load (TTFB, LCP, full load), sent when the
+  // page is hidden or shortly after load; prerendered pages wait for pagereveal.
+  let rumSent = false;
+  const sendRUM = () => {
+    if (rumSent || document.prerendering) return;
+    const nav = performance.getEntriesByType("navigation")[0];
+    if (!nav) return;
+    const ttfb = Math.round(nav.responseStart);
+    const load = Math.round(nav.loadEventEnd || performance.now());
+    if (ttfb <= 0 || load <= 0) return;
+    rumSent = true;
+    const body = { slug, ttfb: Math.min(ttfb, 60000), lcp: Math.min(Math.round(lcpMs), 60000), load: Math.min(load, 60000) };
+    post("/api/rum", body, true).catch(() => {});
+  };
+  let lcpMs = 0;
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) lcpMs = e.startTime;
+    }).observe({ type: "largest-contentful-paint", buffered: true });
+  } catch {
+    // LCP is optional
+  }
+  if (document.readyState === "complete") setTimeout(sendRUM, 1500);
+  else addEventListener("load", () => setTimeout(sendRUM, 1500));
+  addEventListener("pagehide", sendRUM);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flush();
     else since = performance.now();

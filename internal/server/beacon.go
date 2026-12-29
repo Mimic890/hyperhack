@@ -116,6 +116,7 @@ type visitors struct {
 	day       string
 	key       []byte                // HMAC(VISITOR_SECRET, day)
 	seen      map[[16]byte]uint8    // hash(visitor, slug) → bit 0 viewed, bits 1–4 depth markers
+	uniq      map[[16]byte]struct{} // visitors seen today, for the daily unique count
 	views     map[string]*viewState // page view id → running sum
 	lastPurge time.Time
 	fullWarn  func(what string) // called once per day when a map is full
@@ -126,15 +127,22 @@ func newVisitors(secret string, warn func(string)) *visitors {
 	return &visitors{secret: []byte(secret), now: time.Now, views: map[string]*viewState{}, fullWarn: warn}
 }
 
-// visitorKey is HMAC(daily_key, ip_prefix + user_agent) bound to the post. Caller holds mu.
-func (v *visitors) visitorKey(ip netip.Addr, ua, slug string) [16]byte {
+// visitorHash is HMAC(daily_key, ip_prefix + user_agent): the day's visitor id. Caller holds mu.
+func (v *visitors) visitorHash(ip netip.Addr, ua string) [16]byte {
 	m := hmac.New(sha256.New, v.key)
 	m.Write([]byte(ratelimit.Key(ip).String()))
 	m.Write([]byte{0})
 	m.Write([]byte(ua))
-	visitor := m.Sum(nil)
+	var k [16]byte
+	copy(k[:], m.Sum(nil))
+	return k
+}
+
+// visitorKey is the day's visitor id bound to the post. Caller holds mu.
+func (v *visitors) visitorKey(ip netip.Addr, ua, slug string) [16]byte {
+	visitor := v.visitorHash(ip, ua)
 	h := sha256.New()
-	h.Write(visitor)
+	h.Write(visitor[:])
 	h.Write([]byte(slug))
 	var k [16]byte
 	copy(k[:], h.Sum(nil))
@@ -149,6 +157,7 @@ func (v *visitors) rollDay(now time.Time) {
 	m := hmac.New(sha256.New, v.secret)
 	m.Write([]byte(day))
 	v.day, v.key, v.seen, v.warned = day, m.Sum(nil), map[[16]byte]uint8{}, map[string]bool{}
+	v.uniq = map[[16]byte]struct{}{}
 }
 
 func (v *visitors) warnFull(what string) {
@@ -202,6 +211,13 @@ func (v *visitors) apply(b *beacon, p *content.Post, ip netip.Addr, ua string, c
 		incs = append(incs, store.Inc{Slug: p.Slug, Metric: metric, Label: label, N: int64(n)})
 	}
 
+	// One daily visitor count for the whole site, posts or not.
+	if dk := v.visitorHash(ip, ua); true {
+		if _, ok := v.uniq[dk]; !ok && len(v.uniq) < maxSeen {
+			v.uniq[dk] = struct{}{}
+			incs = append(incs, store.Inc{Metric: store.Uniques, N: 1})
+		}
+	}
 	k := v.visitorKey(ip, ua, p.Slug)
 	mask, known := v.seen[k]
 	if !known && len(v.seen) >= maxSeen {

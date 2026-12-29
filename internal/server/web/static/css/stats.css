@@ -1,0 +1,208 @@
+/* Admin analytics page: summary cards, the SVG day chart, tables and the
+   progress-bar lists for shares, sources and devices. */
+
+.stats {
+  width: min(100% - 2 * var(--gutter), 66rem);
+  margin: clamp(2rem, 6vw, 4.5rem) auto;
+}
+
+.stats h2 {
+  font-size: 1.05rem;
+  font-weight: 650;
+  margin: 0 0 0.7rem;
+}
+
+.stats-win.is-active {
+  background: var(--uv);
+  color: var(--bg);
+}
+
+.stats-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.1rem;
+}
+
+.stats-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.85rem 1rem;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.stats-num {
+  font-size: 1.55rem;
+  font-weight: 650;
+  line-height: 1.15;
+}
+
+.stats-cap {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.stats-chart {
+  margin-bottom: 1.1rem;
+}
+
+.stats-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.6rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.lg {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 3px;
+}
+
+.lg-views {
+  background: var(--uv);
+}
+
+.lg-uniques {
+  background: var(--muted);
+  margin-left: 0.7rem;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: 180px;
+}
+
+.chart .bar-views {
+  fill: var(--uv);
+}
+
+.chart .bar-uniques {
+  fill: var(--muted);
+}
+
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-block {
+  margin-bottom: 1.3rem;
+}
+
+.stats-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 0.9rem 1.6rem;
+}
+
+.stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-table th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 550;
+  font-size: 0.82rem;
+  padding: 0.35rem 0.5rem 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.stats-table td {
+  padding: 0.45rem 0.5rem 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.stats-table td a {
+  color: var(--text);
+}
+
+.stats-table code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.stats-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.stats-list li,
+.stats-bars li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.stats-list li span,
+.stats-bars li .sb-label {
+  flex: 1 1 6rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stats-list li b,
+.stats-bars li b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-bars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: statstop;
+}
+
+.stats-bars li .sb-label::before {
+  counter-increment: statstop;
+  content: counter(statstop) ". ";
+  color: var(--muted);
+}
+
+.stats-bars a {
+  color: var(--text);
+}
+
+.stats-list progress,
+.stats-bars progress {
+  flex: 0 0 6.5rem;
+  height: 0.45rem;
+  accent-color: var(--uv);
+}
+
+.stats-bars progress {
+  accent-color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .stats-list progress,
+  .stats-bars progress {
+    flex-basis: 4rem;
+  }
+
+  .chart {
+    height: 140px;
+  }
+}

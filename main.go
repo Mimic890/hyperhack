@@ -76,7 +76,7 @@ func run() int {
 	httpLog := log.With("component", "http")
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           server.New(log, cfg, server.Deps{Ready: &ready, Sync: v.Sync, Index: v.Index, Store: st, SyncStats: v.Stats, Auth: authSvc, Vault: v}),
+		Handler:           server.New(log, cfg, server.Deps{Ready: &ready, Sync: v.Sync, Index: v.Index, Store: st, SyncStats: v.Stats, Auth: authSvc, Vault: v, FlushEvery: time.Minute}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -94,7 +94,7 @@ func run() int {
 	defer stopVault()
 	vaultErr := make(chan error, 1)
 	go func() { vaultErr <- v.Run(vaultCtx, &ready) }()
-	go prune(vaultCtx, st, cfg.PopularDays)
+	go prune(vaultCtx, st, cfg.PopularDays, cfg.SearchRetentionDays, cfg.AnalyticsRetentionDays)
 	if authSvc != nil {
 		go runAuth(ctx, authSvc, mainLog)
 	}
@@ -147,19 +147,17 @@ func runAuth(ctx context.Context, svc *auth.Service, log *slog.Logger) {
 	svc.Run(ctx)
 }
 
-// Search query TTL and cap (SPEC → Data: bounded growth).
-const (
-	searchTTLDays = 90
-	maxSearches   = 10000
-)
+// maxSearches caps the search query table (SPEC → Data: bounded growth).
+const maxSearches = 10000
 
 // prune keeps the SQLite tables bounded: hourly, and once at start.
-func prune(ctx context.Context, st *store.Store, popularDays int) {
+func prune(ctx context.Context, st *store.Store, popularDays, searchDays, analyticsDays int) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
 	for {
 		now := time.Now()
-		_ = st.Prune(ctx, store.Day(now.AddDate(0, 0, -searchTTLDays)), store.Day(now.AddDate(0, 0, -popularDays)), maxSearches) // logged by store
+		_ = st.Prune(ctx, store.Day(now.AddDate(0, 0, -searchDays)), store.Day(now.AddDate(0, 0, -popularDays)),
+			store.Day(now.AddDate(0, 0, -analyticsDays)), maxSearches) // logged by store
 		select {
 		case <-ctx.Done():
 			return

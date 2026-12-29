@@ -90,6 +90,29 @@ func (m *registry) searchQuery(zero bool) {
 	}
 }
 
+// drainHTTP returns the per-route latency histograms gathered since the last call
+// and clears them, for the daily table behind /admin/stats.
+func (m *registry) drainHTTP() []store.HTTPDelta {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.dur) == 0 {
+		return nil
+	}
+	out := make([]store.HTTPDelta, 0, len(m.dur))
+	for route, h := range m.dur {
+		if h.n == 0 {
+			continue
+		}
+		counts := make([]int64, len(latencyBuckets))
+		for i, c := range h.counts {
+			counts[i] = int64(c)
+		}
+		out = append(out, store.HTTPDelta{Route: route, N: int64(h.n), Sum: h.sum, Buckets: counts})
+	}
+	m.dur = map[string]*histogram{}
+	return out
+}
+
 // expo writes Prometheus text format.
 type expo struct{ bytes.Buffer }
 

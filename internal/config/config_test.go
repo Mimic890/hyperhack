@@ -59,6 +59,19 @@ func TestLoadDefaults(t *testing.T) {
 	if c.TrustedProxies != nil {
 		t.Errorf("TrustedProxies default = %v, want none", c.TrustedProxies)
 	}
+	if c.AnalyticsRetentionDays != 90 || c.SearchRetentionDays != 90 || c.PopularDays != 30 {
+		t.Errorf("retention defaults = %d/%d/%d", c.AnalyticsRetentionDays, c.SearchRetentionDays, c.PopularDays)
+	}
+	env2 := validEnv()
+	env2["ANALYTICS_RETENTION_DAYS"], env2["SEARCH_RETENTION_DAYS"] = "30", "180"
+	if c3, err := load(env2); err != nil || c3.AnalyticsRetentionDays != 30 || c3.SearchRetentionDays != 180 {
+		t.Errorf("custom retention = %+v, %v", c3, err)
+	}
+	bad := validEnv()
+	bad["ANALYTICS_RETENTION_DAYS"] = "0"
+	if _, err := load(bad); err == nil {
+		t.Error("ANALYTICS_RETENTION_DAYS=0 accepted")
+	}
 }
 
 func TestLoadRejectsPlaceholders(t *testing.T) {
