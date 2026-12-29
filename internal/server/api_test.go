@@ -146,7 +146,7 @@ func TestVote(t *testing.T) {
 		t.Errorf("replay = %d", rec.Code)
 	}
 	page := s.get("/posts/zametka", vid).Body.String()
-	mustContain(t, page, `class="pulse-heart" data-vote="like" data-count="1" data-liked="true" aria-pressed="true"`, `<span class="pulse-heart__count" aria-hidden="true">1</span>`, `src="/static/altcha.js?v=`, `src="/static/pulse-heart.js?v=`, `src="/static/post.js?v=`)
+	mustContain(t, page, `class="vote like specular-button" data-vote="like" aria-pressed="true"`, `<span class="n">1</span>`, `<canvas class="specular-button__light" aria-hidden="true"></canvas>`, `src="/static/altcha.js?v=`, `src="/static/post.js?v=`)
 	if strings.Contains(page, `data-vote="dislike"`) {
 		t.Error("dislike button is still on the page")
 	}
@@ -271,7 +271,7 @@ func TestPopular(t *testing.T) {
 
 func TestStaticScripts(t *testing.T) {
 	s := seoSite(t)
-	for _, name := range []string{"search.js", "altcha.js", "post.js", "pulse-heart.js"} {
+	for _, name := range []string{"search.js", "altcha.js", "post.js"} {
 		if rec := s.get("/static/" + name); rec.Code != 200 || rec.Header().Get("Content-Type") != "text/javascript; charset=utf-8" {
 			t.Errorf("%s = %d", name, rec.Code)
 		}

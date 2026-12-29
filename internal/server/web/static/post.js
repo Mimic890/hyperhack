@@ -1,4 +1,4 @@
-// Post page: the like reaction (with ALTCHA), contents, copy buttons, sharing and the metrics beacon.
+// Post page: the like button (with ALTCHA), contents, copy buttons, sharing and the metrics beacon.
 // The page works without this script.
 (() => {
   const article = document.querySelector("article.post[data-slug]");
@@ -8,34 +8,42 @@
   const post = (url, body, keepalive) =>
     fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive });
 
-  // Like: PulseHeart's press runs at once; the vote itself is one like per visitor
-  // behind ALTCHA, and a failed request rolls the heart back.
+  // Like: click -> challenge -> solve -> vote. Clicking the pressed heart removes the like.
   const votes = article.querySelector(".votes");
   const status = votes?.querySelector("[role=status]");
-  const heartButton = votes?.querySelector(".pulse-heart");
-  // The solver needs crypto.subtle (secure contexts only); without it the heart stays disabled.
-  if (votes && heartButton && globalThis.hyperhackPulseHeart && globalThis.hyperhackAltcha && globalThis.crypto?.subtle) {
-    const heart = globalThis.hyperhackPulseHeart(heartButton, {
-      onChange: async (liked) => {
-        votes.setAttribute("aria-busy", "true");
+  // The solver needs crypto.subtle (secure contexts only); without it the button stays disabled.
+  if (votes && globalThis.hyperhackAltcha && globalThis.crypto?.subtle) {
+    const buttons = votes.querySelectorAll("button[data-vote]");
+    const busy = (on) => {
+      votes.setAttribute("aria-busy", String(on));
+      buttons.forEach((b) => (b.disabled = on));
+    };
+    buttons.forEach((btn) => {
+      btn.disabled = false;
+      btn.addEventListener("click", async () => {
+        const vote = btn.getAttribute("aria-pressed") === "true" ? "none" : btn.dataset.vote;
+        busy(true);
         status.textContent = "";
         try {
           const r1 = await fetch("/api/altcha");
           if (!r1.ok) throw new Error(String(r1.status));
           const altcha = await globalThis.hyperhackAltcha.solve(await r1.json());
-          const r2 = await post("/api/vote", { slug, vote: liked ? "like" : "none", altcha }, false);
+          const r2 = await post("/api/vote", { slug, vote, altcha }, false);
           if (!r2.ok) throw new Error(String(r2.status));
           const res = await r2.json();
-          return { liked: res.vote === "like", total: res.likes };
-        } catch (err) {
+          buttons.forEach((b) => {
+            b.setAttribute("aria-pressed", String(b.dataset.vote === res.vote));
+            const n = b.querySelector(".n");
+            if (n && n.textContent !== String(res.likes)) n.textContent = String(res.likes);
+            if (b.dataset.label) b.setAttribute("aria-label", `${b.dataset.label}, ${res.likes}`);
+          });
+        } catch {
           status.textContent = votes.dataset.error;
-          throw err;
         } finally {
-          votes.removeAttribute("aria-busy");
+          busy(false);
         }
-      },
+      });
     });
-    if (heart) heart.enable();
   }
 
   // Beacon: on every hide, send what is new since the last send. Every delta carries

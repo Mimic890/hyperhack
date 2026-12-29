@@ -38,13 +38,7 @@
       </div>
       <footer class="votes" lang="{{$d.Lang}}" data-error="{{t "vote_error"}}" data-link-copied="{{t "link_copied"}}">
         <span class="votes-question">{{t "helpful"}}</span>
-        <button type="button" class="pulse-heart" data-vote="like" data-count="{{$d.Votes.Likes}}" data-liked="{{eq $d.MyVote 1}}" aria-pressed="{{eq $d.MyVote 1}}" data-label="{{t "like"}}" disabled>
-          <span class="pulse-heart__pill">
-            <span class="pulse-heart__heart" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g>{{template "heartpath"}}</g></svg></span>
-            <span class="pulse-heart__count" aria-hidden="true">{{$d.Votes.Likes}}</span>
-            <span class="pulse-heart__sr">{{t "like"}}, {{$d.Votes.Likes}}</span>
-          </span>
-        </button>
+        <button type="button" class="vote like specular-button" data-vote="like" aria-pressed="{{eq $d.MyVote 1}}" data-label="{{t "like"}}" aria-label="{{t "like"}}, {{$d.Votes.Likes}}" title="{{t "like"}}" disabled>{{template "speclight"}}<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">{{template "heartpath"}}</svg><span class="n">{{$d.Votes.Likes}}</span></button>
         <span class="meta vote-status" role="status"></span>
         <button type="button" class="vote share specular-button" aria-label="{{t "share"}}" title="{{t "share"}}" hidden>{{template "speclight"}}<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.6M8.2 13.2l7.6 4.6"/></g></svg></button>
         <span class="sr share-status" role="status"></span>

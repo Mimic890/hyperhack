@@ -2304,6 +2304,24 @@ pre {
 .vote-status {
   margin: 0;
 }
+.vote:disabled {
+  cursor: default;
+}
+.vote.like svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vote.like .n {
+  color: var(--text);
+}
+.vote.like[aria-pressed="true"] svg {
+  color: #ff4d6d;
+  fill: currentColor;
+}
 .votes-question {
   margin-right: 0.25rem;
   font-weight: 600;
@@ -2683,19 +2701,10 @@ pre {
 .has-hover a:hover {
   text-decoration-thickness: 2px;
 }
-.has-hover .tools button:hover,
-.has-hover .tools .icon:hover,
-.has-hover .foot-links a:hover,
-.has-hover .toc-sheet-close:hover {
-  color: var(--text);
-  background: var(--uv-soft);
-  transform: translateY(-1px);
-}
 .has-hover .tools .search-field:hover {
   color: var(--text);
 }
-.has-hover .featured:hover,
-.has-hover .post-card:hover {
+.has-hover .featured:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 30px rgb(0 0 0 / 0.16);
 }
@@ -2703,55 +2712,11 @@ pre {
 .has-hover .prose > h3:hover::before {
   opacity: 1;
 }
-.has-hover .copy:hover {
-  color: var(--text);
-  background: var(--uv-soft);
-}
-.has-hover .vote:hover:not(:disabled) {
-  border-color: var(--uv);
-  color: var(--text);
-  background: var(--uv-soft);
-}
-.has-hover .post-card:hover {
-  border-color: var(--uv);
-}
 .has-hover .row:hover::before {
   opacity: 1;
 }
-.has-hover .pager a:hover {
-  color: var(--uv);
-}
-.has-hover .pager [rel="prev"]:hover {
-  transform: translateX(-2px);
-}
-.has-hover .pager [rel="next"]:hover {
-  transform: translateX(2px);
-}
-.has-hover .to-top:hover,
-.has-hover .wide-toggle:hover {
-  color: var(--text);
-  border-color: var(--uv);
-  transform: translateY(-1px);
-}
-.has-hover .error a:hover {
-  border-color: var(--uv);
-  background: var(--uv-soft);
-}
 
 /* Press: a tint and a dip. Mouse only, because after a tap a touch browser keeps :active. */
-.has-hover .tools button:active,
-.has-hover .tools .icon:active,
-.has-hover .foot-links a:active,
-.has-hover .copy:active,
-.has-hover .search button:active,
-.has-hover .palette-close:active,
-.has-hover .toc-sheet-close:active {
-  background-color: var(--uv-soft);
-  color: var(--text);
-}
-.has-hover .post-card:active {
-  border-color: var(--uv);
-}
 .has-hover .tools button:active,
 .has-hover .tools .icon:active,
 .has-hover .tools .search-field:active,
@@ -2779,9 +2744,8 @@ pre {
 
 /* Specular buttons: React Bits SpecularButton ported to the site stack. The light rim
    is painted by specular.js on a canvas under the content and above the button
-   surface (`z-index: -1` inside the button's own stacking context). Buttons with a
-   border at rest keep an idle light; borderless top bar, footer and copy controls
-   light only on hover and press (the script reads both from computed styles). */
+   surface (`z-index: -1` inside the button's own stacking context). Every button
+   lights only while hovered or pressed; resting borders stay CSS. */
 .specular-button {
   position: relative;
   isolation: isolate;
@@ -2945,155 +2909,6 @@ a,
 .accent-mixing *::after {
   transition: none !important;
 }
-/* PulseHeart: the like reaction on a post (React Bits PulseHeart port). */
-.pulse-heart {
-  --ph-size: 28px;
-  --ph-corner: 999px;
-  --ph-pill: var(--raise);
-  --ph-idle: var(--muted);
-  --ph-liked: #ff4d6d;
-  --ph-text: var(--text);
-  --ph-roll: 350ms;
-  --ph-stroke: 1.75px;
-  --ph-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--ph-corner);
-  background: none;
-  color: var(--ph-text);
-  font-family: inherit;
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-  outline: none;
-  transition: transform 160ms var(--ph-ease-out);
-}
-.pulse-heart[data-pressed] {
-  transform: scale(0.97);
-}
-.pulse-heart:focus-visible {
-  outline: 1.5px solid color-mix(in srgb, var(--ph-text) 45%, transparent);
-  outline-offset: 3px;
-}
-.pulse-heart:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.pulse-heart__pill {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--ph-size) * 0.25);
-  padding: calc(var(--ph-size) * 0.3);
-  padding-inline-end: calc(var(--ph-size) * 0.4);
-  border-radius: var(--ph-corner);
-  background: var(--ph-pill);
-  box-shadow:
-    inset 0 0 0 1px var(--line),
-    inset 0 2px 1px -1px rgba(255, 255, 255, 0.07),
-    0 2px 4px rgba(0, 0, 0, 0.07),
-    0 5px 14px rgba(0, 0, 0, 0.04);
-  transition: background-color 200ms ease;
-  transform-origin: center;
-}
-.pulse-heart[data-liked="true"] .pulse-heart__pill {
-  background: color-mix(in srgb, var(--ph-liked) 8%, var(--ph-pill));
-}
-.pulse-heart__heart {
-  display: block;
-  width: var(--ph-size);
-  height: var(--ph-size);
-  color: var(--ph-idle);
-  transform-origin: center;
-  transition: color 160ms ease;
-}
-.pulse-heart__heart svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: var(--ph-stroke);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.pulse-heart__heart svg * {
-  vector-effect: non-scaling-stroke;
-}
-.pulse-heart[data-liked="true"] .pulse-heart__heart svg {
-  fill: currentColor;
-}
-.pulse-heart[data-liked="true"] .pulse-heart__heart {
-  color: var(--ph-liked);
-  filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--ph-liked) 28%, transparent));
-}
-.pulse-heart[data-running] .pulse-heart__heart,
-.pulse-heart[data-instant] .pulse-heart__heart {
-  transition: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  .pulse-heart:not([data-liked="true"]):not(:disabled):hover .pulse-heart__heart {
-    color: color-mix(in srgb, var(--ph-idle) 45%, var(--ph-liked));
-  }
-}
-.pulse-heart__count {
-  display: inline-flex;
-  font-size: calc(var(--ph-size) * 0.5);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  color: var(--ph-text);
-}
-.pulse-heart__count > span {
-  display: block;
-  height: 1em;
-}
-.pulse-heart__slot {
-  position: relative;
-  overflow: hidden;
-}
-.pulse-heart__roll {
-  display: flex;
-  flex-direction: column;
-  transition: transform var(--ph-roll) var(--ph-ease-out);
-}
-.pulse-heart__roll > span {
-  display: block;
-  height: 1em;
-  line-height: 1;
-}
-.pulse-heart__sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-@media (pointer: coarse) {
-  .pulse-heart {
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
-@media (prefers-contrast: more) {
-  .pulse-heart__pill {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ph-text) 25%, transparent);
-  }
-}
-
 /* End interactions. */
 
 /* Contents tree: fold, marker, chevron and accent line run even with reduced
