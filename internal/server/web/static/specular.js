@@ -425,13 +425,19 @@ void main() {
   const clearPointer = (event) => {
     if (event.pointerType === "mouse") return;
     pointer.known = false;
-    // A lifted finger should not leave the light fading for a second.
+    // A lifted finger should not leave the light fading for a second. Only the
+    // button that was actually lit fades; marking every control dirty would
+    // redraw the whole page's canvases on each tap.
+    let lit = false;
     for (const inst of instances) {
+      const active = inst.state.press > 0.002 || inst.state.level > 0.001;
       inst.state.press = 0;
+      if (!active) continue;
       inst.quicken = true;
       inst.dirty = true;
+      lit = true;
     }
-    wake();
+    if (lit) wake();
   };
   window.addEventListener("pointerup", clearPointer, { passive: true });
   window.addEventListener("pointercancel", clearPointer, { passive: true });

@@ -65,7 +65,7 @@ const make2d = (canvas) => {
     clearRect() { ctx.clears++; },
     fillRect() {},
     getImageData() { const c = parseFill(ctx.fillStyle); return { data: [c[0], c[1], c[2], 255] }; },
-    drawImage() { ctx.lastDraw = draws[draws.length - 1] || null; }
+    drawImage() { ctx.lastDraw = draws[draws.length - 1] || null; ctx.draws = (ctx.draws || 0) + 1; }
   };
   return ctx;
 };
@@ -136,7 +136,8 @@ globalThis.IntersectionObserver = class { constructor(fn) { this.fn = fn; observ
 globalThis.MutationObserver = class { constructor(fn) { this.fn = fn; observers.mo.push(this); } observe() {} disconnect() {} };
 
 (0, eval)(src);
-const frame = (now) => { const q = [...rafQueue.values()]; rafQueue.clear(); for (const fn of q) fn(now); };
+let clock = 0;
+const frame = (now = 0) => { clock = Math.max(now, clock + 16); const q = [...rafQueue.values()]; rafQueue.clear(); for (const fn of q) fn(clock); };
 const run = (from, n) => { for (let i = 0; i < n; i++) frame(from + i * 16); };
 const drawOf = (el, key) => (el.ctx.lastDraw ? el.ctx.lastDraw[key] : null);
 const out = { glCount, buttons: {} };
@@ -186,16 +187,17 @@ out.afterLeave = { footer: drawOf(footer, "uIntensity"), vote: drawOf(vote, "uIn
 // Theme change: the accent token recolors the rim on the next draw.
 rootProps["--uv"] = "#FB923C";
 for (const o of observers.mo) o.fn();
-frame(1000);
+frame(2300);
 out.theme = { voteColor: drawOf(vote, "uLineColor"), topbarColor: drawOf(topbar, "uLineColor") };
 
 // Resize: the canvas backing store follows the new border box (2x ratio + 48px pad).
 vote.rect.width = 100;
 for (const o of observers.ro) o.fn([{ target: vote, borderBoxSize: [{ inlineSize: 100, blockSize: 50 }] }]);
-frame(1016);
+frame(2340);
 out.resize = { canvas: [vote.canvas.width, vote.canvas.height] };
 
 if (mode === "touch") {
+  for (let i = 0; i < 80; i++) frame();
   out.touchCanvases = els.map((e) => [e.canvas.width, e.canvas.height]);
   // Touch moves do not drive a hover light.
   for (const fn of winListeners.pointermove || []) fn({ clientX: 1010, clientY: 20, pointerType: "touch" });
@@ -205,10 +207,13 @@ if (mode === "touch") {
   for (const fn of topbar.listeners.pointerdown || []) fn({ clientX: 1010, clientY: 20, pointerType: "touch" });
   run(3200, 12);
   out.touchDown = drawOf(topbar, "uIntensity");
+  const beforeUp = [footer.ctx.draws || 0, vote.ctx.draws || 0, copy.ctx.draws || 0];
   for (const fn of winListeners.pointerup || []) fn({ clientX: 1010, clientY: 20, pointerType: "touch" });
   run(3400, 10);
   out.touchUp = drawOf(topbar, "uIntensity");
   out.touchUpWindow = drawOf(topbar, "uWindow");
+  // Only the lit button fades on lift; other canvases are not redrawn.
+  out.touchUpOthers = [footer.ctx.draws || 0, vote.ctx.draws || 0, copy.ctx.draws || 0].map((n, i) => n - beforeUp[i]);
 }
 
 process.stdout.write(JSON.stringify(out));`
@@ -303,6 +308,7 @@ process.stdout.write(JSON.stringify(out));`
 	var touch struct {
 		TouchCanvases [][2]int
 		TouchMove     float64
+		TouchUpOthers []int
 		TouchDown     float64
 		TouchUp       float64
 		TouchUpWindow [2]float64
@@ -324,5 +330,10 @@ process.stdout.write(JSON.stringify(out));`
 	}
 	if touch.TouchUpWindow[0] > 10.0/360+0.001 {
 		t.Errorf("touch release kept press window: %v", touch.TouchUpWindow[0])
+	}
+	for i, n := range touch.TouchUpOthers {
+		if n != 0 {
+			t.Errorf("touch lift redrew inactive canvas %d: %d draws", i, n)
+		}
 	}
 }
