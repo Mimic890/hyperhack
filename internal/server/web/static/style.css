@@ -101,6 +101,9 @@ body {
   color: var(--text);
   font: 400 1.0625rem/1.65 "Onest", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  /* The featured card's outer glow pokes 40px past the card, beyond a phone's gutter;
+     clip at the viewport so mobile browsers do not widen the layout and pan sideways. */
+  overflow-x: clip;
 }
 
 a {
