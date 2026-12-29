@@ -44,22 +44,6 @@ example.com {
 		respond 404
 	}
 
-	# Assets straight from the mirror (vault/assets/), allowed extensions only.
-	handle /assets/* {
-		@allowed path *.png *.jpg *.jpeg *.webp *.avif *.gif *.svg *.mp4 *.webm
-		handle @allowed {
-			root * /srv/hyperhack/vault
-			header {
-				X-Content-Type-Options nosniff
-				Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
-				# Lighthouse wants a long lifetime; assets keep their names, so 30 days.
-				Cache-Control "public, max-age=2592000"
-			}
-			file_server
-		}
-		respond 404
-	}
-
 	handle {
 		request_body /api/* {
 			max_size 16KB

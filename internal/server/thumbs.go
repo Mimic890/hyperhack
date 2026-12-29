@@ -100,7 +100,7 @@ func (p *pages) thumb(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := r.PathValue("path")
-	if k, err := content.Classify(key); err != nil || k != content.KindAsset || !thumbable(key) {
+	if k, err := content.Classify(key); err != nil || k != content.KindAsset || !thumbable(key) || !p.assetAllowed(key) {
 		p.notFound(w, r)
 		return
 	}
