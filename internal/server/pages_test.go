@@ -33,7 +33,7 @@ func testConfig() *config.Config {
 		SiteName: "Test <Blog>", SiteURL: u, DefaultLang: "en", ReadingWPM: 200, PageSize: 2, PrefetchAhead: 3,
 		AltchaHMACKey: "0123456789abcdef0123456789abcdef", VisitorSecret: "visitor-secret-visitor-secret-32b",
 		AltchaExpires: 5 * time.Minute, AltchaMaxNumber: 1000, PopularDays: 30,
-		RateVote: lots, RateBeacon: lots, RateSearch: lots, RateReindex: lots, MetricsAllow: private,
+		RateVote: lots, RateBeacon: lots, RateSearch: lots, RateReindex: lots, RateDav: lots, MetricsAllow: private,
 	}
 }
 

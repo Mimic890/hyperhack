@@ -46,6 +46,9 @@ func TestLoadDefaults(t *testing.T) {
 	if c.RateVote != (Rate{10, time.Minute}) || c.RateSearch != (Rate{30, time.Minute}) {
 		t.Errorf("bad rate defaults: %+v %+v", c.RateVote, c.RateSearch)
 	}
+	if c.RateDav != (Rate{600, time.Minute}) || c.WebDAVPassword != "" {
+		t.Errorf("bad webdav defaults: %+v %q", c.RateDav, c.WebDAVPassword)
+	}
 	if c.MaxPostBytes != 1<<20 || c.MaxObjects != 10000 || c.AltchaExpires != 5*time.Minute {
 		t.Errorf("bad limit defaults")
 	}
@@ -78,17 +81,48 @@ func TestLoadRejectsPlaceholders(t *testing.T) {
 	}
 }
 
+func TestWebDAVPassword(t *testing.T) {
+	env := validEnv()
+	const good = "0123456789abcdef"
+	env["WEBDAV_PASSWORD"] = good
+	if c, err := load(env); err != nil || c.WebDAVPassword != good {
+		t.Errorf("valid password: c = %+v, err = %v", c, err)
+	}
+	for _, bad := range []string{"short", strings.Repeat("x", 15)} {
+		env["WEBDAV_PASSWORD"] = bad
+		_, err := load(env)
+		if err == nil || !strings.Contains(err.Error(), "WEBDAV_PASSWORD") {
+			t.Errorf("short password %q: err = %v, want WEBDAV_PASSWORD error", bad, err)
+		}
+		if err != nil && strings.Contains(err.Error(), bad) {
+			t.Errorf("short password error leaks the value: %v", err)
+		}
+	}
+	for _, placeholder := range []string{"change-me-0123456", "prefix-CHANGE-ME-suffix"} {
+		env["WEBDAV_PASSWORD"] = placeholder
+		_, err := load(env)
+		if err == nil || !strings.Contains(err.Error(), "WEBDAV_PASSWORD: still the placeholder") {
+			t.Errorf("placeholder %q: err = %v", placeholder, err)
+		}
+		if err != nil && strings.Contains(err.Error(), placeholder) {
+			t.Errorf("placeholder error leaks the value: %v", err)
+		}
+	}
+}
+
 func TestLoadErrors(t *testing.T) {
 	cases := map[string]string{
 		"SITE_NAME":        "",
 		"SITE_URL":         "ftp://example.com",
 		"REINDEX_TOKEN":    "short",
 		"ALTCHA_HMAC_KEY":  "",
+		"WEBDAV_PASSWORD":  "short",
 		"DEFAULT_LANG":     "de",
 		"LOG_LEVEL":        "loud",
 		"LOG_FORMAT":       "xml",
 		"PAGE_SIZE":        "0",
 		"RATE_LIMIT_VOTE":  "10",
+		"RATE_LIMIT_DAV":   "600",
 		"METRICS_ALLOW":    "10.0.0.0/33",
 		"GITHUB_URL":       "javascript:alert(1)",
 		"DEFAULT_OG_IMAGE": "../etc/og.png",
