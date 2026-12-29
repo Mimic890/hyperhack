@@ -175,6 +175,7 @@ func TestMotionGated(t *testing.T) {
 		{"/* Interactions:", "/* End interactions. */"},
 		{"/* Contents tree:", "/* End contents tree. */"},
 		{"/* Page motion:", "/* End page motion. */"},
+		{"/* Border glow:", "/* End border glow. */"},
 	} {
 		if a := strings.Index(rest, pair[0]); a >= 0 {
 			if b := strings.Index(rest[a:], pair[1]); b >= 0 {
