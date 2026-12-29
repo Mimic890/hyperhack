@@ -447,8 +447,7 @@ void main() {
   const FOOT_COLORS = {
     orange: { dark: ['#ff5d00', '#ffffff', '#ffffff'], light: ['#ff9a5c', '#e2570a', '#8a2c02'] },
     blue: { dark: ['#3b82f6', '#ffffff', '#ffffff'], light: ['#60a5fa', '#2563eb', '#1e3a8a'] },
-    purple: { dark: ['#a855f7', '#ffffff', '#ffffff'], light: ['#c084fc', '#9333ea', '#581c87'] },
-    teal: { dark: ['#14b8a6', '#ffffff', '#ffffff'], light: ['#5eead4', '#0d9488', '#134e4a'] }
+    purple: { dark: ['#a855f7', '#ffffff', '#ffffff'], light: ['#c084fc', '#9333ea', '#581c87'] }
   };
   const accent = () => {
     const a = document.documentElement.dataset.accent;

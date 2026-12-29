@@ -113,7 +113,7 @@ func TestTokenContrast(t *testing.T) {
 		checkTokens(t, name, tok)
 	}
 	// Every site color is a full accent set in both themes and holds the same pairs.
-	for _, accent := range []string{"orange", "blue", "purple", "teal"} {
+	for _, accent := range []string{"orange", "blue", "purple"} {
 		light := themeTokens(t, css, `:root[data-accent="`+accent+`"]`)
 		dark := themeTokens(t, css, `:root[data-accent="`+accent+`"][data-theme="dark"]`)
 		if sys := themeTokens(t, css, `:root[data-accent="`+accent+`"]:not([data-theme="light"])`); !maps.Equal(dark, sys) {

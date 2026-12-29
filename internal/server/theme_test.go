@@ -35,7 +35,7 @@ func themeScript(t *testing.T) string {
 }
 
 // themeHarness runs theme.js in node over a small fake DOM: the theme select form,
-// its three options and four color swatches. cfg.actions drives clicks and menu events.
+// its three options and three color swatches. cfg.actions drives clicks and menu events.
 const themeHarness = `const fs = require("fs");
 const src = fs.readFileSync(process.argv[1], "utf8");
 const cfg = JSON.parse(process.argv[2]);
@@ -97,7 +97,7 @@ const options = ["system", "light", "dark"].map((value) => {
   o._name = name;
   return o;
 });
-const swatches = ["orange", "blue", "purple", "teal"].map((value) => {
+const swatches = ["orange", "blue", "purple"].map((value) => {
   const s = el("button");
   s.value = value;
   s.name = "accent";
@@ -271,7 +271,7 @@ process.stdout.write(JSON.stringify({ theme: root.dataset.theme || "", accent: r
 		{"already matching", "dark", "theme=dark", "theme=dark", "dark", "", "dark"},
 		{"theme cookie cleared returns to system", "dark", "theme=dark", "", "", "", "light dark"},
 		{"accent from a cookie", "", "", "accent=purple", "", "purple", "light dark"},
-		{"stale accent removed", "", "accent=teal", "", "", "", "light dark"},
+		{"stale accent removed", "", "accent=purple", "", "", "", "light dark"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cmd := exec.Command(nodeBin(t), "-e", script, scriptFile, tc.html, tc.load, tc.now)
@@ -348,15 +348,15 @@ func TestThemeSelectAccent(t *testing.T) {
 	if !got.MenuOpen {
 		t.Error("menu closed on a color pick")
 	}
-	if strings.Join(got.Pressed, ",") != "false,false,true,false" {
+	if strings.Join(got.Pressed, ",") != "false,false,true" {
 		t.Errorf("aria-pressed = %v", got.Pressed)
 	}
 	got = runTheme(t, map[string]any{
 		"system": "light", "htmlAccent": "blue", "cookie": "accent=blue",
-		"actions": []map[string]any{{"type": "accent", "value": "teal"}},
+		"actions": []map[string]any{{"type": "accent", "value": "orange"}},
 	})
-	if got.Accent != "teal" || strings.Join(got.Pressed, ",") != "false,false,false,true" {
-		t.Errorf("teal pick = %q pressed %v", got.Accent, got.Pressed)
+	if got.Accent != "orange" || strings.Join(got.Pressed, ",") != "true,false,false" {
+		t.Errorf("orange pick = %q pressed %v", got.Accent, got.Pressed)
 	}
 }
 
@@ -402,8 +402,8 @@ func TestThemeSelectMenu(t *testing.T) {
 		"system": "light", "htmlTheme": "light", "cookie": "theme=light",
 		"actions": []map[string]any{{"type": "open"}, {"type": "click", "value": "dark"}},
 	})
-	if got.MenuOpen || !got.SwapAttr {
-		t.Errorf("after pick: menu open %v swap %v", got.MenuOpen, got.SwapAttr)
+	if !got.MenuOpen || !got.SwapAttr || got.Pill != "translateY(70px)" {
+		t.Errorf("after pick: menu open %v swap %v pill %q; the menu stays open and the pill rests on the picked row", got.MenuOpen, got.SwapAttr, got.Pill)
 	}
 }
 

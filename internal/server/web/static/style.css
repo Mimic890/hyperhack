@@ -92,11 +92,6 @@
   --ember: #7C3AED;
   --uv-soft: rgba(124,58,237,.10);
 }
-:root[data-accent="teal"] {
-  --uv: #0F766E;
-  --ember: #0F766E;
-  --uv-soft: rgba(15,118,110,.10);
-}
 @media (prefers-color-scheme: dark) {
   :root[data-accent="orange"]:not([data-theme="light"]) {
     --uv: #FB923C;
@@ -113,11 +108,6 @@
     --ember: #A78BFA;
     --uv-soft: rgba(167,139,250,.18);
   }
-  :root[data-accent="teal"]:not([data-theme="light"]) {
-    --uv: #2DD4BF;
-    --ember: #2DD4BF;
-    --uv-soft: rgba(45,212,191,.18);
-  }
 }
 :root[data-accent="orange"][data-theme="dark"] {
   --uv: #FB923C;
@@ -133,11 +123,6 @@
   --uv: #A78BFA;
   --ember: #A78BFA;
   --uv-soft: rgba(167,139,250,.18);
-}
-:root[data-accent="teal"][data-theme="dark"] {
-  --uv: #2DD4BF;
-  --ember: #2DD4BF;
-  --uv-soft: rgba(45,212,191,.18);
 }
 
 /* Base */
@@ -506,7 +491,7 @@ svg.logo path {
 
 /* Theme and site color select: React Bits GlideSelect ported to the site stack.
    The chip is the trigger; its popover menu holds the three theme rows and, on the
-   right, the four site colors. The pill behind the rows is moved by theme.js. */
+   right, the three site colors. The pill behind the rows is moved by theme.js. */
 .glide-select {
   --gs-surface: var(--raise);
   --gs-highlight: color-mix(in srgb, var(--text) 9%, var(--raise));
@@ -517,7 +502,7 @@ svg.logo path {
   --gs-chip: 38px;
   --gs-row: 34px;
   --gs-font: 13px;
-  --gs-menu-w: 236px;
+  --gs-menu-w: 208px;
   --gs-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   position: relative;
   display: inline-block;
@@ -674,10 +659,10 @@ svg.logo path {
 }
 .theme-swatches {
   display: grid;
-  grid-template-columns: repeat(2, 34px);
+  grid-template-columns: 34px;
   align-self: stretch;
   align-content: center;
-  gap: 6px;
+  gap: 1px;
   padding-left: 6px;
   border-left: 1px solid var(--line);
 }
@@ -711,18 +696,15 @@ svg.logo path {
 .theme-swatch[value="purple"] {
   --swatch: light-dark(#7C3AED, #A78BFA);
 }
-.theme-swatch[value="teal"] {
-  --swatch: light-dark(#0F766E, #2DD4BF);
-}
 /* Phones take the component's large size: 44px chip and 40px rows and swatches. */
 @media (max-width: 640px) {
   .glide-select {
     --gs-chip: 44px;
     --gs-row: 40px;
-    --gs-menu-w: 248px;
+    --gs-menu-w: 224px;
   }
   .theme-swatches {
-    grid-template-columns: repeat(2, 40px);
+    grid-template-columns: 40px;
   }
   .glide-select .theme-swatch {
     width: 40px;

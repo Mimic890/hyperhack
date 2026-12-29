@@ -35,7 +35,7 @@ var webFS embed.FS
 var (
 	langs   = []string{"en", "ru"}
 	themes  = []string{"system", "light", "dark"}
-	accents = []string{"orange", "blue", "purple", "teal"}
+	accents = []string{"orange", "blue", "purple"}
 )
 
 const cookieMaxAge = 365 * 24 * 60 * 60
@@ -51,7 +51,7 @@ type pageData struct {
 	Lang     string // UI language
 	DocLang  string // <html lang>: the post language on post pages
 	Theme    string // "", "light" or "dark"
-	Accent   string // "", "orange", "blue", "purple" or "teal"
+	Accent   string // "", "orange", "blue" or "purple"
 	Path     string // current URI, for the prefs form
 	CSS      string
 	ThemeCSS string // site or post colors from the bucket, empty for the built-in ones

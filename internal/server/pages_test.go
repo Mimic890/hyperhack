@@ -365,7 +365,7 @@ func TestFooterBacklight(t *testing.T) {
 }
 
 // TestThemeSelect: the theme and site color control is a GlideSelect-style chip whose
-// popover holds the three theme rows and the four color swatches; the server marks the
+// popover holds the three theme rows and the three color swatches; the server marks the
 // current choices and the labels follow the UI language.
 func TestThemeSelect(t *testing.T) {
 	s := newSite(t, testConfig(), testIndex(1))
@@ -380,8 +380,10 @@ func TestThemeSelect(t *testing.T) {
 		`name="accent" value="orange" aria-label="Orange" title="Orange" aria-pressed="false"`,
 		`name="accent" value="blue" aria-label="Blue" title="Blue" aria-pressed="true"`,
 		`name="accent" value="purple" aria-label="Purple" title="Purple" aria-pressed="false"`,
-		`name="accent" value="teal" aria-label="Teal" title="Teal" aria-pressed="false"`,
 	)
+	if strings.Contains(body, `value="teal"`) {
+		t.Error("the removed teal swatch is still in the page")
+	}
 	body = s.get("/", &http.Cookie{Name: "theme", Value: "dark"}, &http.Cookie{Name: "accent", Value: "purple"}).Body.String()
 	mustContain(t, body, `aria-label="Theme: Dark"`,
 		`name="theme" value="dark" role="option" aria-selected="true"`,
@@ -391,7 +393,7 @@ func TestThemeSelect(t *testing.T) {
 	}
 	body = s.get("/", &http.Cookie{Name: "lang", Value: "ru"}).Body.String()
 	mustContain(t, body, `aria-label="Тема: Как в системе"`, `>Как в системе<`, `>Светлая<`, `>Тёмная<`,
-		`aria-label="Оранжевый"`, `aria-label="Синий"`, `aria-label="Фиолетовый"`, `aria-label="Бирюзовый"`)
+		`aria-label="Оранжевый"`, `aria-label="Синий"`, `aria-label="Фиолетовый"`)
 }
 
 func TestThemeScript(t *testing.T) {
@@ -417,8 +419,8 @@ func TestCookies(t *testing.T) {
 	body = s.get("/", &http.Cookie{Name: "lang", Value: "de"}, &http.Cookie{Name: "theme", Value: `"><script>`}).Body.String()
 	mustContain(t, body, `<html lang="en">`, `content="light dark"`, "New post")
 
-	body = s.get("/", &http.Cookie{Name: "theme", Value: "dark"}, &http.Cookie{Name: "accent", Value: "teal"}).Body.String()
-	mustContain(t, body, `<html lang="en" data-theme="dark" data-accent="teal">`)
+	body = s.get("/", &http.Cookie{Name: "theme", Value: "dark"}, &http.Cookie{Name: "accent", Value: "purple"}).Body.String()
+	mustContain(t, body, `<html lang="en" data-theme="dark" data-accent="purple">`)
 	body = s.get("/", &http.Cookie{Name: "accent", Value: `red"><script>`}).Body.String()
 	mustContain(t, body, `<html lang="en">`)
 	if strings.Contains(body, "data-accent") {

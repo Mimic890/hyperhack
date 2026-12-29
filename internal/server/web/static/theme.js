@@ -1,12 +1,12 @@
 // Theme and site color switch without a reload. To dark the dark layer grows out of the
 // picked row; to light the dark layer is pulled back into it. The system theme and the
-// four site colors come from cookies; the select menu still posts to /prefs when the
+// three site colors come from cookies; the select menu still posts to /prefs when the
 // script does not run.
 // Blocking in <head>: a page from the HTTP cache or a prerender carries the old theme,
 // and the cookie is the reader's choice, so both attributes are fixed before the first frame.
 (() => {
   const root = document.documentElement;
-  const ACCENTS = ["orange", "blue", "purple", "teal"];
+  const ACCENTS = ["orange", "blue", "purple"];
 
   const paint = (state) => {
     if (state === "light" || state === "dark") root.dataset.theme = state;
@@ -46,7 +46,7 @@
     return m ? m[1] : "";
   };
   const storedAccent = () => {
-    const m = document.cookie.match(/(?:^|; )accent=(orange|blue|purple|teal)/);
+    const m = document.cookie.match(/(?:^|; )accent=(orange|blue|purple)/);
     return m ? m[1] : "";
   };
 
@@ -71,11 +71,6 @@
     // circle reveals the page, not a flat sheet of colour.
     const webkit = typeof navigator !== "undefined" &&
       /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
-
-    const finish = () => {
-      const b = document.querySelector(".glide-select__trigger");
-      if (b && b.offsetParent !== null) b.focus({ preventScroll: true });
-    };
 
     // Click-point wave without View Transitions (and on WebKit): a disc of the new
     // theme colour grows out of the click point to dark, or the old colour shrinks back
@@ -104,7 +99,6 @@
       document.body.append(el);
       const done = () => {
         el.remove();
-        finish();
       };
       if (typeof el.animate !== "function") {
         apply(state);
@@ -131,7 +125,6 @@
       const after = effective(state);
       if (effective(current()) === after) {
         apply(state);
-        finish();
         return;
       }
       const r = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
@@ -152,7 +145,6 @@
         root.style.removeProperty("--vt-x");
         root.style.removeProperty("--vt-y");
         root.style.removeProperty("--vt-r");
-        finish();
       };
       vt.finished.then(done, done);
     };
@@ -265,11 +257,12 @@
 
     const pickTheme = (value, e, btn) => {
       const changed = current() !== value;
+      const i = options.indexOf(btn);
+      if (i >= 0) setActive(i, true); // the pill stays on the picked row, also on touch
       markTheme(value);
       const rect = btn.getBoundingClientRect();
       const x = e.detail ? e.clientX : rect.left + rect.width / 2;
       const y = e.detail ? e.clientY : rect.top + rect.height / 2;
-      if (menu?.matches?.(":popover-open")) menu.hidePopover?.();
       if (!changed) return;
       if (select) select.dataset.swap = "";
       swap(value, x, y);
@@ -286,7 +279,7 @@
         if (!ACCENTS.includes(btn.value)) return;
         e.preventDefault();
         applyAccent(btn.value);
-        syncMenu();
+        markAccent(btn.value); // not syncMenu: a theme transition may still be applying
       }
     });
     select?.addEventListener("animationend", (e) => {

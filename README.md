@@ -292,7 +292,7 @@ theme:
 - The same `theme` field in a post's frontmatter changes only that post's page. Colors the post leaves out come from `home.md`, then the built-in ones.
 - An unknown name or a bad value is ignored with a WARN in the log; the rest of the theme and the post still work.
 - Contrast is up to you: the service does not check it. Code highlighting keeps its own colors.
-- Readers can pick a site color in the theme menu (orange, blue, purple, teal; blue by default). The `accent` cookie overrides `--uv`, `--ember` and `--uv-soft` for that reader and switches the footer backlight palette.
+- Readers can pick a site color in the theme menu (orange, blue, purple; blue by default). The `accent` cookie overrides `--uv`, `--ember` and `--uv-soft` for that reader and switches the footer backlight palette.
 
 ### Logo
 
