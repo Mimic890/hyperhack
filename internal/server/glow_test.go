@@ -175,6 +175,8 @@ console.log(JSON.stringify(out));
 		".featured {\n  display: flex;\n  align-items: stretch;\n  overflow: hidden;\n  border-radius: 20px;\n  border: 1px solid var(--line);\n  background: var(--uv-soft);",
 		"--card-bg: color-mix(in srgb, var(--uv) 10%, var(--bg));",
 		"--card-bg: color-mix(in srgb, var(--uv) 18%, var(--bg));",
+		/* the glow paints above the inner card, so it runs over the cover too */
+		".border-glow-card > .edge-light {\n  inset: calc(var(--glow-padding) * -1);\n  pointer-events: none;\n  z-index: 2;",
 	} {
 		if !strings.Contains(string(css), want) {
 			t.Errorf("style.css: missing %q", want)
