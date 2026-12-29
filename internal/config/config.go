@@ -192,13 +192,6 @@ func (l *loader) secret(name string) string {
 	return v
 }
 
-// credential reads a required value that must not be left at its .env.example placeholder.
-func (l *loader) credential(name string) string {
-	v := l.required(name)
-	l.rejectPlaceholder(name, v)
-	return v
-}
-
 // optionalSecret reads a secret that may be empty, which turns its feature off.
 func (l *loader) optionalSecret(name string, min int) string {
 	v := l.getenv(name)
