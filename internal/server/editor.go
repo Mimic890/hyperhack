@@ -586,7 +586,10 @@ func (p *pages) adminUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	md := "![](" + key + ")"
 	if wantJSON {
-		writeJSON(w, struct{ Markdown, Key string }{md, key})
+		writeJSON(w, struct {
+			Markdown string `json:"markdown"`
+			Key      string `json:"key"`
+		}{md, key})
 		return
 	}
 	d := p.data(r)
