@@ -33,9 +33,10 @@ type Config struct {
 	// upgrade-insecure-requests directive there. Production is always https.
 	DevMode bool
 
-	ReindexToken  string
-	AltchaHMACKey string
-	VisitorSecret string
+	ReindexToken   string
+	AltchaHMACKey  string
+	VisitorSecret  string
+	WebDAVPassword string // empty turns /dav/ off
 
 	AltchaExpires   time.Duration
 	AltchaMaxNumber int64
@@ -52,6 +53,7 @@ type Config struct {
 	RateBeacon  Rate
 	RateReindex Rate
 	RateSearch  Rate
+	RateDav     Rate
 
 	PopularDays int
 	PageSize    int
@@ -95,9 +97,10 @@ func Load(getenv func(string) string) (*Config, error) {
 
 		DevMode: l.boolean("DEV_MODE", false),
 
-		ReindexToken:  l.secret("REINDEX_TOKEN"),
-		AltchaHMACKey: l.secret("ALTCHA_HMAC_KEY"),
-		VisitorSecret: l.secret("VISITOR_SECRET"),
+		ReindexToken:   l.secret("REINDEX_TOKEN"),
+		AltchaHMACKey:  l.secret("ALTCHA_HMAC_KEY"),
+		VisitorSecret:  l.secret("VISITOR_SECRET"),
+		WebDAVPassword: l.optionalSecret("WEBDAV_PASSWORD", 16),
 
 		AltchaExpires:   l.duration("ALTCHA_EXPIRES", "5m", 10*time.Second, time.Hour),
 		AltchaMaxNumber: int64(l.int("ALTCHA_MAX_NUMBER", 100000, 1000, 10_000_000)),
@@ -114,6 +117,7 @@ func Load(getenv func(string) string) (*Config, error) {
 		RateBeacon:  l.rate("RATE_LIMIT_BEACON", "30/1m"),
 		RateReindex: l.rate("RATE_LIMIT_REINDEX", "5/1m"),
 		RateSearch:  l.rate("RATE_LIMIT_SEARCH", "30/1m"),
+		RateDav:     l.rate("RATE_LIMIT_DAV", "600/1m"),
 
 		PopularDays:   l.int("POPULAR_DAYS", 30, 1, 3650),
 		PageSize:      l.int("PAGE_SIZE", 10, 1, 100),
@@ -191,6 +195,19 @@ func (l *loader) secret(name string) string {
 // credential reads a required value that must not be left at its .env.example placeholder.
 func (l *loader) credential(name string) string {
 	v := l.required(name)
+	l.rejectPlaceholder(name, v)
+	return v
+}
+
+// optionalSecret reads a secret that may be empty, which turns its feature off.
+func (l *loader) optionalSecret(name string, min int) string {
+	v := l.getenv(name)
+	if v == "" {
+		return ""
+	}
+	if len(v) < min {
+		l.fail(name, "at least %d bytes", min)
+	}
 	l.rejectPlaceholder(name, v)
 	return v
 }

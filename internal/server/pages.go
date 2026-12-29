@@ -150,7 +150,7 @@ type script struct {
 	url  string // versioned
 }
 
-type limits struct{ vote, beacon, search, reindex *ratelimit.Limiter }
+type limits struct{ vote, beacon, search, reindex, dav *ratelimit.Limiter }
 
 // newPages builds the handlers. log is the base logger; components are added here.
 func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
@@ -174,6 +174,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 		lim: limits{
 			vote: ratelimit.New(cfg.RateVote.N, cfg.RateVote.Per), beacon: ratelimit.New(cfg.RateBeacon.N, cfg.RateBeacon.Per),
 			search: ratelimit.New(cfg.RateSearch.N, cfg.RateSearch.Per), reindex: ratelimit.New(cfg.RateReindex.N, cfg.RateReindex.Per),
+			dav: ratelimit.New(cfg.RateDav.N, cfg.RateDav.Per),
 		},
 		altcha:  newAltchaGuard(cfg.AltchaHMACKey, cfg.AltchaMaxNumber, cfg.AltchaExpires),
 		metrics: newRegistry(),
