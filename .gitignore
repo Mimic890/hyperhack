@@ -1,6 +1,6 @@
 .env
 data/
-vault/
+/vault/
 /hyperhack
 /dist/
 *:Zone.Identifier
