@@ -5,16 +5,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"testing"
 )
 
 // TestRevealScript runs static/transition.js in node: blocks already on screen at
 // load enter together as the opening wave with no stagger, blocks below the fold are
 // observed and revealed in waves with a 50ms stagger; each new wave settles the
-// previous one. A page opened from another page adds vt-nav and marks its first screen
-// settled (the view transition is its entrance), and a prerendered page waits for
-// pagereveal.
+// previous one.
 func TestRevealScript(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -50,60 +47,38 @@ globalThis.IntersectionObserver = class {
 };
 globalThis.innerHeight = 800;
 const root = { set: new Set() };
-root.classList = { add(c) { root.set.add(c); }, remove(c) { root.set.delete(c); } };
-globalThis.location = { href: "https://example.com/posts/x", origin: "https://example.com" };
-globalThis.sessionStorage = { getItem: () => "", removeItem() {}, setItem() {} };
-globalThis.setTimeout = () => 0;
+root.classList = { add(c) { root.set.add(c); } };
 globalThis.document = {
   documentElement: root,
   readyState: "complete",
   prerendering: mode === "pre",
-  referrer: mode === "nav" ? "https://example.com/" : "",
   querySelectorAll: () => els,
-  querySelector: () => null,
 };
 const listeners = {};
 globalThis.addEventListener = (t, fn) => (listeners[t] ||= []).push(fn);
 (0, eval)(src);
 const before = { shown: els.map((e) => e.set.has("in")), observed: observed.length };
-if (mode === "pre") for (const fn of listeners.pagereveal || []) fn({});
-if (mode === "nav") {
-  // A same-site navigation reaches pagereveal with a view transition; the finished
-  // snapshot is already ready, and the scroll reveal starts only after the transition.
-  const navBefore = { root: [...root.set], shown: els.map((e) => e.set.has("in")) };
-  for (const fn of listeners.pagereveal || []) fn({ viewTransition: { finished: Promise.resolve() } });
-  Promise.resolve().then(() => Promise.resolve()).then(() => {
-    process.stdout.write(JSON.stringify({
-      root: [...root.set],
-      navBefore,
-      delays: els.map((e) => e.style.animationDelay || ""),
-      shown: els.map((e) => e.set.has("in")),
-      settled: els.map((e) => e.set.has("settled")),
-      observed: observed.map((e) => els.indexOf(e)),
-    }));
-  });
-} else {
-  const initialObserved = observed.map((e) => els.indexOf(e));
-  const initialShown = els.map((e) => e.set.has("in"));
-  const initialSettled = els.map((e) => e.set.has("settled"));
-  cb([
-    { isIntersecting: true, target: els[2] },
-    { isIntersecting: false, target: els[3] },
-    { isIntersecting: true, target: els[4] },
-  ]);
-  cb([{ isIntersecting: true, target: els[3] }]);
-  process.stdout.write(JSON.stringify({
-    root: [...root.set],
-    before,
-    initialObserved,
-    initialShown,
-    initialSettled,
-    delays: els.map((e) => e.style.animationDelay || ""),
-    shown: els.map((e) => e.set.has("in")),
-    settled: els.map((e) => e.set.has("settled")),
-    observed: observed.map((e) => els.indexOf(e)),
-  }));
-}`
+if (mode === "pre") for (const fn of listeners.pagereveal || []) fn();
+const initialObserved = observed.map((e) => els.indexOf(e));
+const initialShown = els.map((e) => e.set.has("in"));
+const initialSettled = els.map((e) => e.set.has("settled"));
+cb([
+  { isIntersecting: true, target: els[2] },
+  { isIntersecting: false, target: els[3] },
+  { isIntersecting: true, target: els[4] },
+]);
+cb([{ isIntersecting: true, target: els[3] }]);
+process.stdout.write(JSON.stringify({
+  root: [...root.set],
+  before,
+  initialObserved,
+  initialShown,
+  initialSettled,
+  delays: els.map((e) => e.style.animationDelay || ""),
+  shown: els.map((e) => e.set.has("in")),
+  settled: els.map((e) => e.set.has("settled")),
+  observed: observed.map((e) => els.indexOf(e)),
+}));`
 	run := func(mode string) (out []byte) {
 		out, err = exec.Command(node, "-e", script, scriptFile, mode).Output()
 		if err != nil {
@@ -112,11 +87,7 @@ if (mode === "nav") {
 		return out
 	}
 	var got struct {
-		Root      []string
-		NavBefore struct {
-			Root  []string
-			Shown []bool
-		}
+		Root   []string
 		Before struct {
 			Shown    []bool
 			Observed int
@@ -183,36 +154,7 @@ if (mode === "nav") {
 			t.Errorf("pre: block %d was shown before pagereveal", i)
 		}
 	}
-	if !slices.Contains(got.Root, "rv") || len(got.Delays) != 5 || got.Delays[4] != "50ms" {
+	if got.Root[0] != "rv" || len(got.Delays) != 5 || got.Delays[4] != "50ms" {
 		t.Errorf("pre: after pagereveal root = %v, delays = %v", got.Root, got.Delays)
-	}
-
-	// A same-site navigation: before pagereveal the root has vt-nav and nothing is
-	// hidden (the snapshot is the finished page); once the view transition finishes,
-	// vt-nav comes off and the scroll reveal takes over with the first screen settled.
-	if err := json.Unmarshal(run("nav"), &got); err != nil {
-		t.Fatalf("nav output: %v", err)
-	}
-	if !slices.Contains(got.NavBefore.Root, "vt-nav") || slices.Contains(got.NavBefore.Root, "rv") {
-		t.Errorf("nav: root before reveal = %v, want vt-nav without rv", got.NavBefore.Root)
-	}
-	for i, shown := range got.NavBefore.Shown {
-		if shown {
-			t.Errorf("nav: block %d marked in before pagereveal", i)
-		}
-	}
-	if len(got.Root) != 1 || got.Root[0] != "rv" {
-		t.Errorf("nav: root after transition = %v, want [rv]", got.Root)
-	}
-	for i, want := range []bool{true, true, false, false, false} {
-		if got.Shown[i] != want {
-			t.Errorf("nav: shown[%d] = %v, want %v", i, got.Shown[i], want)
-		}
-		if got.Settled[i] != want {
-			t.Errorf("nav: settled[%d] = %v, want %v", i, got.Settled[i], want)
-		}
-	}
-	if len(got.Observed) != 3 || got.Observed[0] != 2 || got.Observed[1] != 3 || got.Observed[2] != 4 {
-		t.Errorf("nav: observed after transition = %v, want [2 3 4]", got.Observed)
 	}
 }
