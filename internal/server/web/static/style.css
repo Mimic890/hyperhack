@@ -2702,16 +2702,11 @@ pre {
 }
 .has-hover .tools .search-field:hover {
   color: var(--text);
-  border-color: var(--uv);
 }
 .has-hover .featured:hover,
 .has-hover .post-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 30px rgb(0 0 0 / 0.16);
-}
-.has-hover .tag:hover {
-  border-color: var(--uv);
-  background: var(--uv-soft);
 }
 .has-hover .prose > h2:hover::before,
 .has-hover .prose > h3:hover::before {
@@ -2755,9 +2750,7 @@ pre {
 /* Press: a tint and a dip. Mouse only, because after a tap a touch browser keeps :active. */
 .has-hover .tools button:active,
 .has-hover .tools .icon:active,
-.has-hover .tools .search-field:active,
 .has-hover .foot-links a:active,
-.has-hover .tag:active,
 .has-hover .copy:active,
 .has-hover .search button:active,
 .has-hover .palette-close:active,
@@ -2765,7 +2758,6 @@ pre {
   background-color: var(--uv-soft);
   color: var(--text);
 }
-.has-hover .tag:active,
 .has-hover .post-card:active {
   border-color: var(--uv);
 }
@@ -2833,6 +2825,7 @@ pre {
   left: -36px;
   right: -36px;
   width: auto;
+  height: auto;
   clip-path: inset(24px round 12px);
 }
 .card.specular-button > .specular-button__light {
