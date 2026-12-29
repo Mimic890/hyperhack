@@ -197,10 +197,8 @@ func (p *pages) metricsPage(w http.ResponseWriter, r *http.Request) {
 		e.sample("hyperhack_sync_last_success_timestamp_seconds", float64(st.LastSuccess))
 		e.family("hyperhack_sync_errors_total", "counter", "Failed syncs.")
 		e.sample("hyperhack_sync_errors_total", float64(st.Errors))
-		e.family("hyperhack_sync_fetch_failures_total", "counter", "Objects that failed to download.")
-		e.sample("hyperhack_sync_fetch_failures_total", float64(st.FetchFailures))
-		e.family("hyperhack_sync_objects", "gauge", "Keys in the last bucket listing.")
-		e.sample("hyperhack_sync_objects", float64(st.Objects))
+		e.family("hyperhack_sync_objects", "gauge", "Files in the vault.")
+		e.sample("hyperhack_sync_objects", float64(st.Files))
 	}
 
 	p.refreshTops(r)

@@ -26,7 +26,7 @@ import (
 	"github.com/Mimic890/hyperhack/internal/content"
 	"github.com/Mimic890/hyperhack/internal/ratelimit"
 	"github.com/Mimic890/hyperhack/internal/store"
-	"github.com/Mimic890/hyperhack/internal/syncer"
+	"github.com/Mimic890/hyperhack/internal/vault"
 )
 
 //go:embed web
@@ -54,9 +54,9 @@ type pageData struct {
 	Accent   string // "", "orange", "blue" or "purple"
 	Path     string // current URI, for the prefs form
 	CSS      string
-	ThemeCSS string // site or post colors from the bucket, empty for the built-in ones
+	ThemeCSS string // site or post colors from the vault, empty for the built-in ones
 	Site     site
-	Favicon  template.URL // icon link: the bucket favicon, /favicon.ico or a data: URL
+	Favicon  template.URL // icon link: the home.md favicon, /favicon.ico or a data: URL
 
 	JS           []string // versioned script URLs for this page, deferred
 	TransitionJS string   // versioned, blocking: it must run before the first frame
@@ -128,7 +128,7 @@ type pages struct {
 	cfg       *config.Config
 	index     func() *content.Index
 	store     *store.Store
-	syncStats func() syncer.Stats
+	syncStats func() vault.Stats
 	tmpl      map[string]map[string]*template.Template // lang → page → template
 	css       []byte
 	cssV      string
@@ -150,7 +150,7 @@ type script struct {
 	url  string // versioned
 }
 
-type limits struct{ vote, beacon, search, reindex *ratelimit.Limiter }
+type limits struct{ vote, beacon, search, reindex, dav *ratelimit.Limiter }
 
 // newPages builds the handlers. log is the base logger; components are added here.
 func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
@@ -174,6 +174,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 		lim: limits{
 			vote: ratelimit.New(cfg.RateVote.N, cfg.RateVote.Per), beacon: ratelimit.New(cfg.RateBeacon.N, cfg.RateBeacon.Per),
 			search: ratelimit.New(cfg.RateSearch.N, cfg.RateSearch.Per), reindex: ratelimit.New(cfg.RateReindex.N, cfg.RateReindex.Per),
+			dav: ratelimit.New(cfg.RateDav.N, cfg.RateDav.Per),
 		},
 		altcha:  newAltchaGuard(cfg.AltchaHMACKey, cfg.AltchaMaxNumber, cfg.AltchaExpires),
 		metrics: newRegistry(),
@@ -965,7 +966,7 @@ func (p *pages) theme(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(css)
 }
 
-// favicon never answers 404: it redirects to the bucket favicon when there is one, else serves the built-in mark.
+// favicon never answers 404: it redirects to the home.md favicon when there is one, else serves the built-in mark.
 func (p *pages) favicon(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=3600") // the logo can appear or go with any sync
 	if ix := p.index(); ix != nil && ix.Logo.Favicon != "" {

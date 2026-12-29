@@ -23,7 +23,6 @@ import (
 	_ "golang.org/x/image/webp"
 
 	"github.com/Mimic890/hyperhack/internal/content"
-	"github.com/Mimic890/hyperhack/internal/mirror"
 )
 
 // Thumbnail widths for covers and post images: "s" fits a phone card, "m" and "h"
@@ -101,7 +100,7 @@ func (p *pages) thumb(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := r.PathValue("path")
-	if k, err := mirror.Classify(key); err != nil || k != mirror.Asset || !thumbable(key) {
+	if k, err := content.Classify(key); err != nil || k != content.KindAsset || !thumbable(key) || !p.assetAllowed(key) {
 		p.notFound(w, r)
 		return
 	}

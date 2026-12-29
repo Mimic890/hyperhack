@@ -22,7 +22,7 @@ import (
 	"github.com/Mimic890/hyperhack/internal/config"
 	"github.com/Mimic890/hyperhack/internal/content"
 	"github.com/Mimic890/hyperhack/internal/store"
-	"github.com/Mimic890/hyperhack/internal/syncer"
+	"github.com/Mimic890/hyperhack/internal/vault"
 )
 
 func testConfig() *config.Config {
@@ -33,7 +33,7 @@ func testConfig() *config.Config {
 		SiteName: "Test <Blog>", SiteURL: u, DefaultLang: "en", ReadingWPM: 200, PageSize: 2, PrefetchAhead: 3,
 		AltchaHMACKey: "0123456789abcdef0123456789abcdef", VisitorSecret: "visitor-secret-visitor-secret-32b",
 		AltchaExpires: 5 * time.Minute, AltchaMaxNumber: 1000, PopularDays: 30,
-		RateVote: lots, RateBeacon: lots, RateSearch: lots, RateReindex: lots, MetricsAllow: private,
+		RateVote: lots, RateBeacon: lots, RateSearch: lots, RateReindex: lots, RateDav: lots, MetricsAllow: private,
 	}
 }
 
@@ -47,7 +47,7 @@ func testDeps(t *testing.T, index func() *content.Index) Deps {
 	t.Cleanup(func() { _ = st.Close() })
 	ready := new(atomic.Bool)
 	ready.Store(true)
-	return Deps{Ready: ready, Index: index, Store: st, SyncStats: func() syncer.Stats { return syncer.Stats{Objects: 3} }}
+	return Deps{Ready: ready, Index: index, Store: st, SyncStats: func() vault.Stats { return vault.Stats{Files: 3} }}
 }
 
 func testIndex(n int) *content.Index {

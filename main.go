@@ -14,10 +14,9 @@ import (
 
 	"github.com/Mimic890/hyperhack/internal/config"
 	"github.com/Mimic890/hyperhack/internal/content"
-	"github.com/Mimic890/hyperhack/internal/mirror"
 	"github.com/Mimic890/hyperhack/internal/server"
 	"github.com/Mimic890/hyperhack/internal/store"
-	"github.com/Mimic890/hyperhack/internal/syncer"
+	"github.com/Mimic890/hyperhack/internal/vault"
 )
 
 // addr is fixed: the container port is mapped in docker-compose.yml.
@@ -40,43 +39,29 @@ func run() int {
 	mainLog := log.With("component", "main")
 	mainLog.Info("starting", cfg.Summary()...)
 
-	mir, err := mirror.Open(cfg.VaultDir)
-	if err != nil {
-		mainLog.Error("open vault dir", "err", err)
-		return 1
-	}
 	st, err := store.Open(cfg.DataDir, log)
 	if err != nil {
 		mainLog.Error("open SQLite", "err", err)
 		return 1
 	}
 	defer func() { _ = st.Close() }()
-	local := cfg.LocalVaultDir != ""
-	var bucket syncer.Bucket
-	if local {
-		bucket = syncer.NewLocal(cfg.LocalVaultDir)
-	} else if bucket, err = syncer.NewS3(cfg.S3Endpoint, cfg.S3Region, cfg.S3Bucket, cfg.S3AccessKey, cfg.S3SecretKey); err != nil {
-		mainLog.Error("S3 client", "err", err)
-		return 1
-	}
+
 	render := content.NewRenderer(cfg.DefaultLang)
-	render.ImageSize = mir.ImageSize
-	render.Thumb = func(key, size string) string { return server.ThumbURL(cfg.VaultDir, key, size) }
-	syn := syncer.New(bucket, mir, render, syncer.Options{
-		PollInterval:  cfg.PollInterval,
+	v := vault.New(cfg.VaultDir, render, vault.Options{
 		MaxPostBytes:  cfg.MaxPostBytes,
 		MaxAssetBytes: cfg.MaxAssetBytes,
 		MaxObjects:    cfg.MaxObjects,
 		SiteURL:       cfg.SiteURL,
 		IndexNowKey:   cfg.IndexNowKey,
-		Local:         local,
 	}, log)
+	render.ImageSize = v.ImageSize
+	render.Thumb = func(key, size string) string { return server.ThumbURL(cfg.VaultDir, key, size) }
 
 	var ready atomic.Bool
 	httpLog := log.With("component", "http")
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           server.New(log, cfg, server.Deps{Ready: &ready, Sync: syn.Sync, Index: syn.Index, Store: st, SyncStats: syn.Stats}),
+		Handler:           server.New(log, cfg, server.Deps{Ready: &ready, Sync: v.Sync, Index: v.Index, Store: st, SyncStats: v.Stats}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -90,30 +75,26 @@ func run() int {
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
 	mainLog.Info("listening", "addr", addr)
-	syncCtx, stopSync := context.WithCancel(ctx)
-	defer stopSync()
-	syncErr := make(chan error, 1)
-	go func() { syncErr <- syn.Run(syncCtx, &ready) }()
-	go prune(syncCtx, st, cfg.PopularDays)
+	vaultCtx, stopVault := context.WithCancel(ctx)
+	defer stopVault()
+	vaultErr := make(chan error, 1)
+	go func() { vaultErr <- v.Run(vaultCtx, &ready) }()
+	go prune(vaultCtx, st, cfg.PopularDays)
 
 	code := 0
 	select {
 	case err := <-errc:
 		mainLog.Error("server failed", "err", err)
 		return 1
-	case err := <-syncErr:
+	case err := <-vaultErr:
 		if err != nil {
-			msg := "no local mirror and S3 unavailable"
-			if local {
-				msg = "no local mirror and local vault unavailable"
-			}
-			mainLog.Error(msg, "err", err)
+			mainLog.Error("vault unavailable", "err", err)
 			code = 1
 		}
 	case <-ctx.Done():
 	}
 	mainLog.Info("shutting down")
-	stopSync()
+	stopVault()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {

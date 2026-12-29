@@ -8,8 +8,8 @@ A lightweight replacement for Ghost. Ghost is too heavy for one author.
 ## Goal
 
 A light, fast blog for one author.
-Posts are Markdown files in S3 or in a local folder.
-The author writes in Obsidian and publishes by syncing the vault to the bucket or the folder.
+Posts are Markdown files in the vault folder.
+The author writes in Obsidian and publishes by syncing the vault over WebDAV or editing the folder directly.
 
 ## Scope
 
@@ -31,7 +31,6 @@ The author writes in Obsidian and publishes by syncing the vault to the bucket o
 
 - Multiple users, registration, roles.
 - Web editor or admin panel for posts.
-- WebDAV. There are two content sources: an S3 bucket (default) and a local folder (explicit mode, `LOCAL_VAULT_DIR`).
 - Site-wide traffic analytics. Reverse proxy logs and Grafana cover it.
 - Migration of old Ghost posts.
 
@@ -45,7 +44,7 @@ The author writes in Obsidian and publishes by syncing the vault to the bucket o
 | Themes | Light and dark plus system, and three site colors (orange, blue, purple; blue by default) picked in a GlideSelect-style menu in the top bar. System theme by default until the visitor picks one. Both choices are stored in cookies (`theme`, `accent`) and rendered on the server (no inline JS); the menu is a form that posts to `/prefs`, so it works without JS. |
 | Design | See Design. Fonts: Onest (text) and JetBrains Mono (code and heading markers), OFL, self-hosted, Latin + Cyrillic subsets. |
 | Languages | Code, docs, UI: English. UI also in Russian. Default: `DEFAULT_LANG` (`en` / `ru`) in `.env`. Visitor dropdown in the top bar; the choice is stored in a cookie (the server must know it to render the page). Post text is not translated. |
-| Storage | Garage (S3 API), path-style addressing. Client: `github.com/minio/minio-go/v7`. Or a local folder the author syncs by other means, see Content sync. |
+| Storage | Vault folder on disk (`VAULT_DIR`, default `/vault`), bind-mounted read-write. WebDAV writes it. |
 | Post format | One `.md` = one post. Metadata: Obsidian properties (YAML frontmatter). |
 | Metrics | Prometheus text format on `/metrics`, scraped by VictoriaMetrics, Grafana dashboard. |
 | Logs | `log/slog`, levels DEBUG / INFO / WARN / ERROR. |
@@ -161,7 +160,7 @@ On load the page content enters in an always-on block (the content reveal below)
 
 - On all pages. Height 60px, `position: sticky`, background `--bg` at 82% with `backdrop-filter: blur(12px)`, bottom border `--line`.
 - Left: logo in a 47×34px box (`object-fit: contain`), then site name 21px / 750. At ≤ 640px the name is hidden and stays in the link's `aria-label`, so the bar fits one row.
-- Logos come from `logo` in `home.md`: one path for all, or a map `light` / `dark` (top bar, per effective theme) and `favicon`. Each is an image inside `assets/` (svg, png, jpg, jpeg, webp, avif, gif); a leading `/` is dropped. A bad value or unknown key → only that entry is ignored, WARN. Fallbacks: a missing top bar logo takes the other one; the favicon takes `light`, then `dark`; then `assets/logo.svg` if the bucket has it; then the built-in mark. With two top bar logos both `<img>` are in the page and CSS shows the one of the current theme, like the theme buttons. Files are compared by content: two keys that hold the same bytes are one picture, so the light and dark logos share one `<img>`, and a favicon that is one of the top bar logos goes into the page as a `data:` URL (SVG percent-encoded, other images base64, up to 8 KB) instead of a second request; a separate favicon, a missing file or a bigger one stays an `/assets/` link.
+- Logos come from `logo` in `home.md`: one path for all, or a map `light` / `dark` (top bar, per effective theme) and `favicon`. Each is an image inside `assets/` (svg, png, jpg, jpeg, webp, avif, gif); a leading `/` is dropped. A bad value or unknown key → only that entry is ignored, WARN. Fallbacks: a missing top bar logo takes the other one; the favicon takes `light`, then `dark`; then `assets/logo.svg` if the vault has it; then the built-in mark. With two top bar logos both `<img>` are in the page and CSS shows the one of the current theme, like the theme buttons. Files are compared by content: two keys that hold the same bytes are one picture, so the light and dark logos share one `<img>`, and a favicon that is one of the top bar logos goes into the page as a `data:` URL (SVG percent-encoded, other images base64, up to 8 KB) instead of a second request; a separate favicon, a missing file or a bigger one stays an `/assets/` link.
 - On post pages at ≥ 1000px: the post title in the middle of the bar, 13px `--muted`, centered, at most two lines (`line-clamp: 2`), up to 36rem wide. It appears (160 ms fade) only after the page title has scrolled under the bar, so the two titles are never seen together; `post.js` watches the `h1` with an `IntersectionObserver`. Without JS it stays hidden. Below 1000px the bar has no title.
 - Right, left to right: search button, theme and site color select, RSS link, Telegram, X and GitHub links, language dropdown (`en` / `ru`) last.
 - Social links come from `telegram`, `x` and `github` in `home.md`. A missing or empty field → no button. Each value is an absolute `https` URL with a host and no credentials, at most 500 characters; anything else is ignored with WARN. The buttons have `rel="noopener noreferrer me"`. Without any of the three in `home.md`, GitHub falls back to `GITHUB_URL`. At ≤ 30rem the icon buttons narrow from 44px to 36px, so the bar with all links still fits 375px.
@@ -216,7 +215,7 @@ blocks:
 - Plain text only, escaped by the template. `title` ≤ 200 characters, `text` ≤ 500. At most 20 blocks; the rest are ignored with WARN.
 - No `home.md`, invalid YAML, no `blocks` or none of them valid → default set: the example above without `intro` text, and WARN.
 - Unknown or missing `type` → the block is skipped, WARN. An invalid or unknown field → only that field is ignored, WARN; the block keeps its other fields and the defaults, so an `intro` keeps its title when its `text` is broken. An empty value, also for one language in a map, is no text. A number or `true`/`false` is taken as its text.
-- WARNs repeat only when the file changes, not on every poll.
+- WARNs repeat only when the file changes, not on every scan.
 - Only the first `posts` block is used, since a page has one pagination; others are skipped with WARN.
 - The `featured` post does not repeat in `posts`, on any page.
 - Page 2+ shows only the `posts` block and pagination. Without a `posts` block, `/?page=2` is `404`.
@@ -225,7 +224,7 @@ blocks:
 
 ### Post page
 
-- Markdown from S3 rendered to HTML.
+- Markdown from the vault folder rendered to HTML.
 - Banner: the cover (`cover`) above the title at full window width, height `min(48vh, 460px)`, 260px at ≤ 640px, `object-fit: cover`, no rounded corners. Its lower part fades into `--bg`: a gradient `transparent 30%` → `--bg 100%` over the image, and `backdrop-filter: blur(14px)` under the mask `linear-gradient(to bottom, transparent, #000 70%)` in the lower 45%. The `<img>` keeps `width`/`height`, `fetchpriority="high"` and `decoding="async"`; `media.js` fades it in on load (opacity from 0 over 160ms, no fade with reduced motion). No cover: no banner.
 - Post header: aligned to the centered text column, overlaps the banner by 150px (100px at < 1000px); no overlap without a banner. Order: tags, title, metadata (date, `updated` if set, reading time, views). Over a banner the metadata is `--text` and the title has a `--bg` halo (`text-shadow`), so both stay readable on any cover.
 - Column: the text column and post header fill the same content width as the top bar items (up to 1180px); there is no side table of contents column any more.
@@ -251,17 +250,16 @@ Proposed variables (final names set during implementation):
 | `AUTHOR_NAME` | Optional. Author in JSON-LD and RSS. Default: `SITE_NAME`. |
 | `DEFAULT_LANG` | UI language and default post language: `en` or `ru`. Default `en`. |
 | `GITHUB_URL` | GitHub link in the top bar when `home.md` sets no social links. |
-| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Bucket access. `S3_ENDPOINT` must be `https://`. `S3_REGION` default: `garage`. |
-| `LOCAL_VAULT_DIR` | Optional. Folder used as the content source instead of S3. Set together with `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY` or `S3_SECRET_KEY` → config error. Must not overlap `VAULT_DIR`. |
 | `DEV_MODE` | Optional, `true` / `false`, default `false`. Dev site only: allows an `http` `SITE_URL` and drops `upgrade-insecure-requests` from the CSP there. Without it an `http` `SITE_URL` is a startup error, so production is always https. |
-| `POLL_INTERVAL` | Source polling interval. Default: `60s`, range 10s–24h. |
 | `REINDEX_TOKEN` | Token for `POST /reindex`. |
 | `ALTCHA_HMAC_KEY` | ALTCHA secret. |
+| `WEBDAV_PASSWORD` | Optional. Enables WebDAV at `/dav/`; at least 16 bytes, the placeholder `change-me` is rejected. |
 | `READING_WPM` | Words per minute for estimated reading time. Default: `200`. |
 | `LOG_LEVEL`, `LOG_FORMAT` | Log level and format (`json` / `text`). Defaults: `info`, `json`. |
 | `DATA_DIR` | Directory for SQLite (`hyperhack.db`). Default: `/data`. |
-| `VAULT_DIR` | Directory for the local bucket mirror. Default: `/vault`. |
+| `VAULT_DIR` | Vault folder: posts, assets and `home.md`. Default: `/vault`. |
 | `RATE_LIMIT_VOTE`, `RATE_LIMIT_BEACON`, `RATE_LIMIT_REINDEX` | Per-client limits on write endpoints. Defaults: `10/1m`, `30/1m`, `5/1m`. |
+| `RATE_LIMIT_DAV` | Per-client limit on `/dav/`. Default: `600/1m`. |
 | `POPULAR_DAYS` | "Popular" window. Default: `30`. The list size is the `limit` of the `popular` block. |
 | `PAGE_SIZE` | Posts per page in the `posts` block (unless its `limit` is set) and tag pages. Default: `10`. |
 | `RSS_LIMIT` | Posts in the RSS feed. Default: `20`. |
@@ -271,7 +269,7 @@ Proposed variables (final names set during implementation):
 | `VISITOR_SECRET` | HMAC key for the daily visitor hash, ≥ 32 bytes. |
 | `ALTCHA_EXPIRES`, `ALTCHA_MAX_NUMBER` | Challenge lifetime and difficulty. Defaults: `5m`, `100000`. |
 | `METRICS_ALLOW`, `REINDEX_ALLOW` | CIDRs allowed to call `/metrics` and `/reindex`. Default: loopback and private ranges. |
-| `MAX_POST_BYTES`, `MAX_ASSET_BYTES`, `MAX_OBJECTS` | Bucket content limits. Defaults: 1 MiB, 50 MiB, 10 000. |
+| `MAX_POST_BYTES`, `MAX_ASSET_BYTES`, `MAX_OBJECTS` | Vault content limits: file sizes, and `MAX_OBJECTS` = files read per scan. Defaults: 1 MiB, 50 MiB, 10 000. |
 | `TRUSTED_PROXIES` | Proxy IPs/CIDRs allowed to set `X-Forwarded-For`. Without it the client IP is the TCP peer. Needed for correct limits and visitor hashes behind Caddy. |
 
 ## Deployment
@@ -279,20 +277,22 @@ Proposed variables (final names set during implementation):
 - The service runs in Docker and starts with Docker Compose.
 - GitHub Actions builds the image and pushes it to GHCR (`ghcr.io`). Every tag pushes `:x.y.z`; `:latest` always follows the newest tag; `:stable` moves only on major releases (`x.0.0`, starting from `1.0.0`).
 - `docker-compose.yml` is for production: it only pulls the released image from GHCR, with no `build:`, and pins the latest release. Local builds use `compose.dev.yml` (extends the production service, adds `build: .`, image `hyperhack:dev`), run only with `docker compose -f compose.dev.yml`. No `docker-compose.override.yml`: Compose loads it automatically, so it would reach production.
-- Compose uses bind mounts to subfolders (`./data`, …). No named volumes.
+- Compose uses bind mounts to subfolders (`./data`, `./vault`). No named volumes. `./vault` is mounted read-write and owned by `10001:10001`, so WebDAV can write to it.
 - The service port is not published to the internet: localhost, Docker network or mesh IP only. The reverse proxy (Caddy) handles TLS.
 - The agent writes `.gitignore` (at least: `.env`, `data/`, build output).
 - Domain: from `SITE_URL`.
-- `demo/compose.yml` is a local demo: built from the checkout, port on `127.0.0.1:8080` only, `LOCAL_VAULT_DIR` on `demo/vault` mounted read-only, SQLite and mirror on tmpfs owned by the container user, public demo secrets. Never for production.
-- `Caddyfile.minimal.example` runs on the stock `caddy` image: same routes, blocks and `/assets/*` rules as `Caddyfile.example`, without the plugins.
-- The repo has `Caddyfile.example` for this service with domain `example.com`: reverse proxy to the service, `/metrics` and `/reindex` blocked, `/assets/*` served from `vault/assets/` with the headers and allowlist from Security → Perimeter. README shows the same block.
+- `demo/compose.yml` is a local demo: built from the checkout, port on `127.0.0.1:8080` only, `./vault` mounted read-only at `/vault`, SQLite on tmpfs owned by the container user, public demo secrets. Never for production.
+- `Caddyfile.minimal.example` runs on the stock `caddy` image: same routes and blocks as `Caddyfile.example`, without the plugins.
+- The repo has `Caddyfile.example` for this service with domain `example.com`: reverse proxy to the service, `/metrics` and `/reindex` blocked. No `/assets/*` handler: assets are served by the service through `reverse_proxy`. README shows the same block.
 
-## Bucket layout
+## Vault layout
 
-- `assets/` — all assets: covers, images in posts. Decided.
+- The vault folder `VAULT_DIR` (default `/vault`) is the single content source, bind-mounted read-write.
+- `assets/` — all assets: covers, images in posts, with the extension allowlist `png jpg jpeg webp avif gif svg mp4 webm`. Decided.
 - `assets/logo.svg` — site logo in the top bar and favicon when `home.md` sets no `logo` (see Pages → Top bar). Without both the service shows a built-in mark.
 - `home.md` — optional main page blocks, in the root only (see Pages → Main page).
-- The service ignores keys where any path segment starts with `.` or `_` (same rule as Remotely Save).
+- Posts are `.md` files anywhere except `assets/`; `home.md` counts only in the root (see Posts).
+- Files and folders whose name starts with `.` or `_` are ignored (same rule as Remotely Save). Symlinks are not followed.
 
 ### Posts
 
@@ -302,23 +302,20 @@ Proposed variables (final names set during implementation):
 - No numbering. Order comes from `date`.
 - A file without valid frontmatter (`title` + `date`) is skipped with WARN. Templates and helper notes go to `_templates/` or another `_` folder, so they are not synced.
 
-### Local vault mirror and assets
+### Vault folder and assets
 
-- During sync the service mirrors the bucket to `VAULT_DIR` on disk: downloads new and changed objects, deletes removed ones. The bucket stays the source of truth. With `LOCAL_VAULT_DIR` the folder takes the place of the bucket and is copied the same way.
-- Mirror state (object key → `ETag`) is in `VAULT_DIR/.hyperhack.json`, mode `0600`, so a restart does not download everything again. Deleting `vault/` forces a full resync.
+- The service reads `VAULT_DIR` directly and WebDAV writes it; nothing is copied.
 - Compose layout (bind mounts only, no Docker volumes):
   ```
   hyperhack/
   ├── docker-compose.yml
   ├── .env
   ├── data/    # DATA_DIR: SQLite
-  └── vault/   # VAULT_DIR: bucket mirror
+  └── vault/   # VAULT_DIR: content, owned by 10001:10001, writable
   ```
-- Caddy (on the host) serves `/assets/*` straight from `vault/assets/` with `file_server`. With S3 the service does not serve assets. With `LOCAL_VAULT_DIR` it also serves `/assets/*` itself from the mirror, with the rules from Security → Perimeter, so no reverse proxy is needed on a local machine; a Caddy in front still takes these paths first.
-- Caddy serves only `/assets/*`. `.md` files and other vault paths are not exposed.
-- The Caddy user needs read access to `vault/assets/`.
-- Pages and images keep working when S3 is down; only new changes wait for the next successful sync.
-- S3 down at startup: the index is built from the mirror and the service is ready. With no mirror yet, the first sync must succeed, else exit 1.
+- `/assets/*` is served by the service itself and only for files referenced by published content (see Assets); Caddy does not serve assets, `.md` files or other vault paths.
+- WebDAV at `/dav/` exposes the whole vault when `WEBDAV_PASSWORD` is set (see WebDAV).
+- A missing or unreadable vault folder fails the first scan: `ERROR` log and exit code 1. An empty vault serves an empty site.
 
 Rejected: Redis. One instance, few posts: in-memory index, Go maps for rate limits, SQLite for counters, disk + OS page cache for files are enough.
 
@@ -364,18 +361,18 @@ Rules:
 - Invalid `date`, `updated`, `slug`, `lang` (not two lower-case letters), `cover` (not an allowed file in `assets/`) or `draft` → post skipped, WARN log.
 - Slug from the file name: lower case, Russian letters transliterated (`ж` → `zh`, `х` → `kh`, `щ` → `shch`, `ъ` and `ь` dropped), any other character run → `-`. Heading anchors use the same rule.
 - `tags`: lower-cased (`Go` → `go`), duplicates merged. Letters of any script, digits, `-`, `_`, `/`; 1–50 characters each; at most 20 per post. Anything else → post skipped, WARN log.
-- Two posts with one `slug` → the first by object key wins, the second is skipped, ERROR log.
+- Two posts with one `slug` → the first by vault path wins, the second is skipped, ERROR log.
 - Unknown fields are ignored. Obsidian can add its own.
 - README describes every field in this table.
 
 ## Publishing from Obsidian
 
-- The blog has its own Obsidian vault. Personal notes never reach the blog bucket.
-- Obsidian syncs files to Garage with the Remotely Save plugin.
-- Vault layout = bucket layout. The Remotely Save remote prefix stays empty: the blog has its own bucket.
-- Remotely Save encryption is off for this bucket. Otherwise the service cannot read the files.
+- The blog has its own Obsidian vault. Personal notes never reach the blog vault.
+- Obsidian syncs the vault over WebDAV with the Remotely Save plugin (WebDAV target: URL `https://<site>/dav/`, any username, password = `WEBDAV_PASSWORD`), or the author edits the vault folder directly.
+- The Remotely Save remote prefix stays empty: `/dav/` is the vault root.
+- Remotely Save encryption is off for this vault. Otherwise the service cannot read the files.
 - Remotely Save does not sync files and folders whose name starts with `.` or `_`.
-- Remotely Save does not call `/reindex`. A new post appears after the next poll.
+- Changes appear within about a second; `/reindex` is not needed.
 
 ### Obsidian settings ("Files and links")
 
@@ -394,28 +391,38 @@ Proposed: if a post contains `![[`, log WARN so the author sees the wrong link.
 
 ## Content sync
 
-Garage does not send bucket notifications (no S3 event API).
-The service finds changes in two ways:
+The vault folder is the single content source.
 
-1. **Polling.** Every `POLL_INTERVAL` (30–60 s), call `ListObjectsV2` on the bucket.
-   Compare each object's `ETag` with the cache.
-   Fetch and re-render only new or changed objects.
-   Remove posts whose objects are gone.
-2. **Manual trigger.** `POST /reindex` with a token.
-   Called over the private network (blocked on the public domain), so a post appears at once.
+- The `fsnotify` watcher covers every vault folder except names starting with `.` or `_`; new folders are watched as they appear.
+- File events are debounced for 300 ms, then the whole folder is scanned. A safety full scan runs every 10 minutes.
+- `POST /reindex` forces an immediate scan: `204` done, `401` bad token, `403` address not in `REINDEX_ALLOW`, `503` scan failed. It is called over the private network (blocked on the public domain), so a post appears at once.
+- A file's version is its size + modification time in nanoseconds. Only changed files are re-parsed; an asset change re-parses all posts.
+- IndexNow pings on new, changed and removed posts, only when `INDEXNOW_KEY` is set and not on the first load.
+- The first scan must succeed: a missing or unreadable vault folder → `ERROR` log, exit code 1. An empty vault serves an empty site. `/healthz` is `503` until the first scan finishes.
+- Reads go through `os.Root`; `..` and symlinks cannot escape the vault.
+- `MAX_POST_BYTES` and `MAX_ASSET_BYTES` skip oversize files with WARN. `MAX_OBJECTS` bounds how many files are read per scan, with one WARN when truncated.
 
-Polling is the fallback. The endpoint is the fast path.
+## WebDAV
 
-With `LOCAL_VAULT_DIR` the same two paths run over a folder instead of `ListObjectsV2`:
+- `golang.org/x/net/webdav` serves the whole vault at `/dav/` (subtree), enabled only when `WEBDAV_PASSWORD` is set. Unset → `/dav/` answers `404`.
+- `WEBDAV_PASSWORD` is an optional secret, at least 16 bytes; the placeholder `change-me` is rejected.
+- Basic auth: the username is ignored, the password is compared in constant time. Failure → `401` with `WWW-Authenticate: Basic realm="vault", charset="UTF-8"`.
+- Every `/dav/` request is rate limited with `RATE_LIMIT_DAV` (default `600/1m`): over limit → `429` + `Retry-After`.
+- Request bodies are capped at `MAX_ASSET_BYTES`: over limit → `413`. A chunked over-limit upload also answers `413`, and its partial file is removed.
+- Read and write deadlines for `/dav/` requests are raised to 10 minutes (the server timeouts are 10 s / 30 s).
+- Locks are in memory and lost on restart.
+- Access goes through `os.Root` on the vault folder, so `..` and symlinks cannot escape it.
+- WebDAV exposes the whole vault, including `.obsidian/` and `.trash/`; the service itself still reads only posts and assets, and does not clean `.trash`.
+- Log: `DEBUG` only (method, path, error), never credentials.
 
-- `ETag` is file size + modification time in nanoseconds. No file watcher: inotify does not report changes made on the host side of a Windows or network mount, and polling needs no new dependency.
-- Folders and files starting with `.` or `_` are not walked, so `.git` cannot use up `MAX_OBJECTS`. Symlinks are not followed.
-- The folder is only read and is mounted read-only (`:ro`). `VAULT_DIR` stays a separate copy because the sync deletes from it.
-- A missing folder, or one with nothing to list, is a sync error: the mirror stays as it is, so an unmounted folder cannot wipe the site.
+## Assets
 
-- S3 errors: up to 3 attempts per poll (retry after 5 s, then 30 s), WARN per failed attempt, ERROR after the last.
-- A failed download keeps the old copy; the next poll retries it.
-- `POST /reindex` waits for the sync: `204` done, `401` bad token, `403` address not in `REINDEX_ALLOW`, `503` sync failed.
+- `/assets/*` is served by the service itself; Caddy no longer serves assets.
+- Public only: a file is served when a published post references it (cover, image `src`/`srcset`, or a link in its rendered HTML), or it is a `home.md` logo key (`logo` light/dark/favicon, including the legacy `assets/logo.svg` fallback), or `DEFAULT_OG_IMAGE`. Draft-only and unreferenced files → `404`.
+- The same allowlist applies to `/thumb/<size>/assets/...`.
+- Extension allowlist: `png jpg jpeg webp avif gif svg mp4 webm`.
+- Headers: `Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox`, `Cache-Control: public, max-age=300`; `http.ServeContent` gives `ETag`, `304` and ranges.
+- Files are opened through `os.OpenRoot` on the vault folder.
 
 ## Post metrics
 
@@ -490,22 +497,22 @@ The service stores per-post metrics only. Storage: SQLite.
 ### Thumbnails
 
 - The service serves `/thumb/{s|m|h|b|l}/{assets path}?v=<version>`: WebP copies of image assets made on first request and cached in `DATA_DIR/thumbs` (`<size>-<hash of key>-<version>.webp`). `s` = 480px, `m` = 720px, `h` = 1080px, `b` = 1200px, `l` = 1600px wide; an image is never upscaled. The version is the source file's mtime and size, so a changed asset gets a new URL and the old copies are removed. With `?v=` equal to the current version the answer is `Cache-Control: public, max-age=31536000, immutable` with an `ETag`; without it, 300s. `If-None-Match` → `304`.
-- Encoding: `github.com/gen2brain/webp` (libwebp compiled to Go, no cgo) built with `-tags nodynamic`, otherwise on unix it dlopens the system libwebp and the binary stops being static; quality 80, method 4; scaling with `golang.org/x/image/draw` (bilinear pass first for covers wider than twice the target, then CatmullRom). Sources: PNG, JPEG, GIF, WebP. AVIF, SVG, files above 40 megapixels or a failed encode → `302` to the original `/assets/` file. Unknown size, non-image or a path outside `assets/` → `404`. At most two encodes run at once.
-- Templates: the featured card and the post banner both use `src` = `l` and `srcset` 480w/720w/1080w/1200w/1600w, with `sizes="100vw"` for the banner and `sizes="45vw"` for the card. The card wraps the cover in `<picture>` with a `<source media="(max-width: 640px)">` holding a 1x1 transparent GIF, so a phone downloads no cover at all. Without a local vault (tests, S3-only dev) the `thumb` template func falls back to the plain asset path.
-- Post images (`assets/…` in Markdown): the renderer sets `width`/`height` from the mirror, `src` to the largest thumbnail narrower than the source, `srcset` over the thumbnail sizes below the source width (480w/720w/1080w/1200w/1600w) and `sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1244px) calc(100vw - 64px), 1180px"`, so a phone never downloads the 4K original. The renderer gets `content.Renderer.Thumb` from `server.ThumbURL`; the widths live in `content.ThumbSizes`. The sanitizer allows those `srcset`/`sizes` forms.
+- Encoding: `github.com/gen2brain/webp` (libwebp compiled to Go, no cgo) built with `-tags nodynamic`, otherwise on unix it dlopens the system libwebp and the binary stops being static; quality 80, method 4; scaling with `golang.org/x/image/draw` (bilinear pass first for covers wider than twice the target, then CatmullRom). Sources: PNG, JPEG, GIF, WebP. AVIF, SVG, files above 40 megapixels or a failed encode → `302` to the original `/assets/` file. Unknown size, non-image, a path outside `assets/` or a file not referenced by published content → `404`. At most two encodes run at once.
+- Templates: the featured card and the post banner both use `src` = `l` and `srcset` 480w/720w/1080w/1200w/1600w, with `sizes="100vw"` for the banner and `sizes="45vw"` for the card. The card wraps the cover in `<picture>` with a `<source media="(max-width: 640px)">` holding a 1x1 transparent GIF, so a phone downloads no cover at all. Without a vault (tests) the `thumb` template func falls back to the plain asset path.
+- Post images (`assets/…` in Markdown): the renderer sets `width`/`height` from the vault file, `src` to the largest thumbnail narrower than the source, `srcset` over the thumbnail sizes below the source width (480w/720w/1080w/1200w/1600w) and `sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1244px) calc(100vw - 64px), 1180px"`, so a phone never downloads the 4K original. The renderer gets `content.Renderer.Thumb` from `server.ThumbURL`; the widths live in `content.ThumbSizes`. The sanitizer allows those `srcset`/`sizes` forms.
 
 ### Search
 
 Goal: the best search possible without an extra service.
 
-- Embedded full-text index: Bleve v2 (`github.com/blevesearch/bleve/v2`), in memory, rebuilt on sync.
+- Embedded full-text index: Bleve v2 (`github.com/blevesearch/bleve/v2`), in memory, rebuilt on vault changes.
 - Language-aware analysis by post `lang`: English and Russian analyzers (Russian: Snowball stemmer + stop words, package `analysis/lang/ru`). "Постов" finds "пост".
 - Fields and weight: `title` > `tags` > `description` > body.
 - Typo tolerance (fuzzy match), prefix match for search-as-you-type.
 - Result snippets with highlighted matches.
 - Works without JS: `GET /search?q=…` renders results.
 - With JS: `Ctrl K`, `Cmd K` and `/` open a palette, a `<dialog>` of 660px, centered, 110px from the top, with a dimmed backdrop. Results update while typing, from `/search`.
-- Tag filter inside the query: `#self-host garage`. The server takes `#tag` tokens from `q` and filters by them, several tags mean AND. A query of tags only lists their posts by date. A token with invalid tag syntax is ignored. The `tag` parameter stays for old links: it becomes a `#tag` token in the query. The search form has no tag dropdown.
+- Tag filter inside the query: `#self-host go`. The server takes `#tag` tokens from `q` and filters by them, several tags mean AND. A query of tags only lists their posts by date. A token with invalid tag syntax is ignored. The `tag` parameter stays for old links: it becomes a `#tag` token in the query. The search form has no tag dropdown.
 - While a `#` token is being typed, the palette shows tag suggestions with post counts instead of results. Suggestions match the start of the tag, most used first. A click or `Enter` completes the tag and adds a space. Chosen tags appear as chips under the field.
 - Tags with counts come as `<script type="application/json">` in the page; no new endpoint.
 - Palette footer: `#tag` filters by tag, `↑ ↓` select, `Enter` opens, `Esc` closes. The first result is selected; going past either end selects nothing, and `Enter` then opens the results page.
@@ -541,13 +548,13 @@ Rejected: Meilisearch and similar. Better typo handling, but a separate service.
 - `sitemap.xml` with `lastmod` from `updated` or `date`.
 - `robots.txt`: allow all crawlers, including AI crawlers; link to the sitemap.
 - Raw Markdown for agents: `/posts/<slug>.md`.
-- IndexNow ping on new or changed posts, if `INDEXNOW_KEY` is set (Bing, Yandex; Google does not use IndexNow).
+- IndexNow ping on new, changed or removed posts, only if `INDEXNOW_KEY` is set and not on the first load (Bing, Yandex; Google does not use IndexNow).
 - `/llms.txt`: generated, because it is cheap. Real use by AI assistants is near zero today.
 - Real `404` status for missing pages.
 
 ### Healthcheck
 
-- `GET /healthz`: `200` when the index is loaded, `503` otherwise.
+- `GET /healthz`: `200` once the first vault scan has finished, `503` until then.
 - The image has no curl, so the binary has a `healthcheck` subcommand for the Compose healthcheck.
 
 ### Additional post metrics
@@ -561,7 +568,7 @@ All private: metrics only, not shown on the site. Collected by the same client s
 | Traffic source per post: `telegram`, `google`, `yandex`, `bing`, `github`, `direct`, `internal` (from this site), `other` | script (`document.referrer` domain, mapped to a fixed list) | Where readers come from. |
 | Outbound link clicks per post (target domain) | script | Which links readers use. |
 | Code copies per post | script (`copy` event inside code blocks, "Copy" button) | Which code is useful. |
-| Device class: `mobile` / `tablet` / `desktop` | script (viewport width bucket) | Layout priorities. |
+| Device class: `mobile` / `tablet` / `desktop` | script (viewport width range) | Layout priorities. |
 | UI language and theme chosen | script | Which language and theme readers use. |
 | Votes per day per post | server | Vote trends. |
 | Search: query count, zero-result count, top queries, top zero-result queries | server | What readers look for and do not find. |
@@ -579,25 +586,25 @@ Rules:
 - The reverse proxy blocks `/metrics` on the public domain.
 - VictoriaMetrics scrapes the service directly, not through the proxy. No Prometheus server.
 - A Grafana dashboard (JSON) is in the repo: `grafana/hyperhack.json`.
-- Metrics: all post metrics (see Post metrics); sync status (last poll, errors, object count); search latency; HTTP requests, errors, latency.
+- Metrics: all post metrics (see Post metrics); vault scan status (`hyperhack_sync_last_attempt_timestamp_seconds`, `hyperhack_sync_last_success_timestamp_seconds`, `hyperhack_sync_errors_total`, `hyperhack_sync_objects` = files in the vault); search latency; HTTP requests, errors, latency.
 
 ## Logging
 
 - Library: `log/slog` from the Go standard library.
 - Levels: `DEBUG`, `INFO`, `WARN`, `ERROR`. Set by `LOG_LEVEL`.
 - Format: JSON to stdout (for Docker and Loki). Text for local development. Set by `LOG_FORMAT`.
-- Fields in every record: `time`, `level`, `msg`, `component` (`main`, `sync`, `http`, `render`, `votes`, `metrics`, `store`). `main`: startup, config and shutdown.
+- Fields in every record: `time`, `level`, `msg`, `component` (`main`, `sync`, `http`, `render`, `votes`, `metrics`, `store`). `main`: startup, config and shutdown; `sync`: vault scan and watcher; `render`: post parse.
 - HTTP records: `request_id`, method, path, status, duration.
-- Startup error (config, SQLite; S3 only when there is no local mirror yet) → `ERROR` log and exit code 1.
+- Startup failure (invalid config, SQLite, `vault unavailable`) → `ERROR` log and exit code 1.
 
 | Level | What is logged |
 |---|---|
-| `DEBUG` | Sync details (each object, `ETag` compare), post render, SQLite queries, each HTTP request. |
-| `INFO` | Startup and config summary (no secrets), poll result (added / updated / removed), `/reindex` call, shutdown. |
-| `WARN` | Post skipped (no `title` or `date`, invalid YAML), rate limit hit, ALTCHA failed, temporary S3 error with retry. |
-| `ERROR` | `slug` conflict, S3 or local vault unavailable after retries, SQLite write error, recovered panic in a handler. |
+| `DEBUG` | Vault scan details (each file, version compare), WebDAV requests (method, path, error), post render, SQLite queries, each HTTP request. |
+| `INFO` | Startup and config summary (no secrets), `vault scan done` (added / updated / removed / files / posts), `/reindex` call, shutdown. |
+| `WARN` | Post skipped (no `title` or `date`, invalid YAML), `file skipped: too large`, `vault has more files than MAX_OBJECTS, the rest are skipped`, `vault rescan failed`, `vault watch error`, `watch vault folder`, rate limit hit, ALTCHA failed. |
+| `ERROR` | `slug` conflict, `vault unavailable` (first scan), SQLite write error, recovered panic in a handler. |
 
-Never log: `/reindex` token, S3 keys, ALTCHA secret, raw IP, visitor hash.
+Never log: `/reindex` token, `WEBDAV_PASSWORD`, ALTCHA secret, raw IP, visitor hash.
 
 Proposed: each HTTP request on `DEBUG` only. The reverse proxy already logs requests.
 
@@ -610,20 +617,17 @@ Proposed: each HTTP request on `DEBUG` only. The reverse proxy already logs requ
 | Pages and readers | XSS, defacement, clickjacking | Escaping, sanitizer, strict CSP, security headers |
 | Votes and views | Bots, vote stuffing, CSRF | ALTCHA, rate limits, vote cookie, Origin check |
 | Host and service | DoS, resource exhaustion, container escape | Limits, timeouts, hardened container |
-| Bucket content | A compromised author device writes bad files | Read-only key, size limits, sanitizer, path checks |
+| Vault content | The author's device or a WebDAV client writes bad files | Size limits, sanitizer, path checks via `os.Root`, WebDAV password + rate limit |
 | Secrets | Leak via repo, logs, image | `.env` only, never logged, secret scanning |
 | Supply chain | Malicious dependency or action, image tampering | Pinned actions, Dependabot, `govulncheck`, attestations |
 | Reader privacy | Tracking, IP leaks | No raw IP, daily HMAC hash, no third-party requests |
 
-Trust boundaries: internet → Caddy → service; bucket → service (semi-trusted: only the author writes, but the author's devices can be compromised); CI → GHCR → host.
+Trust boundaries: internet → Caddy → service; vault → service (semi-trusted: only the author or a WebDAV client writes, but the author's devices can be compromised); CI → GHCR → host.
 
 ### Perimeter (Caddy, outside the service)
 
 - Recommended for a public site: `caddy-ratelimit` + CrowdSec bouncer. Without them (`Caddyfile.minimal.example`) pages have no per-client limit and nobody is blocked by CrowdSec: accepted by the operator who chooses it. Rate limit: 1200 requests per minute per client IP; `/static/*` and `/assets/*` are not counted.
 - Blocked on the public domain: `/metrics`, `/reindex`.
-- `/assets/*`:
-  - Extension allowlist: `png jpg jpeg webp avif gif svg mp4 webm`. Others → `404`.
-  - Headers: `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox`. An SVG with a script cannot run.
 - Request body limit for `/api/*`: 16 KB.
 - `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains`, no preload by default).
 - `Server` header removed.
@@ -644,10 +648,11 @@ Trust boundaries: internet → Caddy → service; bucket → service (semi-trust
 | `/prefs` | POST | public | same-origin `Origin` / `Sec-Fetch-Site`, form body ≤ 4 KB, enum check for `theme` (`system` / `light` / `dark`) / `accent` / `lang`, redirect only to a local path |
 | `/favicon.ico` | GET | public | built-in SVG mark, or `302` to the favicon from `home.md` / `/assets/logo.svg`; never `404` |
 | `/static/*` | GET | public | embedded CSS, JS and fonts, and `/static/theme/<hash>.css` built from validated colors (unknown hash → `404`); no directory listing |
-| `/assets/*` | GET | public | only with `LOCAL_VAULT_DIR`; extension allowlist, sandbox CSP, `os.Root` on the mirror; other paths → `404` |
+| `/assets/*` | GET | public | served by the service; only files referenced by a published post (cover, image `src`/`srcset`, links in rendered HTML), `home.md` logo keys or `DEFAULT_OG_IMAGE`; extension allowlist, sandbox CSP, `Cache-Control: public, max-age=300`, `os.Root`; other files → `404` |
+| `/dav/*` | `*` | Basic auth | WebDAV subtree; `WEBDAV_PASSWORD` (any username), `RATE_LIMIT_DAV`, body ≤ `MAX_ASSET_BYTES`, `os.Root`; `404` when disabled |
 | `/<INDEXNOW_KEY>.txt` | GET | public | only if `INDEXNOW_KEY` is set; body is the key |
 | `/speculation-rules.json` | GET | public | static JSON with the prefetch rules that the `Speculation-Rules` header points to; unknown paths still `404` |
-| `/thumb/{s\|l}/{path}` | GET | public | WebP copy of an `assets/` image from `DATA_DIR/thumbs`, made on demand; `assets/` only, image extensions only, 40 MP source cap, 2 encodes at once; failures `302` to the original, bad paths `404` |
+| `/thumb/{s\|m\|h\|b\|l}/{path}` | GET | public | WebP copy of an `assets/` image from `DATA_DIR/thumbs`, made on demand; the same published-content allowlist as `/assets/*`, `assets/` only, image extensions only, 40 MP source cap, 2 encodes at once; failures `302` to the original, bad or unreferenced paths `404` |
 
 Other methods → `405`. Unknown paths → `404`.
 
@@ -706,8 +711,8 @@ Other methods → `405`. Unknown paths → `404`.
 ### Rate limiting (service)
 
 - Key: client IP via `TRUSTED_PROXIES`; IPv6 grouped by `/64`.
-- Token bucket in memory with a hard cap on tracked clients (oldest evicted), so a flood of IPs cannot exhaust RAM.
-- Limits: `RATE_LIMIT_VOTE`, `RATE_LIMIT_BEACON`, `RATE_LIMIT_SEARCH`, `RATE_LIMIT_REINDEX`. Over limit → `429` + `Retry-After`, WARN log.
+- Rate limiter in memory with a hard cap on tracked clients (oldest evicted), so a flood of IPs cannot exhaust RAM.
+- Limits: `RATE_LIMIT_VOTE`, `RATE_LIMIT_BEACON`, `RATE_LIMIT_SEARCH`, `RATE_LIMIT_REINDEX`, `RATE_LIMIT_DAV`. Over limit → `429` + `Retry-After`, WARN log.
 
 ### Private endpoints
 
@@ -715,23 +720,20 @@ Other methods → `405`. Unknown paths → `404`.
 - `REINDEX_TOKEN` ≥ 32 bytes, sent as `Authorization: Bearer`, compared with `crypto/subtle.ConstantTimeCompare`.
 - Only one reindex runs at a time. Extra calls wait for the running one.
 
-### Bucket and local mirror
+### Vault folder and WebDAV
 
-- The service has its own Garage key with **read** permission only. Remotely Save uses a separate key with read + write.
-- S3 over HTTPS with certificate verification.
-- Size limits: `MAX_POST_BYTES` (default 1 MiB), `MAX_ASSET_BYTES` (50 MiB), `MAX_OBJECTS` (10 000). Over limit → skip + WARN. `MAX_OBJECTS` counts every key in the bucket, ignored ones too.
-- Mirror writes go through `os.Root` (Go ≥ 1.24): no escape via `..` or symlinks. Keys with an absolute path, `\`, NUL or control characters are rejected.
-- Assets: same extension allowlist as Caddy.
-- `.env.example` placeholders: a secret or S3 key containing `change-me` is a config error, because the samples are public.
-- Atomic writes (temp file + rename), so Caddy never serves a partial file.
-- Modes: dirs `0755`, files `0644` (Caddy needs read). SQLite file `0600`.
+- All vault access goes through `os.Root` (Go ≥ 1.24): no escape via `..` or symlinks; symlinks are not followed.
+- Size limits: `MAX_POST_BYTES` (default 1 MiB), `MAX_ASSET_BYTES` (50 MiB), `MAX_OBJECTS` (10 000 files read per scan). Over limit → skip + WARN.
+- Paths that are absolute, contain `\` or control characters, or have an empty segment are rejected.
+- Assets: extension allowlist `png jpg jpeg webp avif gif svg mp4 webm`.
+- `.env.example` placeholders: a secret containing `change-me` (including `WEBDAV_PASSWORD`) is a config error, because the samples are public.
 - Frontmatter size is checked before YAML parsing. `cover` must resolve inside `assets/`.
 - Slug: `^[a-z0-9-]{1,100}$`. A file name with other characters (e.g. Cyrillic) is transliterated. If the result is empty and there is no `slug` → skip + WARN.
 
 ### HTTP server
 
 - `ReadHeaderTimeout` 5 s, `ReadTimeout` 10 s, `WriteTimeout` 30 s, `IdleTimeout` 120 s, `MaxHeaderBytes` 16 KB.
-- Context timeouts on S3 calls.
+- Vault scans carry context timeouts; `/dav/` requests raise the read and write deadlines to 10 minutes.
 - Panic recovery middleware → `500` + ERROR log.
 - Graceful shutdown on SIGTERM.
 - No pprof or debug endpoints in release builds.
@@ -776,7 +778,7 @@ Other methods → `405`. Unknown paths → `404`.
 - Only in `.env`. `.env.example` has placeholders.
 - Startup check: required secrets present and long enough, else exit 1.
 - Never logged, never in error messages, never in the image.
-- README documents rotation: `REINDEX_TOKEN`, `ALTCHA_HMAC_KEY`, `VISITOR_SECRET`, S3 keys.
+- README documents rotation: `REINDEX_TOKEN`, `ALTCHA_HMAC_KEY`, `VISITOR_SECRET`, `WEBDAV_PASSWORD`.
 
 ### Supply chain and CI
 
@@ -792,7 +794,7 @@ Other methods → `405`. Unknown paths → `404`.
 ### Security tests
 
 - XSS payload corpus through the Markdown → HTML pipeline.
-- Path traversal keys for the mirror.
+- Path traversal keys for the vault and WebDAV.
 - Go fuzz tests: frontmatter parser, Markdown render, TeX math, beacon decoder.
 - Rate limiter, ALTCHA replay, Origin check, private endpoint CIDR checks.
 
@@ -808,7 +810,7 @@ Other methods → `405`. Unknown paths → `404`.
 - Commits: Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`).
 - Never push to `main`. Branches (`feat/…`, `fix/…`, `refactor/…`, `dev`) and PRs.
 - Never delete branches or commits. Revert instead. No rebase or force-push on published branches.
-- No author-specific values in code or docs (domains, bucket names, keys). They go to `.env`.
+- No author-specific values in code or docs (domains, vault paths, keys). They go to `.env`.
 - Confirm the path for service data before using it.
 - Every decision change goes into this file and the Decision log.
 
@@ -963,3 +965,6 @@ Other methods → `405`. Unknown paths → `404`.
 - 2026-12-29 — Page transitions back with the reveal: the old cross-document View Transition (found in history from `93c21fd`, removed by `929d43a` in favour of scroll reveal) is restored in `css/motion.css` and `transition.js` alongside the scroll reveal. Every same-site navigation gets `vt-nav`, the old page is wiped away in 14 steps (420ms), the new page brightens from blur (520ms), the top bar stays pinned and the title/cover morph between the list and the post. The merged `transition.js` sets the names on `pageswap`/`pagereveal`, marks the first screen `.in.settled` on a same-site navigation so the transition snapshot has its content and no page-in runs under the wipe, keeps the opening `page-in` wave for a direct load, and leaves the 50ms below-fold scroll reveal working. `TestRevealScript` adds a `nav` mode (vt-nav + settled first screen); `TestMotionGated` expects `@view-transition` and the wipe/glow rules again.
 - 2026-12-29 — Ready-page transitions: a same-site navigation no longer adds `.rv` before the first frame; the new page is fully rendered when the view transition snapshots it, and the scroll reveal starts only after `vt.finished` (900ms fallback) with the first screen settled. `vt-nav` is also added in `pagereveal` when a view transition exists, so prerendered pages (whose script ran before `pageswap` wrote `vt-from`) get the same wipe and glow instead of the unstyled root switch. `hover.js` no longer snaps `.featured`, `.row`, `.card` or `.post-card` back on pointerdown: removing the lean moved the stretched link out from under the click and made the first click miss. `TestRevealScript`'s `nav` mode checks `vt-nav` without `rv` before reveal, then the post-transition reveal.
 - 2026-12-29 — Cross-document page transitions removed again: the restored `@view-transition` wipe/glow still read as ragged in Chrome, so `@view-transition`, the wipe/glow rules, `vt-nav`/view-transition names and the `pageswap`/`pagereveal` handover are gone; navigation is a plain page load. `transition.js` is back to the content reveal only (opening `page-in` wave for the first screen as one sheet, 50ms scroll reveal below the fold) and `TestRevealScript`/`TestMotionGated` guard the reveal-only state again. The `hover.js` fix stays: `.featured`, `.row`, `.card` and `.post-card` keep their lean on pointerdown so the stretched link does not move out from under the first click.
+- 2026-12-29 — The vault folder is the single content source: S3/Garage, the minio-go client, the syncer, the mirror, the mirror state file `.hyperhack.json`, `LOCAL_VAULT_DIR` and `POLL_INTERVAL` are removed. `VAULT_DIR` (`/vault`) is bind-mounted read-write; the fsnotify watcher covers the vault (all folders except `.`/`_` prefixed names, new folders watched as they appear), rescans after a 300 ms debounce, and a safety full scan runs every 10 minutes; `POST /reindex` forces an immediate scan. A file's version is size + mtime in nanoseconds, only changed files are re-parsed, an asset change re-parses all posts, and IndexNow pings only on new/changed/removed posts, not on the first load. The first scan must succeed (`vault unavailable`, exit 1); an empty vault serves an empty site; `/healthz` is `503` until the first scan finishes. All reads go through `os.Root`; `MAX_POST_BYTES`/`MAX_ASSET_BYTES` skip oversize files with WARN and `MAX_OBJECTS` bounds files read per scan. Sync metrics now describe vault scans (`hyperhack_sync_last_attempt_timestamp_seconds`, `hyperhack_sync_last_success_timestamp_seconds`, `hyperhack_sync_errors_total`, `hyperhack_sync_objects` = files in the vault) and `hyperhack_sync_fetch_failures_total` is removed.
+- 2026-12-29 — WebDAV at `/dav/` (`golang.org/x/net/webdav`, subtree) exposes the whole vault when the optional `WEBDAV_PASSWORD` (≥ 16 bytes, placeholder rejected) is set; unset answers `404`. Basic auth ignores the username and compares the password in constant time (`401` with `WWW-Authenticate: Basic realm="vault", charset="UTF-8"`). Access is jailed by `os.Root`, locks are in memory, every request is rate limited with `RATE_LIMIT_DAV` (default `600/1m`, `429` + `Retry-After`), request bodies are capped at `MAX_ASSET_BYTES` (`413`; an over-limit chunked upload also answers `413` and its partial file is removed) and DAV read/write deadlines rise to 10 minutes. WebDAV exposes the whole vault including `.obsidian` and `.trash`; the service still reads only posts and assets and does not clean `.trash`. DAV logs are debug only (method, path, error), never credentials.
+- 2026-12-29 — `/assets/*` and `/thumb/*` are served by the service and expose only files referenced by published posts (cover, image `src`/`srcset`, links in rendered HTML), `home.md` logo keys (including the `assets/logo.svg` fallback) and `DEFAULT_OG_IMAGE`; draft-only and unreferenced files answer `404`. Caddy no longer serves `/assets` (Caddyfile examples drop their `/assets/*` handlers, so assets go through `reverse_proxy`); the service sets the sandbox CSP and `Cache-Control: public, max-age=300`, enforces the extension allowlist and serves through `http.ServeContent` and `os.OpenRoot`.

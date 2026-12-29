@@ -4,17 +4,30 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/Mimic890/hyperhack/internal/mirror"
+	"github.com/Mimic890/hyperhack/internal/content"
 )
 
-// assetCSP matches /assets/* in Caddyfile.example: a script inside an SVG cannot run.
+// assetCSP keeps a script inside an SVG from running.
 const assetCSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
 
-// asset serves /assets/* from the mirror. Registered only with LOCAL_VAULT_DIR; with S3, Caddy does this.
-// It opens its own os.Root because mirror.Mirror is not safe for concurrent use.
+// assetAllowed reports whether the published site references this asset key.
+// Drafts and unreferenced files stay private.
+func (p *pages) assetAllowed(key string) bool {
+	ix := p.index()
+	if ix == nil {
+		return false
+	}
+	return key == p.cfg.DefaultOGImage || ix.HasAsset(key)
+}
+
+// asset serves /assets/* from the vault. It opens its own os.Root per request.
 func (p *pages) asset(w http.ResponseWriter, r *http.Request) {
 	key := "assets/" + r.PathValue("path")
-	if k, err := mirror.Classify(key); err != nil || k != mirror.Asset {
+	if k, err := content.Classify(key); err != nil || k != content.KindAsset {
+		p.notFound(w, r)
+		return
+	}
+	if !p.assetAllowed(key) {
 		p.notFound(w, r)
 		return
 	}

@@ -7,13 +7,12 @@ import (
 	"log/slog"
 	"net/netip"
 	"net/url"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/Mimic890/hyperhack/internal/mirror"
+	"github.com/Mimic890/hyperhack/internal/content"
 )
 
 // Rate is a request limit: N requests per Per.
@@ -30,24 +29,14 @@ type Config struct {
 	DefaultLang string
 	GitHubURL   string
 
-	S3Endpoint  *url.URL
-	S3Region    string
-	S3Bucket    string
-	S3AccessKey string
-	S3SecretKey string
-
-	// LocalVaultDir, when set, replaces S3 as the content source.
-	LocalVaultDir string
-
 	// DevMode allows a plain http SITE_URL for a local or VPN dev site and drops the CSP
 	// upgrade-insecure-requests directive there. Production is always https.
 	DevMode bool
 
-	PollInterval time.Duration
-
-	ReindexToken  string
-	AltchaHMACKey string
-	VisitorSecret string
+	ReindexToken   string
+	AltchaHMACKey  string
+	VisitorSecret  string
+	WebDAVPassword string // empty turns /dav/ off
 
 	AltchaExpires   time.Duration
 	AltchaMaxNumber int64
@@ -64,6 +53,7 @@ type Config struct {
 	RateBeacon  Rate
 	RateReindex Rate
 	RateSearch  Rate
+	RateDav     Rate
 
 	PopularDays int
 	PageSize    int
@@ -105,14 +95,12 @@ func Load(getenv func(string) string) (*Config, error) {
 		DefaultLang: l.enum("DEFAULT_LANG", "en", "en", "ru"),
 		GitHubURL:   l.optionalURL("GITHUB_URL"),
 
-		LocalVaultDir: l.str("LOCAL_VAULT_DIR", ""),
-		DevMode:       l.boolean("DEV_MODE", false),
+		DevMode: l.boolean("DEV_MODE", false),
 
-		PollInterval: l.duration("POLL_INTERVAL", "60s", 10*time.Second, 24*time.Hour),
-
-		ReindexToken:  l.secret("REINDEX_TOKEN"),
-		AltchaHMACKey: l.secret("ALTCHA_HMAC_KEY"),
-		VisitorSecret: l.secret("VISITOR_SECRET"),
+		ReindexToken:   l.secret("REINDEX_TOKEN"),
+		AltchaHMACKey:  l.secret("ALTCHA_HMAC_KEY"),
+		VisitorSecret:  l.secret("VISITOR_SECRET"),
+		WebDAVPassword: l.optionalSecret("WEBDAV_PASSWORD", 16),
 
 		AltchaExpires:   l.duration("ALTCHA_EXPIRES", "5m", 10*time.Second, time.Hour),
 		AltchaMaxNumber: int64(l.int("ALTCHA_MAX_NUMBER", 100000, 1000, 10_000_000)),
@@ -129,6 +117,7 @@ func Load(getenv func(string) string) (*Config, error) {
 		RateBeacon:  l.rate("RATE_LIMIT_BEACON", "30/1m"),
 		RateReindex: l.rate("RATE_LIMIT_REINDEX", "5/1m"),
 		RateSearch:  l.rate("RATE_LIMIT_SEARCH", "30/1m"),
+		RateDav:     l.rate("RATE_LIMIT_DAV", "600/1m"),
 
 		PopularDays:   l.int("POPULAR_DAYS", 30, 1, 3650),
 		PageSize:      l.int("PAGE_SIZE", 10, 1, 100),
@@ -149,26 +138,6 @@ func Load(getenv func(string) string) (*Config, error) {
 	if !c.DevMode && c.SiteURL != nil && c.SiteURL.Scheme != "https" {
 		l.fail("SITE_URL", "must use https; set DEV_MODE=true for a local or VPN dev site")
 	}
-	if c.LocalVaultDir == "" {
-		c.S3Endpoint = l.url("S3_ENDPOINT", true, "https")
-		c.S3Region = l.str("S3_REGION", "garage")
-		c.S3Bucket = l.required("S3_BUCKET")
-		c.S3AccessKey = l.credential("S3_ACCESS_KEY")
-		c.S3SecretKey = l.credential("S3_SECRET_KEY")
-		if c.S3Endpoint != nil && c.S3Endpoint.Path != "" {
-			l.fail("S3_ENDPOINT", "must not have a path")
-		}
-	} else {
-		// S3_REGION has a default and is harmless on its own, so it does not count as S3 being set.
-		for _, name := range []string{"S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"} {
-			if l.str(name, "") != "" {
-				l.fail("LOCAL_VAULT_DIR", "cannot be used together with %s; pick one content source", name)
-			}
-		}
-		if overlaps(c.LocalVaultDir, c.VaultDir) {
-			l.fail("LOCAL_VAULT_DIR", "must not overlap VAULT_DIR: the sync deletes files from VAULT_DIR")
-		}
-	}
 	if err := errors.Join(l.errs...); err != nil {
 		return nil, err
 	}
@@ -177,37 +146,17 @@ func Load(getenv func(string) string) (*Config, error) {
 
 // Summary returns non-secret settings for the startup log.
 func (c *Config) Summary() []any {
-	source := []any{"local_vault_dir", c.LocalVaultDir}
-	if c.S3Endpoint != nil {
-		source = []any{"s3_endpoint", c.S3Endpoint.String()}
-	}
-	return append(source,
+	return []any{
 		"site_url", c.SiteURL.String(),
 		"dev_mode", c.DevMode,
 		"default_lang", c.DefaultLang,
-		"poll_interval", c.PollInterval.String(),
 		"log_level", c.LogLevel.String(),
 		"log_format", c.LogFormat,
 		"data_dir", c.DataDir,
 		"vault_dir", c.VaultDir,
 		"indexnow", c.IndexNowKey != "",
 		"trusted_proxies", len(c.TrustedProxies),
-	)
-}
-
-// overlaps reports whether two folders are the same or one holds the other.
-func overlaps(a, b string) bool {
-	absA, errA := filepath.Abs(a)
-	absB, errB := filepath.Abs(b)
-	if errA != nil || errB != nil {
-		return true // cannot prove they are apart
 	}
-	return inside(absA, absB) || inside(absB, absA)
-}
-
-func inside(parent, child string) bool {
-	rel, err := filepath.Rel(parent, child)
-	return err == nil && filepath.IsLocal(rel)
 }
 
 type loader struct {
@@ -243,9 +192,15 @@ func (l *loader) secret(name string) string {
 	return v
 }
 
-// credential reads a required value that must not be left at its .env.example placeholder.
-func (l *loader) credential(name string) string {
-	v := l.required(name)
+// optionalSecret reads a secret that may be empty, which turns its feature off.
+func (l *loader) optionalSecret(name string, min int) string {
+	v := l.getenv(name)
+	if v == "" {
+		return ""
+	}
+	if len(v) < min {
+		l.fail(name, "at least %d bytes", min)
+	}
 	l.rejectPlaceholder(name, v)
 	return v
 }
@@ -338,7 +293,7 @@ func (l *loader) asset(name string) string {
 	if v == "" {
 		return ""
 	}
-	if k, err := mirror.Classify(v); err != nil || k != mirror.Asset {
+	if k, err := content.Classify(v); err != nil || k != content.KindAsset {
 		l.fail(name, "must be a file inside assets/ with an allowed extension")
 		return ""
 	}

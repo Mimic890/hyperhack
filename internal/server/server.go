@@ -14,16 +14,16 @@ import (
 	"github.com/Mimic890/hyperhack/internal/config"
 	"github.com/Mimic890/hyperhack/internal/content"
 	"github.com/Mimic890/hyperhack/internal/store"
-	"github.com/Mimic890/hyperhack/internal/syncer"
+	"github.com/Mimic890/hyperhack/internal/vault"
 )
 
 // Deps is what the handlers need from the rest of the service.
 type Deps struct {
 	Ready     *atomic.Bool                // gates /healthz
-	Sync      func(context.Context) error // bucket sync for /reindex
+	Sync      func(context.Context) error // vault rescan for /reindex
 	Index     func() *content.Index       // current posts, nil before the first load
 	Store     *store.Store
-	SyncStats func() syncer.Stats
+	SyncStats func() vault.Stats
 }
 
 // New returns the root handler. log is the base logger; components are added here.
@@ -56,9 +56,7 @@ func New(log *slog.Logger, cfg *config.Config, d Deps) http.Handler {
 	mux.HandleFunc("GET /metrics", p.metricsPage)
 	mux.HandleFunc("GET /static/fonts/{file}", p.font)
 	mux.HandleFunc("GET /static/theme/{file}", p.theme)
-	if cfg.LocalVaultDir != "" {
-		mux.HandleFunc("GET /assets/{path...}", p.asset)
-	}
+	mux.HandleFunc("GET /assets/{path...}", p.asset)
 	mux.HandleFunc("GET /", p.notFound)
 	mux.Handle("POST /reindex", reindex(p.log, cfg.ReindexToken, cfg.ReindexAllow, cfg.TrustedProxies, p.limit(p.lim.reindex, "reindex"), d.Sync))
 	// The "GET /" catch-all would answer GET on POST-only paths with 404; SPEC wants 405.
@@ -78,12 +76,21 @@ func New(log *slog.Logger, cfg *config.Config, d Deps) http.Handler {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	var root http.Handler = mux
+	if cfg.WebDAVPassword != "" {
+		// A separate mux holds "/dav/": the method-less subtree pattern conflicts with the
+		// "GET /" catch-all on the main mux.
+		dav := http.NewServeMux()
+		dav.Handle("/dav/", p.dav())
+		dav.Handle("/", mux)
+		root = dav
+	}
 	if cfg.DevMode && cfg.SiteURL.Scheme == "http" {
 		// A dev site over plain http: the browser would upgrade every asset to https and lose
 		// all CSS, JS and images. Production is https only.
+		inner := root
 		root = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Security-Policy", cspBase)
-			mux.ServeHTTP(w, r)
+			inner.ServeHTTP(w, r)
 		})
 	}
 	if len(cfg.TrustedProxies) == 0 {

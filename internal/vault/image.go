@@ -1,4 +1,4 @@
-package mirror
+package vault
 
 import (
 	"encoding/xml"
@@ -8,6 +8,7 @@ import (
 	_ "image/png"
 	"io"
 	"math"
+	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -15,10 +16,15 @@ import (
 	_ "golang.org/x/image/webp"
 )
 
-// ImageSize returns the pixel size of a mirrored image, or 0, 0 if unknown
+// ImageSize returns the pixel size of an image in the vault, or 0, 0 if unknown
 // (not an image, AVIF, unreadable, or an SVG without a size).
-func (m *Mirror) ImageSize(key string) (w, h int) {
-	f, err := m.root.Open(key)
+func (v *Vault) ImageSize(key string) (w, h int) {
+	root, err := os.OpenRoot(v.dir)
+	if err != nil {
+		return 0, 0
+	}
+	defer func() { _ = root.Close() }()
+	f, err := root.Open(key)
 	if err != nil {
 		return 0, 0
 	}

@@ -1,4 +1,4 @@
-# Caddyfile for hyperhack. Copy it, replace example.com and /srv/hyperhack.
+# Caddyfile for hyperhack. Copy it and replace example.com.
 #
 # Recommended for a public site. Needs Caddy built with two plugins (README → Caddy);
 # for the stock image use Caddyfile.minimal.example.
@@ -41,22 +41,6 @@ example.com {
 	# A handle block, because handle runs before a bare respond.
 	@private path /metrics /metrics/* /reindex /reindex/*
 	handle @private {
-		respond 404
-	}
-
-	# Assets straight from the mirror (vault/assets/), allowed extensions only.
-	handle /assets/* {
-		@allowed path *.png *.jpg *.jpeg *.webp *.avif *.gif *.svg *.mp4 *.webm
-		handle @allowed {
-			root * /srv/hyperhack/vault
-			header {
-				X-Content-Type-Options nosniff
-				Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
-				# Lighthouse wants a long lifetime; assets keep their names, so 30 days.
-				Cache-Control "public, max-age=2592000"
-			}
-			file_server
-		}
 		respond 404
 	}
 

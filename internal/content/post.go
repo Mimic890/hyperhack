@@ -15,8 +15,6 @@ import (
 
 	"go.yaml.in/yaml/v3"
 	"golang.org/x/net/html"
-
-	"github.com/Mimic890/hyperhack/internal/mirror"
 )
 
 // TOCItem is one heading in the table of contents.
@@ -27,7 +25,7 @@ type TOCItem struct {
 
 // Post is one published or draft post.
 type Post struct {
-	Key         string // bucket key of the .md file
+	Key         string // vault key of the .md file
 	Slug        string
 	Title       string
 	Description string
@@ -124,7 +122,7 @@ func (r *Renderer) Parse(key string, src []byte) (*Post, error) {
 	}
 	if f.Cover != "" {
 		c := strings.TrimPrefix(f.Cover, "/")
-		if k, err := mirror.Classify(c); err != nil || k != mirror.Asset {
+		if k, err := Classify(c); err != nil || k != KindAsset {
 			return nil, errors.New("cover must be a file inside assets/")
 		}
 		p.Cover = c
