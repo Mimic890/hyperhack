@@ -2779,8 +2779,8 @@ pre {
 .row.specular-button > .specular-button__light {
   left: -36px;
   right: -36px;
-  width: auto;
-  height: auto;
+  width: calc(100% + 72px);
+  height: calc(100% + 48px);
   clip-path: inset(24px round 12px);
 }
 .card.specular-button > .specular-button__light {
