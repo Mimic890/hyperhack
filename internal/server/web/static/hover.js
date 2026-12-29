@@ -38,7 +38,9 @@
       leave();
       return;
     }
-    const el = e.target instanceof Element ? e.target.closest(SEL) : null;
+    const hit = e.target instanceof Element ? e.target.closest(SEL) : null;
+    // The theme select keeps its own press and hover; it does not lean.
+    const el = hit && !hit.closest(".glide-select") ? hit : null;
     if (el !== active) {
       if (active) rest(active);
       active = el;

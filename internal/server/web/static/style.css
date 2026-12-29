@@ -74,6 +74,72 @@
   color-scheme: dark;
 }
 
+/* Site color: data-accent on <html> picks the accent palette; blue is the default.
+   Each palette sets --uv, --ember and --uv-soft for the light and the dark theme.
+   Every pair is held to 4.5:1 by TestTokenContrast. */
+:root[data-accent="orange"] {
+  --uv: #BA3A0C;
+  --ember: #BA3A0C;
+  --uv-soft: rgba(186,58,12,.10);
+}
+:root[data-accent="blue"] {
+  --uv: #1D4ED8;
+  --ember: #1D4ED8;
+  --uv-soft: rgba(29,78,216,.10);
+}
+:root[data-accent="purple"] {
+  --uv: #7C3AED;
+  --ember: #7C3AED;
+  --uv-soft: rgba(124,58,237,.10);
+}
+:root[data-accent="teal"] {
+  --uv: #0F766E;
+  --ember: #0F766E;
+  --uv-soft: rgba(15,118,110,.10);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-accent="orange"]:not([data-theme="light"]) {
+    --uv: #FB923C;
+    --ember: #FB923C;
+    --uv-soft: rgba(251,146,60,.18);
+  }
+  :root[data-accent="blue"]:not([data-theme="light"]) {
+    --uv: #60A5FA;
+    --ember: #60A5FA;
+    --uv-soft: rgba(96,165,250,.18);
+  }
+  :root[data-accent="purple"]:not([data-theme="light"]) {
+    --uv: #A78BFA;
+    --ember: #A78BFA;
+    --uv-soft: rgba(167,139,250,.18);
+  }
+  :root[data-accent="teal"]:not([data-theme="light"]) {
+    --uv: #2DD4BF;
+    --ember: #2DD4BF;
+    --uv-soft: rgba(45,212,191,.18);
+  }
+}
+:root[data-accent="orange"][data-theme="dark"] {
+  --uv: #FB923C;
+  --ember: #FB923C;
+  --uv-soft: rgba(251,146,60,.18);
+}
+:root[data-accent="blue"][data-theme="dark"] {
+  --uv: #60A5FA;
+  --ember: #60A5FA;
+  --uv-soft: rgba(96,165,250,.18);
+}
+:root[data-accent="purple"][data-theme="dark"] {
+  --uv: #A78BFA;
+  --ember: #A78BFA;
+  --uv-soft: rgba(167,139,250,.18);
+}
+:root[data-accent="teal"][data-theme="dark"] {
+  --uv: #2DD4BF;
+  --ember: #2DD4BF;
+  --uv-soft: rgba(45,212,191,.18);
+}
+
 /* Base */
 *,
 *::before,
@@ -438,23 +504,267 @@ svg.logo path {
   color: var(--uv);
 }
 
-/* One theme button is shown: the one that switches away from the current theme. */
-.tools .to-light {
-  display: none;
+/* Theme and site color select: React Bits GlideSelect ported to the site stack.
+   The chip is the trigger; its popover menu holds the three theme rows and, on the
+   right, the four site colors. The pill behind the rows is moved by theme.js. */
+.glide-select {
+  --gs-surface: var(--raise);
+  --gs-highlight: color-mix(in srgb, var(--text) 9%, var(--raise));
+  --gs-text: var(--text);
+  --gs-accent: var(--uv);
+  --gs-radius: 12px;
+  --gs-inner-radius: 8px;
+  --gs-chip: 38px;
+  --gs-row: 34px;
+  --gs-font: 13px;
+  --gs-menu-w: 236px;
+  --gs-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  position: relative;
+  display: inline-block;
 }
-:root[data-theme="dark"] .tools .to-light {
+.glide-select .glide-select__trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  height: var(--gs-chip);
+  margin: 0;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: var(--gs-radius);
+  background: var(--gs-surface);
+  color: var(--gs-text);
+  font: inherit;
+  line-height: 1;
+  letter-spacing: 0;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  anchor-name: --theme-select;
+  box-shadow:
+    inset 0 0 0 1px light-dark(color-mix(in srgb, var(--gs-text) 8%, transparent), transparent),
+    inset 0 2px 1px -1px light-dark(#ffffff12, transparent),
+    0 1px 2px #00000014,
+    0 3px 8px #0000000a;
+}
+.glide-select .glide-select__trigger:focus-visible {
+  outline: 1.5px solid color-mix(in srgb, var(--gs-text) 45%, transparent);
+  outline-offset: 3px;
+}
+.glide-select__label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+}
+.glide-select__ic {
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.glide-select__ic svg {
+  display: block;
+}
+:root:not([data-theme]) .glide-select__ic[data-state="system"],
+:root[data-theme="light"] .glide-select__ic[data-state="light"],
+:root[data-theme="dark"] .glide-select__ic[data-state="dark"] {
   display: inline-flex;
 }
-:root[data-theme="dark"] .tools .to-dark {
-  display: none;
+.glide-select__chevron {
+  display: inline-flex;
+  color: color-mix(in srgb, var(--gs-text) 68%, transparent);
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .tools .to-light {
-    display: inline-flex;
+.glide-select__menu {
+  position-anchor: --theme-select;
+  inset: auto;
+  top: anchor(bottom);
+  right: anchor(right);
+  position-try-fallbacks: flip-block;
+  width: var(--gs-menu-w);
+  margin: 6px 0;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--gs-radius);
+  background: var(--gs-surface);
+  color: var(--gs-text);
+  box-sizing: border-box;
+  overflow: visible;
+  transform-origin: top right;
+  box-shadow:
+    inset 0 0 0 1px light-dark(color-mix(in srgb, var(--gs-text) 8%, transparent), transparent),
+    inset 0 2px 1px -1px light-dark(#ffffff12, transparent),
+    0 2px 4px #0000000f,
+    0 8px 24px -6px #00000030;
+}
+.glide-select__menu:popover-open {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+}
+.glide-select__list {
+  position: relative;
+  display: grid;
+  gap: 1px;
+}
+.glide-select__pill {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--gs-row);
+  border-radius: var(--gs-inner-radius);
+  background: var(--gs-highlight);
+  opacity: 0;
+  pointer-events: none;
+}
+.glide-select .glide-select__option {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: var(--gs-row);
+  margin: 0;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: var(--gs-inner-radius);
+  background: transparent;
+  color: var(--gs-text);
+  font: inherit;
+  font-size: var(--gs-font);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.glide-select .glide-select__option[aria-selected="true"] {
+  background: color-mix(in srgb, var(--gs-highlight) 60%, transparent);
+}
+.glide-select__list[data-live] .glide-select__option[aria-selected="true"] {
+  background: transparent;
+}
+.glide-select__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.glide-select__check {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--gs-accent);
+  visibility: hidden;
+}
+.glide-select__check[data-on] {
+  visibility: visible;
+}
+.theme-swatches {
+  display: grid;
+  grid-template-columns: repeat(2, 34px);
+  align-self: stretch;
+  align-content: center;
+  gap: 6px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+}
+.glide-select .theme-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  min-width: 0;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--gs-inner-radius);
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.theme-swatch__dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--swatch);
+}
+.theme-swatch[value="orange"] {
+  --swatch: light-dark(#BA3A0C, #FB923C);
+}
+.theme-swatch[value="blue"] {
+  --swatch: light-dark(#1D4ED8, #60A5FA);
+}
+.theme-swatch[value="purple"] {
+  --swatch: light-dark(#7C3AED, #A78BFA);
+}
+.theme-swatch[value="teal"] {
+  --swatch: light-dark(#0F766E, #2DD4BF);
+}
+/* Phones take the component's large size: 44px chip and 40px rows and swatches. */
+@media (max-width: 640px) {
+  .glide-select {
+    --gs-chip: 44px;
+    --gs-row: 40px;
+    --gs-menu-w: 248px;
   }
-  :root:not([data-theme="light"]) .tools .to-dark {
-    display: none;
+  .theme-swatches {
+    grid-template-columns: repeat(2, 40px);
   }
+  .glide-select .theme-swatch {
+    width: 40px;
+    height: 40px;
+  }
+  .theme-swatch__dot {
+    width: 22px;
+    height: 22px;
+  }
+}
+.glide-select .theme-swatch[aria-pressed="true"] {
+  background: var(--gs-highlight);
+}
+.glide-select .theme-swatch[aria-pressed="true"] .theme-swatch__dot {
+  outline: 2px solid var(--swatch);
+  outline-offset: 2px;
+}
+/* The top bar's generic button hover, press and lean are not for the select controls. */
+.has-hover .tools .glide-select button:hover {
+  color: var(--gs-text);
+  background: transparent;
+  transform: none;
+}
+.has-hover .tools .glide-select .glide-select__trigger:hover,
+.has-hover .tools .glide-select .glide-select__trigger[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--gs-highlight) 60%, var(--gs-surface));
+}
+.has-hover .tools .glide-select .theme-swatch:hover {
+  background: color-mix(in srgb, var(--gs-highlight) 60%, transparent);
+}
+.has-hover .tools .glide-select button:active {
+  background-color: transparent;
+  color: var(--gs-text);
+}
+.has-hover .tools .glide-select .glide-select__trigger:active {
+  transform: scale(0.97);
+}
+.has-hover .tools .glide-select .glide-select__option:active {
+  transform: none;
+}
+.tools .glide-select .glide-select__option.press {
+  transform: none;
 }
 
 .tools .toc-toggle {
@@ -502,7 +812,7 @@ svg.logo path {
   height: calc(var(--foot-space) * 2.5);
   transform: translateX(-50%);
   pointer-events: none;
-  background: radial-gradient(70% 110% at 50% 105%, #ff8a2e, transparent 70%);
+  background: radial-gradient(70% 110% at 50% 105%, var(--uv), transparent 70%);
   opacity: 0.35;
 }
 .foot-fx.on {
@@ -2636,6 +2946,56 @@ a,
   transform: scale(0.97);
 }
 /* End contents tree. */
+
+/* Select: the menu pops out of the chip corner and the highlight pill glides between
+   the theme rows; like the other interactions it runs with reduced motion too. */
+.glide-select .glide-select__trigger {
+  transition: background-color 100ms ease, transform 160ms var(--gs-ease-out);
+}
+.glide-select .glide-select__option {
+  transition: background-color 150ms ease;
+}
+.glide-select .theme-swatch {
+  transition: background-color 150ms ease, box-shadow 150ms ease, transform 160ms var(--gs-ease-out);
+}
+.glide-select__chevron {
+  transition: transform 200ms var(--gs-ease-out);
+}
+.glide-select__trigger[aria-expanded="true"] .glide-select__chevron {
+  transform: rotate(180deg);
+}
+.glide-select__pill {
+  transition: transform 220ms var(--gs-ease-out), opacity 150ms ease;
+}
+.glide-select[data-swap] .glide-select__label {
+  animation: gs-swap 160ms ease;
+}
+@keyframes gs-swap {
+  from {
+    opacity: 0.6;
+    filter: blur(2px);
+  }
+}
+.glide-select__menu {
+  opacity: 0;
+  transform: scale(0.95);
+  transition: opacity 180ms var(--gs-ease-out), transform 180ms var(--gs-ease-out), display 180ms, overlay 180ms;
+  transition-behavior: allow-discrete;
+}
+.glide-select__menu:popover-open {
+  opacity: 1;
+  transform: none;
+}
+.glide-select__menu:not(:popover-open) {
+  transition-duration: 120ms;
+}
+@starting-style {
+  .glide-select__menu:popover-open {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+/* End select. */
 
 /* Motion. TestMotionGated keeps all of it in this block. */
 @media (prefers-reduced-motion: no-preference) {

@@ -364,6 +364,36 @@ func TestFooterBacklight(t *testing.T) {
 	}
 }
 
+// TestThemeSelect: the theme and site color control is a GlideSelect-style chip whose
+// popover holds the three theme rows and the four color swatches; the server marks the
+// current choices and the labels follow the UI language.
+func TestThemeSelect(t *testing.T) {
+	s := newSite(t, testConfig(), testIndex(1))
+	body := s.get("/").Body.String()
+	mustContain(t, body,
+		`class="glide-select__trigger"`, `popovertarget="theme-menu"`, `aria-label="Theme: System"`,
+		`id="theme-menu" popover`,
+		`name="theme" value="system" role="option" aria-selected="true"`,
+		`name="theme" value="light" role="option" aria-selected="false"`,
+		`name="theme" value="dark" role="option" aria-selected="false"`,
+		`>System<`, `>Light<`, `>Dark<`,
+		`name="accent" value="orange" aria-label="Orange" title="Orange" aria-pressed="false"`,
+		`name="accent" value="blue" aria-label="Blue" title="Blue" aria-pressed="true"`,
+		`name="accent" value="purple" aria-label="Purple" title="Purple" aria-pressed="false"`,
+		`name="accent" value="teal" aria-label="Teal" title="Teal" aria-pressed="false"`,
+	)
+	body = s.get("/", &http.Cookie{Name: "theme", Value: "dark"}, &http.Cookie{Name: "accent", Value: "purple"}).Body.String()
+	mustContain(t, body, `aria-label="Theme: Dark"`,
+		`name="theme" value="dark" role="option" aria-selected="true"`,
+		`name="accent" value="purple" aria-label="Purple" title="Purple" aria-pressed="true"`)
+	if strings.Count(body, ` class="glide-select__check" data-on="1"`) != 1 {
+		t.Error("the theme check is not on exactly one row")
+	}
+	body = s.get("/", &http.Cookie{Name: "lang", Value: "ru"}).Body.String()
+	mustContain(t, body, `aria-label="Тема: Как в системе"`, `>Как в системе<`, `>Светлая<`, `>Тёмная<`,
+		`aria-label="Оранжевый"`, `aria-label="Синий"`, `aria-label="Фиолетовый"`, `aria-label="Бирюзовый"`)
+}
+
 func TestThemeScript(t *testing.T) {
 	s := newSite(t, testConfig(), testIndex(1))
 	for _, path := range []string{"/", "/posts/post-a", "/search"} {
@@ -386,6 +416,14 @@ func TestCookies(t *testing.T) {
 
 	body = s.get("/", &http.Cookie{Name: "lang", Value: "de"}, &http.Cookie{Name: "theme", Value: `"><script>`}).Body.String()
 	mustContain(t, body, `<html lang="en">`, `content="light dark"`, "New post")
+
+	body = s.get("/", &http.Cookie{Name: "theme", Value: "dark"}, &http.Cookie{Name: "accent", Value: "teal"}).Body.String()
+	mustContain(t, body, `<html lang="en" data-theme="dark" data-accent="teal">`)
+	body = s.get("/", &http.Cookie{Name: "accent", Value: `red"><script>`}).Body.String()
+	mustContain(t, body, `<html lang="en">`)
+	if strings.Contains(body, "data-accent") {
+		t.Error("an invalid accent cookie reached the page")
+	}
 
 	cfg := testConfig()
 	cfg.DefaultLang = "ru"
@@ -445,7 +483,15 @@ func TestPrefs(t *testing.T) {
 	if rec := post(url.Values{"lang": {"ru"}}); rec.Header().Get("Location") != "/" || !strings.Contains(rec.Header().Get("Set-Cookie"), "lang=ru") || !strings.Contains(rec.Header().Get("Set-Cookie"), "HttpOnly") {
 		t.Errorf("lang prefs = %v", rec.Header())
 	}
-	for _, bad := range []url.Values{{"theme": {"blue"}}, {"lang": {"de"}}, {"lang": {"ru; Path=/x"}}} {
+	// The theme and the site color are written in place by theme.js, so these cookies
+	// are readable from JS; theme=system clears the theme cookie instead of storing it.
+	if c := post(url.Values{"accent": {"purple"}}).Header().Get("Set-Cookie"); !strings.Contains(c, "accent=purple") || strings.Contains(c, "HttpOnly") || !strings.Contains(c, "Max-Age=31536000") {
+		t.Errorf("accent cookie = %q", c)
+	}
+	if c := post(url.Values{"theme": {"system"}}).Header().Get("Set-Cookie"); !strings.Contains(c, "theme=;") || !strings.Contains(c, "Max-Age=0") || strings.Contains(c, "HttpOnly") {
+		t.Errorf("system theme cookie = %q", c)
+	}
+	for _, bad := range []url.Values{{"theme": {"blue"}}, {"accent": {"red"}}, {"lang": {"de"}}, {"lang": {"ru; Path=/x"}}} {
 		if rec := post(bad); rec.Code != 400 || rec.Header().Get("Set-Cookie") != "" {
 			t.Errorf("%v = %d", bad, rec.Code)
 		}
