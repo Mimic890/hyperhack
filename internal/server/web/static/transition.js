@@ -7,9 +7,6 @@
 // first frame.
 (() => {
   const root = document.documentElement;
-  // The reveal's starting state must be set before the first frame; without this
-  // script nothing is hidden.
-  root.classList.add("rv");
 
   const slugOf = (url) => {
     try {
@@ -39,6 +36,11 @@
     root.classList.add("vt-nav");
     setTimeout(clearClasses, 1500);
   }
+  // On a direct load the reveal's starting state is set before the first frame;
+  // without this script nothing is hidden. A page opened from the site, or a
+  // prerendered page, is captured first by the view transition and only then gets
+  // the scroll reveal, so its snapshot is the finished page.
+  if (!fromSite && !document.prerendering) root.classList.add("rv");
   const inView = (el) => {
     const r = el.getBoundingClientRect();
     return r.bottom > 0 && r.top < innerHeight;
@@ -90,6 +92,7 @@
   const startReveal = (instantFirst) => {
     if (revealStarted || !("IntersectionObserver" in globalThis)) return;
     revealStarted = true;
+    root.classList.add("rv");
     const first = [];
     const rest = [];
     for (const el of document.querySelectorAll(selector)) {
@@ -150,14 +153,28 @@
       startReveal(fromSite);
       return;
     }
+    // A prerendered page starts its script before pageswap; the class has to be set
+    // here too so the wipe and glow cover that navigation as well.
+    root.classList.add("vt-nav");
     mark(vt, [[document.querySelector(".topbar"), "topbar"]]);
-    vt.finished.then(clearClasses, clearClasses);
+    let handedOver = false;
+    const after = () => {
+      if (handedOver) return;
+      handedOver = true;
+      clearClasses();
+      // The transition snapshot needs the finished page; only now hand the page over
+      // to the scroll reveal for the blocks below the fold.
+      startReveal(true);
+    };
+    vt.finished.then(after, after);
+    setTimeout(after, 900);
     const fromSlug = slugOf(globalThis.navigation?.activation?.from?.url || initialFrom);
     if (!fromSlug) name(vt, slugOf(location.href));
-    startReveal(true);
   });
 
-  const begin = () => startReveal(fromSite);
+  const begin = () => {
+    if (!fromSite) startReveal(false);
+  };
   if (!document.prerendering) {
     if (document.readyState === "loading") addEventListener("DOMContentLoaded", begin, { once: true });
     else begin();
