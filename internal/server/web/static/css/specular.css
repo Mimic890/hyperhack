@@ -1,0 +1,155 @@
+/* Specular buttons: React Bits SpecularButton ported to the site stack. The light rim
+   is painted by specular.js on a canvas under the content and above the button
+   surface (`z-index: -1` inside the button's own stacking context). Every button
+   lights only while hovered or pressed; resting borders stay CSS. */
+.specular-button {
+  position: relative;
+  isolation: isolate;
+}
+.to-top.specular-button,
+.wide-toggle.specular-button {
+  position: fixed;
+}
+.specular-button__light {
+  position: absolute;
+  inset: -24px;
+  z-index: -1;
+  display: block;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  pointer-events: none;
+}
+.pager a.specular-button {
+  padding: 0 0.75rem;
+  border-radius: 12px;
+}
+.copy.specular-button {
+  border-radius: 12px;
+}
+/* Tag pills, post rows and post cards keep their light inside their own shape. The
+   row canvas reaches 12px past the row on each side to line up with the hovered row
+   plate (the same inset as .row::before) and is clipped to it. */
+.tag.specular-button > .specular-button__light {
+  clip-path: inset(24px round 999px);
+}
+.row.specular-button > .specular-button__light {
+  left: -36px;
+  right: -36px;
+  width: calc(100% + 72px);
+  height: calc(100% + 48px);
+  clip-path: inset(24px round 12px);
+}
+.card.specular-button > .specular-button__light {
+  clip-path: inset(24px round 12px);
+}
+.post-card.specular-button > .specular-button__light {
+  clip-path: inset(24px round 16px);
+}
+
+
+/* Interactions: hover and press feedback runs on every machine, also with reduced motion
+   on - it is short, user-initiated and shows what can be clicked. A press lands in 90 ms
+   and springs back in 240 ms; a hover colour eases in over 180 ms. */
+.tools button,
+.tools .icon,
+.tools .search-field,
+.foot-links a,
+.tag,
+.post-card,
+.pager a,
+.search button,
+.copy,
+.vote,
+.to-top,
+.wide-toggle,
+.error a,
+.featured,
+.brand,
+.brand span,
+.toc a,
+.row h3 a,
+.card h2 a,
+.featured h2 a,
+.toc-details summary,
+.palette-close,
+.lang-toggle,
+.toc-sheet-close,
+a,
+.row::before {
+  transition: transform 240ms var(--ease-out), color 180ms ease, background-color 180ms ease,
+    border-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease, text-decoration-color 180ms ease;
+}
+/* Cards and controls lean away from the pointer and drag behind it (hover.js); the slow
+   transform transition is what makes the follow viscous. */
+.featured,
+.row,
+.card,
+.post-card,
+.tools button,
+.tools .icon,
+.tools .search-field,
+.foot-links a,
+.tag,
+.pager a,
+.search button,
+.copy,
+.vote,
+.to-top,
+.wide-toggle,
+.error a {
+  transition: transform 480ms cubic-bezier(0.22, 0.61, 0.36, 1), color 180ms ease,
+    background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.tools button:active,
+.tools .icon:active,
+.tools .search-field:active,
+.foot-links a:active,
+.tag:active,
+.copy:active,
+.search button:active,
+.pager a:active,
+.post-card:active,
+.error a:active,
+.vote:active,
+.to-top:active,
+.wide-toggle:active,
+.palette-close:active,
+.press {
+  transition-duration: var(--press);
+}
+/* Touch: press.js adds .press, because a tap leaves :active stuck on a phone. */
+.press {
+  transform: scale(0.96);
+}
+/* Tick grow follows the pointer; neighbours ease with it. */
+.toc-tick::before {
+  transition: width 240ms var(--ease-out), height 240ms var(--ease-out), background-color 180ms ease, opacity 180ms ease;
+}
+/* Language switch: prefs.js swaps the changed text for one span per word and these
+   blur in from above (BlurText look, 10px blur and 50px rise; 380ms, 60ms per word).
+   The delay comes from --blur-delay. */
+.blur-run {
+  display: contents;
+}
+.blur-word {
+  display: inline-block;
+  will-change: transform, filter, opacity;
+  animation: blur-fade 380ms linear both, blur-rise 380ms cubic-bezier(0.34, 1.3, 0.64, 1) both;
+  animation-delay: var(--blur-delay, 0ms), var(--blur-delay, 0ms);
+}
+@keyframes blur-fade {
+  from { opacity: 0; filter: blur(10px); }
+  to { opacity: 1; filter: blur(0px); }
+}
+@keyframes blur-rise {
+  from { transform: translateY(-50px); }
+  to { transform: translateY(0px); }
+}
+/* While the site color walks across the palette the tokens already change every
+   frame; the per-element colour transitions would only chase them. */
+.accent-mixing *,
+.accent-mixing *::before,
+.accent-mixing *::after {
+  transition: none !important;
+}
+/* End interactions. */

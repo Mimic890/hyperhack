@@ -1,4 +1,4 @@
-// Post page: votes (with ALTCHA), contents, copy buttons, sharing and the metrics beacon.
+// Post page: the like button (with ALTCHA), contents, copy buttons, sharing and the metrics beacon.
 // The page works without this script.
 (() => {
   const article = document.querySelector("article.post[data-slug]");
@@ -8,10 +8,10 @@
   const post = (url, body, keepalive) =>
     fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive });
 
-  // Votes: click → challenge → solve → vote. Clicking the pressed button removes the vote.
+  // Like: click -> challenge -> solve -> vote. Clicking the pressed heart removes the like.
   const votes = article.querySelector(".votes");
   const status = votes?.querySelector("[role=status]");
-  // The solver needs crypto.subtle (secure contexts only); without it the buttons stay disabled.
+  // The solver needs crypto.subtle (secure contexts only); without it the button stays disabled.
   if (votes && globalThis.hyperhackAltcha && globalThis.crypto?.subtle) {
     const buttons = votes.querySelectorAll("button[data-vote]");
     const busy = (on) => {
@@ -34,13 +34,8 @@
           buttons.forEach((b) => {
             b.setAttribute("aria-pressed", String(b.dataset.vote === res.vote));
             const n = b.querySelector(".n");
-            const value = String(b.dataset.vote === "like" ? res.likes : res.dislikes);
-            if (n.textContent === value) return;
-            n.textContent = value;
-            // The motion rules animate .changed; the reflow restarts it on a second change.
-            n.classList.remove("changed");
-            void n.offsetWidth;
-            n.classList.add("changed");
+            if (n && n.textContent !== String(res.likes)) n.textContent = String(res.likes);
+            if (b.dataset.label) b.setAttribute("aria-label", `${b.dataset.label}, ${res.likes}`);
           });
         } catch {
           status.textContent = votes.dataset.error;

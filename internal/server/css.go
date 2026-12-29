@@ -1,9 +1,49 @@
 package server
 
-import "bytes"
+import (
+	"bytes"
+	"fmt"
+)
+
+// cssSources is the stylesheet build order. Every file lives in web/static/css and is
+// kept small enough for one feature; the server concatenates them in this order and
+// minifies the result into /static/style.css.
+var cssSources = []string{
+	"theme.css",
+	"base.css",
+	"topbar.css",
+	"select.css",
+	"home.css",
+	"lists.css",
+	"palette.css",
+	"post.css",
+	"toc.css",
+	"prose.css",
+	"widgets.css",
+	"mobile.css",
+	"interactions.css",
+	"specular.css",
+	"motion.css",
+}
+
+// styleCSS reads and concatenates the stylesheet sources in build order.
+func styleCSS() ([]byte, error) {
+	var out []byte
+	for _, name := range cssSources {
+		b, err := webFS.ReadFile("web/static/css/" + name)
+		if err != nil {
+			return nil, fmt.Errorf("css %s: %w", name, err)
+		}
+		out = append(out, b...)
+		if len(out) == 0 || out[len(out)-1] != '\n' {
+			out = append(out, '\n')
+		}
+	}
+	return out, nil
+}
 
 // minifyCSS removes comments and redundant whitespace from the stylesheet served at
-// /static/style.css. The file on disk stays readable; strings, url() contents and the
+// /static/style.css. The files on disk stay readable; strings, url() contents and the
 // spaces calc() and media queries need are kept.
 func minifyCSS(b []byte) []byte {
 	out := make([]byte, 0, len(b))

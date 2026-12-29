@@ -55,22 +55,23 @@ func TestStore(t *testing.T) {
 	if prev, _ := s.SetVote(ctx, vid1, "a", Like); prev != None {
 		t.Errorf("prev = %d", prev)
 	}
-	_, _ = s.SetVote(ctx, vid2, "a", Dislike)
-	if prev, _ := s.SetVote(ctx, vid2, "a", Like); prev != Dislike {
+	if prev, _ := s.SetVote(ctx, vid2, "a", Like); prev != None {
 		t.Errorf("prev = %d", prev)
 	}
-	if v, _ := s.PostVotes(ctx, "a"); v != (Votes{2, 0}) {
+	if v, _ := s.PostVotes(ctx, "a"); v != (Votes{Likes: 2}) {
 		t.Errorf("votes = %+v", v)
 	}
 	_, _ = s.SetVote(ctx, vid1, "a", None)
 	if v, _ := s.VoteOf(ctx, vid1, "a"); v != None {
 		t.Errorf("vote after none = %d", v)
 	}
-	if m, _ := s.VoteCounts(ctx); m["a"] != (Votes{1, 0}) {
+	if m, _ := s.VoteCounts(ctx); m["a"] != (Votes{Likes: 1}) {
 		t.Errorf("vote counts = %v", m)
 	}
-	if _, err := s.SetVote(ctx, vid1, "a", 7); err == nil {
-		t.Error("vote 7 accepted")
+	for _, bad := range []int{-1, 7} {
+		if _, err := s.SetVote(ctx, vid1, "a", bad); err == nil {
+			t.Errorf("vote %d accepted", bad)
+		}
 	}
 
 	for range 3 {

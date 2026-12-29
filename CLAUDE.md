@@ -21,6 +21,36 @@
 - Standard library first. Add a dependency only when the SPEC names it or the stdlib cannot do the job in a reasonable amount of code.
 - Pin every dependency version. Verify that a package exists and is maintained before adding it.
 
+## CSS
+
+- Sources live in `internal/server/web/static/css/*.css`; there is no `style.css` source file. `styleCSS()` in `internal/server/css.go` concatenates the files in `cssSources` order at startup and `minifyCSS` serves the result at `/static/style.css?v=<hash>`. Do not add a preprocessor, PostCSS, Tailwind, CSS-in-JS or a build step.
+- Edit the narrowest owning file, never append a second override at the end of another file:
+  - `theme.css` — @font-face, colour tokens, dark/system theme and accent palettes.
+  - `base.css` — reset, typography, focus-visible, loading bar, dialogs, read-depth markers, theme wave, the `:where()` shared control reset.
+  - `topbar.css` — top bar, search field, language menu, and the footer with its backlight.
+  - `select.css` — GlideSelect (theme and site-colour menu).
+  - `home.css` — home blocks, featured card, BorderGlow.
+  - `lists.css` — post rows, tags, tag page and search results.
+  - `palette.css` — search palette dialog.
+  - `post.css` — post banner, header, post controls, wide reading.
+  - `toc.css` — contents tree, desktop rail and phone sheet.
+  - `prose.css` — Markdown prose, callouts, code blocks, math, diagrams.
+  - `widgets.css` — like button, post cards, popular block, error page.
+  - `mobile.css` — narrow-screen overrides (`@media (max-width: …)`).
+  - `interactions.css` — desktop-only layout and hover/press feedback.
+  - `specular.css` — SpecularButton canvas/clips and the `/* Interactions: … */` transition block.
+  - `motion.css` — contents-tree and select motion exceptions, the one `@media (prefers-reduced-motion: no-preference)` block, page motion.
+- Keep every CSS source between 100 and 400 lines (`TestStyleSources` enforces it). Split into a new semantic file before a file passes ~400 lines, add it to `cssSources` in the right cascade position and update this map plus both SPEC files.
+- Concatenation order is cascade order. Do not reorder `cssSources` without running the whole suite and checking the rendered pages. No `@import`.
+- Keep specificity low and shared: use `:where(...)` for shared resets/groups (zero specificity) instead of copying `button, summary, .specular-button, .tag…` lists into new rules. Use `:is()` only when its specificity is actually needed. No new `!important`; do not fight another rule with `!important` — fix the owner or the order.
+- CSS nesting is not used. Do not introduce it unless `minifyCSS` and the tests are verified with it; keep plain selectors for now.
+- Motion policy: every `transition`, `animation`, `@keyframes` and `scroll-behavior` must sit inside the one `@media (prefers-reduced-motion: no-preference)` block in `motion.css` or inside one of the marked always-on exception blocks (`/* Theme wave: … */`, `/* Interactions: … /* End interactions. */`, `/* Contents tree: … */`, `/* Page motion: … */`, `/* Border glow: … */`, `/* Select: … */`). Never add `prefers-reduced-motion` guards to interactions; desktop browsers report `reduce` and feedback must run. `TestMotionGated` enforces the markers and the single motion block.
+- Colours: the eight colour tokens (`--bg`, `--raise`, `--line`, `--text`, `--muted`, `--uv`, `--ember`, `--uv-soft`) live only in `theme.css` (`:root`, dark/system blocks and accent palettes). `TestTokenContrast` requires exactly 8 in `:root` and dark and contrast ≥ 4.5:1. Component-local colours (heart pink `#ff4d6d`, shadows) stay next to the component; never add a token to `:root` without updating the token test and both SPEC files.
+- Accessibility and touch: the global `:focus-visible` rule sets `outline` and `outline-offset` only — never `border-radius` (the outline must follow the element's own shape) and never remove focus feedback. Keep `-webkit-tap-highlight-color: transparent` in the universal `*` reset. Keep `user-select: none` in the shared `:where()` reset for controls/cards.
+- Specular invariants: every button lights only while hovered or pressed (`idle: 0`, `proximity: 1`), fades at 10/s and the press boost decays at 4/s. `.row.specular-button > .specular-button__light` must keep explicit `left/right: -36px`, `width: calc(100% + 72px)`, `height: calc(100% + 48px)` — never `width/height: auto` (the canvas backing ratio would scale its CSS box on touch/hi-DPI). Do not bring back old accent hover/press borders or tints on specular buttons; resting borders stay CSS.
+- CSP: no `style="…"` in templates or JS-built HTML; runtime values go through CSSOM (`el.style.setProperty`, `el.style.transform`). Keep existing breakpoints and layout widths; do not add a second media-query scale.
+- Guard tests live in `internal/server/css_split_test.go`, `css_test.go`, `tokens_test.go`, `specular_test.go`, `glow_test.go`. After any CSS change run `go test ./internal/server -run 'TestStyle|TestToken|TestMotion|TestSpecular|TestGlow'` and then the full quality gate. If a guard fails, fix the CSS or update the guard intentionally together with both SPEC files.
+
 ## Work in stages
 
 One stage = one branch = one PR. Do not start the next stage before the current PR is merged.

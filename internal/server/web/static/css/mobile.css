@@ -1,0 +1,154 @@
+/* Narrow screens */
+@media (max-width: 999px) {
+  .tools .toc-toggle {
+    display: inline-flex;
+  }
+  /* Phones and tablets have no wide toggle, so back-to-top sits in the corner too. */
+  .to-top {
+    bottom: 24px;
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --gutter: 16px;
+  }
+  /* One row at 375px: the logo and the site name on the left, the tools on the right. */
+  .topbar {
+    gap: 0.5rem;
+  }
+  .brand {
+    gap: 0.4rem;
+    font-size: 1.125rem;
+  }
+  .tools,
+  .prefs {
+    gap: 0;
+  }
+  .tools .search-field {
+    justify-content: center;
+    width: auto;
+    min-width: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .search-field span,
+  .search-field kbd {
+    display: none;
+  }
+  .banner {
+    height: 260px;
+  }
+  /* The frosted banner layer costs too much on a phone. */
+  .banner::before {
+    display: none;
+  }
+  .post-head h1 {
+    font-size: 2.125rem;
+  }
+  .post-nav {
+    gap: 10px;
+  }
+  .post-card {
+    flex: 1 1 100%;
+  }
+  .votes-question {
+    flex-basis: 100%;
+    order: -1; /* the buttons share one row under the question */
+  }
+  .votes {
+    gap: 0.375rem;
+  }
+  .votes .vote {
+    padding: 0 0.65rem;
+  }
+  .intro h1,
+  .intro h2 {
+    font-size: 2.125rem;
+  }
+  .row {
+    grid-template-columns: auto 1fr;
+  }
+  .row > div {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .row .read {
+    justify-self: end;
+  }
+  .pager {
+    gap: 0.5rem;
+    font-size: 0.9375rem;
+  }
+  .to-top {
+    right: 16px;
+  }
+  /* Featured post on a phone: a filled card with the cover flush to its right edge.
+     The cover keeps the photo's proportions at the height of the card and only gets
+     narrower (cropped a little) when the text beside it would not fit. */
+  .featured {
+    gap: 0;
+    padding: 0;
+    border: 0;
+    background: var(--uv-soft);
+  }
+  .featured img {
+    width: auto;
+    max-width: 45%;
+  }
+  .featured h2 {
+    font-size: 1.875rem;
+  }
+  .featured-body {
+    display: block;
+    padding: 12px 14px;
+  }
+  .featured .meta {
+    margin-top: 0.2rem;
+  }
+  /* Tags inside a card and under a post title are plain #links on a phone: no pills,
+     no extra height; they stay links. */
+  .featured .tags,
+  .post-head .tags {
+    gap: 0.125rem 0.625rem;
+    margin-top: 0.35rem;
+  }
+  .featured .tags .tag,
+  .post-head .tags .tag {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font-size: 0.9375rem;
+  }
+  /* Search palette takes the whole screen on a phone: no small window over the page. */
+  .palette {
+    inset: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .palette-list {
+    padding: 0.5rem 0.5rem 1rem;
+  }
+}
+
+@media (max-width: 30rem) {
+  .search input {
+    flex-basis: 100%;
+  }
+  /* With all three social links the top bar still fits 375px: icon buttons narrow to 36px, still above the 24px target minimum. */
+  .tools .icon,
+  .tools .search-field {
+    min-width: 36px;
+    padding: 0;
+  }
+}
+

@@ -1,0 +1,185 @@
+/* Votes: enabled by post.js; without JS the counts are still shown. */
+.votes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+.vote {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 44px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raise);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.vote-status {
+  margin: 0;
+}
+.vote:disabled {
+  cursor: default;
+}
+.vote.like svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vote.like .n {
+  color: var(--text);
+}
+.vote.like[aria-pressed="true"] svg {
+  color: #ff4d6d;
+  fill: currentColor;
+}
+.votes-question {
+  margin-right: 0.25rem;
+  font-weight: 600;
+}
+.share {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+.share[hidden] {
+  display: none;
+}
+.share.done {
+  color: var(--text);
+}
+.share.done svg {
+  display: none;
+}
+.share.done::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Cards below the votes. */
+.post-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 1rem;
+}
+.post-card {
+  display: flex;
+  flex: 0 1 420px;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 64px;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--raise);
+  color: var(--text);
+  text-decoration: none;
+}
+.post-card .label {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.post-card strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* Popular block */
+.popular ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.popular li::marker {
+  color: var(--muted);
+}
+.popular li + li {
+  margin-top: 0.75rem;
+}
+.popular .meta {
+  margin: 0.125rem 0 0;
+  gap: 0.25rem 1.25rem;
+}
+.popular .stats {
+  display: inline-flex;
+  gap: 0.75rem;
+}
+.popular .stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.popular .stat svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+.popular .stat-like svg {
+  color: #ff4d6d;
+  fill: currentColor;
+  stroke: none;
+}
+
+/* Error page */
+.error {
+  max-width: 520px;
+  padding: 2rem 0;
+}
+/* The number is drawn by errorfx.js on this canvas; the -74px cancels the canvas side
+   padding (fuzzRange 30 + 20 + splitPad 19 + inset 5) so the digits start at the h1 edge. */
+.error-code {
+  display: block;
+  margin: 0 0 1rem -74px;
+  cursor: pointer;
+  font-size: clamp(4rem, 18vw, 11rem);
+  font-weight: 900;
+}
+.error h1 {
+  margin: 0 0 0.75rem;
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.error p {
+  margin: 0 0 1.5rem;
+  color: var(--muted);
+  font-size: 1.0625rem;
+}
+.error p:last-child {
+  margin: 0;
+}
+.error a {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 1.125rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raise);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+

@@ -54,9 +54,13 @@
     }
   }, { passive: true });
 
-  // A press takes over with the CSS dip: the inline lean steps aside while the button is down.
+  // A press takes over with the CSS dip: the inline lean steps aside while the button
+  // is down. Cards with a stretched link keep their lean until the click lands — snapping
+  // them back on pointerdown moved the link out from under the pointer and made the
+  // first click miss.
   document.addEventListener("pointerdown", () => {
     if (!active) return;
+    if (active.matches(CARD) || active.matches(".post-card")) return;
     held = active;
     rest(active);
   }, { passive: true });

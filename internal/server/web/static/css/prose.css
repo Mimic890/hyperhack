@@ -1,0 +1,253 @@
+/* Prose */
+.prose {
+  position: relative;
+  overflow-wrap: break-word;
+  font-size: 1.125rem;
+  line-height: 1.72;
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose h2,
+.prose h3,
+.prose h4 {
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  margin: 2.25rem 0 0.75rem;
+}
+.prose h2 {
+  font-size: 1.8125rem;
+  font-weight: 700;
+}
+.prose h3 {
+  font-size: 1.375rem;
+  font-weight: 650;
+}
+.prose h4 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.prose p,
+.prose ul,
+.prose ol,
+.prose blockquote,
+.prose table,
+.prose pre {
+  margin: 0 0 1.25rem;
+}
+.prose li + li {
+  margin-top: 0.35rem;
+}
+/* Task lists: the GFM checkbox replaces the bullet and sits in its slot. */
+.prose li:has(> input[type="checkbox"]) {
+  list-style: none;
+}
+.prose input[type="checkbox"] {
+  margin: 0 0.45em 0 -1.35em;
+  accent-color: var(--uv);
+  vertical-align: -0.1em;
+}
+.prose blockquote {
+  padding: 0.25rem 0 0.25rem 1rem;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+.prose blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* Callouts: text and links are --text on --uv-soft, --uv only for the icon. */
+.prose .callout {
+  padding: 1rem 1.25rem;
+  border: 0;
+  border-radius: 14px;
+  background: var(--uv-soft);
+  color: var(--text);
+}
+.callout a {
+  color: var(--text);
+}
+.prose .callout-title {
+  position: relative;
+  margin: 0 0 0.25rem;
+  padding-left: 1.75rem;
+  font-weight: 650;
+}
+.callout-title::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.35em;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--uv);
+  mask: var(--icon) center / contain no-repeat;
+}
+.callout-note {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8h.01'/%3E%3C/svg%3E");
+}
+.callout-tip {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z'/%3E%3C/svg%3E");
+}
+.callout-warning {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.5 20h19L12 4ZM12 10v4.5M12 17.5h.01'/%3E%3C/svg%3E");
+}
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 2.5rem 0;
+}
+.prose img {
+  display: block;
+  margin: 1.5rem auto;
+  border-radius: 8px;
+  background: var(--raise);
+}
+/* Footnotes: the GFM extension puts them after the text in a .footnotes block. */
+.prose .footnotes {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.prose .footnotes hr {
+  display: none;
+}
+.prose .footnotes ol {
+  margin: 0;
+}
+.prose .footnotes p {
+  margin: 0.25rem 0;
+}
+.prose .footnote-backref {
+  text-decoration: none;
+}
+.prose table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.prose th,
+.prose td {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.prose th {
+  background: var(--raise);
+  font-weight: 600;
+}
+code,
+pre {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-ligatures: none;
+  tab-size: 4;
+}
+.prose :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--raise);
+  font-size: 0.875em;
+}
+.prose pre {
+  overflow-x: auto;
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raise);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+/* Code block: a 44px header with the language (from data-lang) and the Copy button (added by post.js). */
+.code-block {
+  margin: 0 0 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raise);
+  overflow: hidden;
+}
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding-left: 1.125rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.code-head::before {
+  content: attr(data-lang);
+}
+.prose .code-block pre {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.copy::before {
+  content: "";
+  width: 1.05rem;
+  height: 1.05rem;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='13' height='13' rx='2'/%3E%3Cpath d='M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.copy:focus-visible {
+  outline-offset: -2px;
+}
+.copy.done {
+  color: var(--text);
+}
+.copy.done::before {
+  background: var(--uv);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Diagrams: Pele SVG (diagram.js) in the code block frame; the colors follow the theme tokens. */
+.diagram {
+  margin: 0 0 1.25rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raise);
+  overflow-x: auto;
+  --pele-bg: var(--raise);
+  --pele-fg: var(--text);
+  --pele-muted: var(--muted);
+  --pele-line: var(--muted);
+  --pele-surface: var(--bg);
+  --pele-surface-alt: var(--uv-soft);
+  --pele-border: var(--line);
+  --pele-accent: var(--uv);
+  --pele-font: "Onest", system-ui, sans-serif;
+  --pele-radius: 8px;
+}
+.diagram svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+/* Math: MathML from the server. Wide display formulas scroll instead of widening the page. */
+.prose math[display="block"] {
+  margin: 0 0 1.25rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+

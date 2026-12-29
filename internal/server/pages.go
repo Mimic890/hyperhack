@@ -82,7 +82,7 @@ type pageData struct {
 	Older  *content.Post // next older post, for the footer card
 	Views  int64
 	Votes  store.Votes
-	MyVote int // store.Like, store.Dislike or store.None
+	MyVote int // store.Like or store.None
 
 	Tag   string // tag page
 	Query string
@@ -192,7 +192,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 		}
 	}
 
-	css, err := webFS.ReadFile("web/static/style.css")
+	css, err := styleCSS()
 	if err != nil {
 		panic(err)
 	}

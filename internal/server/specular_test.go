@@ -9,9 +9,9 @@ import (
 )
 
 // TestSpecularScript runs static/specular.js in node over a fake DOM, a fake WebGL2
-// context and a fake 2D canvas: all buttons share one GL context, bordered buttons
-// idle at 0.35 and follow the pointer nearby, ghost buttons (top bar, footer, copy)
-// stay dark until hover and press, and a theme change recolors the rim.
+// context and a fake 2D canvas: all buttons share one GL context, every button
+// (bordered or not) stays dark until hovered or pressed, the pointer near a button
+// does not light it, and a theme change recolors the rim.
 func TestSpecularScript(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -65,7 +65,7 @@ const make2d = (canvas) => {
     clearRect() { ctx.clears++; },
     fillRect() {},
     getImageData() { const c = parseFill(ctx.fillStyle); return { data: [c[0], c[1], c[2], 255] }; },
-    drawImage() { ctx.lastDraw = draws[draws.length - 1] || null; }
+    drawImage() { ctx.lastDraw = draws[draws.length - 1] || null; ctx.draws = (ctx.draws || 0) + 1; }
   };
   return ctx;
 };
@@ -136,7 +136,8 @@ globalThis.IntersectionObserver = class { constructor(fn) { this.fn = fn; observ
 globalThis.MutationObserver = class { constructor(fn) { this.fn = fn; observers.mo.push(this); } observe() {} disconnect() {} };
 
 (0, eval)(src);
-const frame = (now) => { const q = [...rafQueue.values()]; rafQueue.clear(); for (const fn of q) fn(now); };
+let clock = 0;
+const frame = (now = 0) => { clock = Math.max(now, clock + 16); const q = [...rafQueue.values()]; rafQueue.clear(); for (const fn of q) fn(clock); };
 const run = (from, n) => { for (let i = 0; i < n; i++) frame(from + i * 16); };
 const drawOf = (el, key) => (el.ctx.lastDraw ? el.ctx.lastDraw[key] : null);
 const out = { glCount, buttons: {} };
@@ -154,10 +155,14 @@ out.initial = {
   glCanvas: created.length // probe + shared GL canvas
 };
 
-// Pointer near the vote button (inside it): its light rises to full, ghost buttons stay dark.
 const move = (x, y, type = "mouse") => { for (const fn of winListeners.pointermove || []) fn({ clientX: x, clientY: y, pointerType: type }); };
 const down = (el, x, y) => { for (const fn of el.listeners.pointerdown || []) fn({ clientX: x, clientY: y, pointerType: "mouse" }); };
 const up = (x, y, type = "mouse") => { for (const fn of winListeners.pointerup || []) fn({ clientX: x, clientY: y, pointerType: type }); };
+// Pointer passing near the bordered vote button must not light it.
+move(110, 250);
+run(100, 20);
+out.voteNear = drawOf(vote, "uIntensity");
+// Pointer inside it: its light rises to full, the others stay dark.
 move(110, 310);
 run(100, 80);
 out.voteHover = { intensity: drawOf(vote, "uIntensity"), topbar: drawOf(topbar, "uIntensity"), copy: drawOf(copy, "uIntensity") };
@@ -182,16 +187,17 @@ out.afterLeave = { footer: drawOf(footer, "uIntensity"), vote: drawOf(vote, "uIn
 // Theme change: the accent token recolors the rim on the next draw.
 rootProps["--uv"] = "#FB923C";
 for (const o of observers.mo) o.fn();
-frame(1000);
+frame(2300);
 out.theme = { voteColor: drawOf(vote, "uLineColor"), topbarColor: drawOf(topbar, "uLineColor") };
 
 // Resize: the canvas backing store follows the new border box (2x ratio + 48px pad).
 vote.rect.width = 100;
 for (const o of observers.ro) o.fn([{ target: vote, borderBoxSize: [{ inlineSize: 100, blockSize: 50 }] }]);
-frame(1016);
+frame(2340);
 out.resize = { canvas: [vote.canvas.width, vote.canvas.height] };
 
 if (mode === "touch") {
+  for (let i = 0; i < 80; i++) frame();
   out.touchCanvases = els.map((e) => [e.canvas.width, e.canvas.height]);
   // Touch moves do not drive a hover light.
   for (const fn of winListeners.pointermove || []) fn({ clientX: 1010, clientY: 20, pointerType: "touch" });
@@ -201,10 +207,23 @@ if (mode === "touch") {
   for (const fn of topbar.listeners.pointerdown || []) fn({ clientX: 1010, clientY: 20, pointerType: "touch" });
   run(3200, 12);
   out.touchDown = drawOf(topbar, "uIntensity");
+  const beforeUp = [footer.ctx.draws || 0, vote.ctx.draws || 0, copy.ctx.draws || 0];
   for (const fn of winListeners.pointerup || []) fn({ clientX: 1010, clientY: 20, pointerType: "touch" });
   run(3400, 10);
   out.touchUp = drawOf(topbar, "uIntensity");
   out.touchUpWindow = drawOf(topbar, "uWindow");
+  run(3600, 40);
+  out.touchUpLate = drawOf(topbar, "uIntensity");
+  // A touch drag (scroll) drops the light as soon as the finger moves.
+  for (const fn of topbar.listeners.pointerdown || []) fn({ clientX: 1010, clientY: 20, pointerType: "touch" });
+  run(4000, 6);
+  out.touchDragDown = drawOf(topbar, "uIntensity");
+  for (const fn of winListeners.pointermove || []) fn({ clientX: 1060, clientY: 70, pointerType: "touch" });
+  run(4100, 10);
+  out.touchDrag = drawOf(topbar, "uIntensity");
+  for (const fn of winListeners.pointerup || []) fn({ pointerType: "touch" });
+  // Only the lit button fades on lift; other canvases are not redrawn.
+  out.touchUpOthers = [footer.ctx.draws || 0, vote.ctx.draws || 0, copy.ctx.draws || 0].map((n, i) => n - beforeUp[i]);
 }
 
 process.stdout.write(JSON.stringify(out));`
@@ -213,8 +232,9 @@ process.stdout.write(JSON.stringify(out));`
 		t.Fatalf("node: %v", err)
 	}
 	var got struct {
-		GlCount int
-		Initial struct {
+		GlCount  int
+		VoteNear float64
+		Initial  struct {
 			Topbar, Footer, Vote, Copy float64
 			VoteColor                  []float64
 			Canvases                   [][2]int
@@ -249,11 +269,11 @@ process.stdout.write(JSON.stringify(out));`
 	if got.GlCount != 1 {
 		t.Errorf("one shared WebGL2 context for %d buttons, got %d", 4, got.GlCount)
 	}
-	if got.Initial.Topbar != 0 || got.Initial.Footer != 0 || got.Initial.Copy != 0 {
-		t.Errorf("ghost buttons idle at 0: topbar %v footer %v copy %v", got.Initial.Topbar, got.Initial.Footer, got.Initial.Copy)
+	if got.Initial.Topbar != 0 || got.Initial.Footer != 0 || got.Initial.Copy != 0 || got.Initial.Vote != 0 {
+		t.Errorf("buttons idle at 0: topbar %v footer %v copy %v vote %v", got.Initial.Topbar, got.Initial.Footer, got.Initial.Copy, got.Initial.Vote)
 	}
-	if got.Initial.Vote < 0.3 || got.Initial.Vote > 0.4 {
-		t.Errorf("bordered vote button idles near 0.35, got %v", got.Initial.Vote)
+	if got.VoteNear != 0 {
+		t.Errorf("pointer near the vote button lit it: %v", got.VoteNear)
 	}
 	// #1D4ED8 = 29, 78, 216 over 255
 	if len(got.Initial.VoteColor) != 3 || got.Initial.VoteColor[0] < 0.11 || got.Initial.VoteColor[0] > 0.12 || got.Initial.VoteColor[2] < 0.84 || got.Initial.VoteColor[2] > 0.86 {
@@ -278,8 +298,8 @@ process.stdout.write(JSON.stringify(out));`
 	if got.FooterPress.Intensity <= got.FooterHover.Intensity || got.FooterPress.Window[0] <= 10.0/360 {
 		t.Errorf("press = %v window %v, want above hover %v and wider window", got.FooterPress.Intensity, got.FooterPress.Window, got.FooterHover.Intensity)
 	}
-	if got.AfterLeave.Footer > 0.05 || got.AfterLeave.Vote < 0.3 || got.AfterLeave.Vote > 0.4 {
-		t.Errorf("after leaving: footer = %v, vote = %v", got.AfterLeave.Footer, got.AfterLeave.Vote)
+	if got.AfterLeave.Footer > 0.05 || got.AfterLeave.Vote > 0.05 {
+		t.Errorf("after leaving: footer = %v, vote = %v, want both near 0", got.AfterLeave.Footer, got.AfterLeave.Vote)
 	}
 	// #FB923C = 251, 146, 60 => 0.984, 0.573, 0.235
 	if len(got.Theme.VoteColor) != 3 || got.Theme.VoteColor[0] < 0.98 || got.Theme.VoteColor[1] < 0.56 || got.Theme.VoteColor[1] > 0.58 || got.Theme.VoteColor[2] < 0.22 || got.Theme.VoteColor[2] > 0.25 {
@@ -298,8 +318,12 @@ process.stdout.write(JSON.stringify(out));`
 	var touch struct {
 		TouchCanvases [][2]int
 		TouchMove     float64
+		TouchUpOthers []int
 		TouchDown     float64
 		TouchUp       float64
+		TouchUpLate   float64
+		TouchDragDown float64
+		TouchDrag     float64
 		TouchUpWindow [2]float64
 	}
 	if err := json.Unmarshal(touchOut, &touch); err != nil {
@@ -314,10 +338,24 @@ process.stdout.write(JSON.stringify(out));`
 	if touch.TouchDown < 0.5 {
 		t.Errorf("touch press did not light the button: %v", touch.TouchDown)
 	}
-	if touch.TouchUp > 0.05 {
-		t.Errorf("touch release still glowing after ~160ms: %v", touch.TouchUp)
+	if touch.TouchUp < 0.08 || touch.TouchUp > 0.6 {
+		t.Errorf("touch release should ease out, at ~160ms got %v", touch.TouchUp)
+	}
+	if touch.TouchUpLate > 0.05 {
+		t.Errorf("touch release still glowing after ~800ms: %v", touch.TouchUpLate)
+	}
+	if touch.TouchDragDown < 0.5 {
+		t.Errorf("touch press did not light before drag: %v", touch.TouchDragDown)
+	}
+	if touch.TouchDrag > 0.5 || touch.TouchDrag >= touch.TouchDragDown {
+		t.Errorf("touch drag did not drop the light: down %v drag %v", touch.TouchDragDown, touch.TouchDrag)
 	}
 	if touch.TouchUpWindow[0] > 10.0/360+0.001 {
 		t.Errorf("touch release kept press window: %v", touch.TouchUpWindow[0])
+	}
+	for i, n := range touch.TouchUpOthers {
+		if n != 0 {
+			t.Errorf("touch lift redrew inactive canvas %d: %d draws", i, n)
+		}
 	}
 }

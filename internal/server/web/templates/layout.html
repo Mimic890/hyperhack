@@ -154,6 +154,7 @@
 {{define "speclight"}}<canvas class="specular-button__light" aria-hidden="true"></canvas>{{end}}
 {{define "checkicon"}}<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>{{end}}
 {{define "searchicon"}}<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{{end}}
+{{define "heartpath"}}<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>{{end}}
 {{define "date"}}<time datetime="{{.Format "2006-01-02"}}">{{date .}}</time>{{end}}
 {{define "tags"}}{{with .}}<ul class="tags">{{range .}}<li><a class="tag specular-button" href="{{tagPath .}}">{{template "speclight"}}<span>#</span>{{.}}</a></li>{{end}}</ul>{{end}}{{end}}
 {{define "row"}}<article class="row specular-button">{{template "speclight"}}{{template "date" .Date}}{{template "rowbody" .}}</article>{{end}}

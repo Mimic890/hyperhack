@@ -228,6 +228,7 @@ void main() {
   let lineColor = readLine();
 
   const pointer = { x: 0, y: 0, known: false };
+  let touchStart = null;
   const instances = [];
   let raf = 0;
   // Touch has no hover: a shorter fade and a smaller backing store keep taps snappy.
@@ -251,10 +252,15 @@ void main() {
     const halfY = inst.view.height / 2;
     const x = (pointer.x - rect.left - rect.width / 2) / scale;
     const y = (rect.top + rect.height / 2 - pointer.y) / scale;
-    const distance = Math.hypot(Math.max(Math.abs(x) - halfX, 0), Math.max(Math.abs(y) - halfY, 0));
+    const r = cornerRadius(inst);
+    // Distance to the rounded shape, not its bounding box: a pill's corners are
+    // outside the button, so a pointer passing near an end must not light it.
+    const qx = Math.abs(x) - (halfX - r);
+    const qy = Math.abs(y) - (halfY - r);
+    const distance = Math.max(0, Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r);
     const t = clamp(1 - distance / cfg.proximity, 0, 1);
     const near = t * t * (3 - 2 * t);
-    const nearest = loopPosition(x, y, halfX, halfY, cornerRadius(inst));
+    const nearest = loopPosition(x, y, halfX, halfY, r);
     if (distance > 0) return { spot: nearest, near };
     const depth = clamp(Math.min(halfX - Math.abs(x), halfY - Math.abs(y)) / (halfY * 0.8), 0, 1);
     const sway = restSpot(inst) - (x / halfX) * 0.06 - (y / halfY) * 0.02;
@@ -342,8 +348,10 @@ void main() {
       diff -= Math.round(diff);
       state.spot = wrap(state.spot + diff * (1 - Math.exp(-dt * 8)));
       const level = cfg.idle + (1 - cfg.idle) * (target ? target.near : 0);
-      state.level += (level - state.level) * (1 - Math.exp(-dt * (inst.quicken ? 24 : 7)));
-      state.press *= Math.exp(-dt * 5);
+      // The light belongs to hover and press only; after the pointer leaves (or a
+      // finger lifts) it eases out over about half a second on every device.
+      state.level += (level - state.level) * (1 - Math.exp(-dt * 10));
+      state.press *= Math.exp(-dt * 4);
       const settling = Math.abs(diff) > 0.0002 || Math.abs(level - state.level) > 0.001 || state.press > 0.002;
       if (settling || inst.dirty) {
         draw(inst);
@@ -352,7 +360,6 @@ void main() {
       if (settling) again = true;
       else {
         inst.last = 0;
-        inst.quicken = false;
       }
     }
     if (again) raf = requestAnimationFrame(tick);
@@ -363,21 +370,13 @@ void main() {
     raf = requestAnimationFrame(tick);
   };
 
-  // Ghost controls - no border at rest, or in the top bar / footer - light only while
-  // the pointer is on them or they are pressed; bordered buttons keep an idle light.
+  // Every control lights only while the pointer is on it or it is pressed;
+  // resting borders stay CSS and no longer add an idle light or a proximity glow.
   for (const el of elements) {
     const canvas = el.querySelector(".specular-button__light");
     if (!canvas) continue;
     const ctx = canvas.getContext("2d");
     if (!ctx) continue;
-    const cs = getComputedStyle(el);
-    const inBar = !!el.closest(".topbar, .foot");
-    // A resting border means all four sides carry one; a list separator or a top rule
-    // on a card is not a button border and keeps the light for hover and press.
-    const bordered = ["Top", "Right", "Bottom", "Left"].every(
-      (side) => parseFloat(cs["border" + side + "Width"]) > 0 && cs["border" + side + "Style"] !== "none"
-    );
-    const ghost = inBar || !!el.matches?.(".tag") || !bordered;
     // Rows draw 12px wider on each side, matching the hover plate of .row::before.
     const bleed = el.matches?.(".row") ? 12 : 0;
     const inst = {
@@ -392,12 +391,11 @@ void main() {
       visible: true,
       dirty: true,
       measured: false,
-      quicken: false,
       cfg: {
         followMouse: true,
         intensity: 1,
-        idle: ghost ? 0 : 0.35,
-        proximity: ghost ? 1 : 250,
+        idle: 0,
+        proximity: 1,
         shineSize: 10,
         shineFade: 34,
         thickness: 1.2,
@@ -406,17 +404,27 @@ void main() {
     };
     instances.push(inst);
     el.addEventListener("pointerdown", (event) => {
+      // Rows and search cards are containers, not controls: on touch, dragging a
+      // finger across them to scroll must not flash the whole block's light.
+      if (event.pointerType !== "mouse" && el.matches?.(".row, .card")) return;
       pointer.x = event.clientX;
       pointer.y = event.clientY;
       pointer.known = true;
-      for (const other of instances) other.quicken = false;
+      if (event.pointerType !== "mouse") touchStart = { x: event.clientX, y: event.clientY };
       if (!el.disabled) inst.state.press = 1;
       wake();
     });
   }
 
   window.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "touch") return;
+    if (event.pointerType === "touch") {
+      // A drag is a scroll, not a press: drop the light as soon as the finger moves.
+      if (touchStart && Math.hypot(event.clientX - touchStart.x, event.clientY - touchStart.y) > 8) {
+        touchStart = null;
+        clearPointer(event);
+      }
+      return;
+    }
     pointer.x = event.clientX;
     pointer.y = event.clientY;
     pointer.known = true;
@@ -424,14 +432,20 @@ void main() {
   }, { passive: true });
   const clearPointer = (event) => {
     if (event.pointerType === "mouse") return;
+    touchStart = null;
     pointer.known = false;
-    // A lifted finger should not leave the light fading for a second.
+    // A lifted finger should not leave the light fading for a second. Only the
+    // button that was actually lit fades; marking every control dirty would
+    // redraw the whole page's canvases on each tap.
+    let lit = false;
     for (const inst of instances) {
+      const active = inst.state.press > 0.002 || inst.state.level > 0.001;
       inst.state.press = 0;
-      inst.quicken = true;
+      if (!active) continue;
       inst.dirty = true;
+      lit = true;
     }
-    wake();
+    if (lit) wake();
   };
   window.addEventListener("pointerup", clearPointer, { passive: true });
   window.addEventListener("pointercancel", clearPointer, { passive: true });
