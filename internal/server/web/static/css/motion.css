@@ -1,0 +1,223 @@
+/* Contents tree: fold, marker, chevron and accent line run even with reduced
+   motion, like the other interactions. */
+.branched-menu__head,
+.branched-menu__item,
+.branched-menu__chev {
+  transition: color 200ms ease;
+}
+.branched-menu__marker {
+  transition: top 220ms var(--ease-out), opacity 150ms ease;
+}
+.branched-menu__glow {
+  transition: opacity 180ms ease, transform 200ms var(--bm-ease-out);
+}
+.branched-menu__glow.on {
+  opacity: 0.35;
+}
+.branched-menu__chev::before {
+  transition: transform 200ms var(--ease-out);
+}
+.branched-menu__body {
+  transition: grid-template-rows var(--bm-fold) var(--bm-ease-out);
+}
+.branched-menu__lines {
+  transition: opacity 200ms ease;
+}
+.branched-menu__section[data-open] > .branched-menu__body .branched-menu__lines {
+  transition: opacity 250ms ease 100ms;
+}
+.branched-menu__reach {
+  transition: stroke-dashoffset var(--bm-draw) var(--bm-ease-out);
+}
+.branched-menu__item::before {
+  transition: opacity 150ms ease;
+}
+.branched-menu__item > span {
+  transition: transform 200ms var(--bm-ease-out);
+}
+.has-hover .branched-menu__item:active > span {
+  transform: scale(0.97);
+}
+/* End contents tree. */
+
+/* Select: the menu pops out of the chip corner and the highlight pill glides between
+   the theme rows; like the other interactions it runs with reduced motion too. */
+.glide-select .glide-select__trigger {
+  transition: background-color 100ms ease, transform 160ms var(--gs-ease-out);
+}
+.glide-select .glide-select__option {
+  transition: background-color 150ms ease;
+}
+.glide-select .theme-swatch {
+  transition: background-color 150ms ease, box-shadow 150ms ease, transform 160ms var(--gs-ease-out);
+}
+.glide-select__chevron {
+  transition: transform 200ms var(--gs-ease-out);
+}
+.glide-select__trigger[aria-expanded="true"] .glide-select__chevron {
+  transform: rotate(180deg);
+}
+.glide-select__pill {
+  transition: transform 220ms var(--gs-ease-out), opacity 150ms ease;
+}
+.glide-select[data-swap] .glide-select__label {
+  animation: gs-swap 160ms ease;
+}
+@keyframes gs-swap {
+  from {
+    opacity: 0.6;
+    filter: blur(2px);
+  }
+}
+.glide-select__menu {
+  opacity: 0;
+  transform: scale(0.95);
+  transition: opacity 180ms var(--gs-ease-out), transform 180ms var(--gs-ease-out), display 180ms, overlay 180ms;
+  transition-behavior: allow-discrete;
+}
+.glide-select__menu:popover-open {
+  opacity: 1;
+  transform: none;
+}
+.glide-select__menu:not(:popover-open) {
+  transition-duration: 120ms;
+}
+@starting-style {
+  .glide-select__menu:popover-open {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+/* End select. */
+
+/* Motion. TestMotionGated keeps all of it in this block. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Mobile contents sheet slides in from the right; dragging follows the finger. */
+  .toc-sheet {
+    transition: transform var(--enter) var(--ease-out);
+  }
+  .toc-sheet.dragging {
+    transition: none;
+  }
+  @starting-style {
+    .toc-sheet[open] {
+      transform: translateX(100%);
+    }
+  }
+  .bar-title {
+    transition: opacity var(--fast) var(--ease-out), visibility var(--fast);
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .media {
+    transition: opacity var(--fast) ease;
+  }
+  .to-top,
+  .wide-toggle {
+    transition: opacity var(--fast) ease, visibility var(--fast), transform 240ms var(--ease-out), color 180ms ease, border-color 180ms ease;
+  }
+
+  /* Reading progress. */
+  @supports (animation-timeline: scroll()) {
+    .progress {
+      display: block;
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      transform-origin: 0 50%;
+      background: linear-gradient(to right, var(--uv), var(--ember));
+      animation: read-progress linear both;
+      animation-timeline: scroll(root);
+    }
+    @keyframes read-progress {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+  }
+
+  /* Slow navigation: the bar creeps to 90% and stays until the next page takes over. */
+  .nav-bar {
+    animation: nav-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+  }
+  @keyframes nav-progress {
+    from { transform: scaleX(0.08); }
+    to { transform: scaleX(0.9); }
+  }
+
+  /* Search palette: a short fade and scale, into and out of the top layer. */
+  .palette {
+    opacity: 0;
+    transform: scale(0.98);
+    transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out), display 160ms, overlay 160ms;
+    transition-behavior: allow-discrete;
+  }
+  .palette[open] {
+    opacity: 1;
+    transform: none;
+  }
+  .palette::backdrop {
+    opacity: 0;
+    transition: opacity 120ms var(--ease-out), display 120ms, overlay 120ms;
+    transition-behavior: allow-discrete;
+  }
+  .palette[open]::backdrop {
+    opacity: 1;
+  }
+  @starting-style {
+    .palette[open] {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+    .palette[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  /* Language menu: fades in and out of the top layer. */
+  .lang-menu {
+    opacity: 0;
+    transition: opacity 120ms var(--ease-out), display 120ms, overlay 120ms;
+    transition-behavior: allow-discrete;
+  }
+  .lang-menu:popover-open {
+    opacity: 1;
+  }
+  @starting-style {
+    .lang-menu:popover-open {
+      opacity: 0;
+    }
+  }
+}
+
+/* Page motion: content enters as the page opens and as it is scrolled, even when the
+   system asks for less motion, like the theme wave and the hover feedback. A block
+   starts 100px lower and fades in over 500ms (power3.out); the blocks of the first
+   screen enter together as one sheet with no stagger, and blocks that enter together
+   on scroll are staggered by 50ms. `transition.js` adds `.rv` before the first frame,
+   `.in` to the first screen at load (at pagereveal when prerendered) and to the rest
+   as it scrolls into view, so without JavaScript nothing is hidden. */
+.rv main > :not(.home):not(.post):not(.in),
+.rv .home-main > *:not(.in),
+.rv .home-side > *:not(.in),
+.rv .post > .post-head:not(.in),
+.rv .post .votes:not(.in),
+.rv .post .post-nav:not(.in),
+.rv .prose > *:not(.depth):not(.in) {
+  opacity: 0;
+}
+.rv .in {
+  animation: page-in 500ms cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
+}
+.rv .in.settled {
+  animation: none;
+}
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(100px); }
+  to { opacity: 1; transform: none; }
+}
+/* End page motion. */
+

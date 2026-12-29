@@ -96,7 +96,7 @@ func checkTokens(t *testing.T, name string, tok map[string]string) {
 }
 
 func TestTokenContrast(t *testing.T) {
-	b, err := webFS.ReadFile("web/static/style.css")
+	b, err := styleCSS()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestTokenContrast(t *testing.T) {
 }
 
 func TestModalScrollContained(t *testing.T) {
-	b, err := webFS.ReadFile("web/static/style.css")
+	b, err := styleCSS()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestModalScrollContained(t *testing.T) {
 }
 
 func TestCSSFontsExist(t *testing.T) {
-	b, err := webFS.ReadFile("web/static/style.css")
+	b, err := styleCSS()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestCSSFontsExist(t *testing.T) {
 
 // SPEC → Motion: everything is inside the reduced-motion query.
 func TestMotionGated(t *testing.T) {
-	b, err := webFS.ReadFile("web/static/style.css")
+	b, err := styleCSS()
 	if err != nil {
 		t.Fatal(err)
 	}

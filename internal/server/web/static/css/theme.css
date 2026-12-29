@@ -1,0 +1,127 @@
+/* Onest and JetBrains Mono: SIL Open Font License 1.1, see fonts/OFL-*.txt. */
+@font-face {
+  font-family: "Onest";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(fonts/onest-latin-wght-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Onest";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(fonts/onest-cyrillic-wght-normal.woff2) format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url(fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url(fonts/jetbrains-mono-cyrillic-wght-normal.woff2) format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/* Theme tokens. Light by default; dark from the system unless the cookie says light. */
+:root {
+  --bg: #FFFFFF;
+  --raise: #F5F5F5;
+  --line: #E5E5E5;
+  --text: #171717;
+  --muted: #5C5C5C;
+  --uv: #1D4ED8;
+  --ember: #1D4ED8;
+  --uv-soft: rgba(29,78,216,.10);
+  --gutter: 32px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --press: 90ms;
+  --fast: 160ms;
+  --enter: 280ms;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0A0A0A;
+    --raise: #171717;
+    --line: #262626;
+    --text: #EDEDED;
+    --muted: #A3A3A3;
+    --uv: #60A5FA;
+    --ember: #60A5FA;
+    --uv-soft: rgba(96,165,250,.18);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0A0A0A;
+  --raise: #171717;
+  --line: #262626;
+  --text: #EDEDED;
+  --muted: #A3A3A3;
+  --uv: #60A5FA;
+  --ember: #60A5FA;
+  --uv-soft: rgba(96,165,250,.18);
+  color-scheme: dark;
+}
+
+/* Site color: data-accent on <html> picks the accent palette; blue is the default.
+   Each palette sets --uv, --ember and --uv-soft for the light and the dark theme.
+   Every pair is held to 4.5:1 by TestTokenContrast. */
+:root[data-accent="orange"] {
+  --uv: #BA3A0C;
+  --ember: #BA3A0C;
+  --uv-soft: rgba(186,58,12,.10);
+}
+:root[data-accent="blue"] {
+  --uv: #1D4ED8;
+  --ember: #1D4ED8;
+  --uv-soft: rgba(29,78,216,.10);
+}
+:root[data-accent="purple"] {
+  --uv: #7C3AED;
+  --ember: #7C3AED;
+  --uv-soft: rgba(124,58,237,.10);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-accent="orange"]:not([data-theme="light"]) {
+    --uv: #FB923C;
+    --ember: #FB923C;
+    --uv-soft: rgba(251,146,60,.18);
+  }
+  :root[data-accent="blue"]:not([data-theme="light"]) {
+    --uv: #60A5FA;
+    --ember: #60A5FA;
+    --uv-soft: rgba(96,165,250,.18);
+  }
+  :root[data-accent="purple"]:not([data-theme="light"]) {
+    --uv: #A78BFA;
+    --ember: #A78BFA;
+    --uv-soft: rgba(167,139,250,.18);
+  }
+}
+:root[data-accent="orange"][data-theme="dark"] {
+  --uv: #FB923C;
+  --ember: #FB923C;
+  --uv-soft: rgba(251,146,60,.18);
+}
+:root[data-accent="blue"][data-theme="dark"] {
+  --uv: #60A5FA;
+  --ember: #60A5FA;
+  --uv-soft: rgba(96,165,250,.18);
+}
+:root[data-accent="purple"][data-theme="dark"] {
+  --uv: #A78BFA;
+  --ember: #A78BFA;
+  --uv-soft: rgba(167,139,250,.18);
+}
+

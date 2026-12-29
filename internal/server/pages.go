@@ -192,7 +192,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 		}
 	}
 
-	css, err := webFS.ReadFile("web/static/style.css")
+	css, err := styleCSS()
 	if err != nil {
 		panic(err)
 	}

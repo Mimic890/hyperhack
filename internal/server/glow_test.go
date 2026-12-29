@@ -164,7 +164,7 @@ console.log(JSON.stringify(out));
 		t.Errorf("hover: mouse pointermove did not set the edge proximity: %+v", hover.AfterMouse)
 	}
 
-	css, err := webFS.ReadFile("web/static/style.css")
+	css, err := styleCSS()
 	if err != nil {
 		t.Fatal(err)
 	}
