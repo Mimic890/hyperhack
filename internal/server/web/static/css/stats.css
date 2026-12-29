@@ -188,12 +188,39 @@
 .stats-list progress,
 .stats-bars progress {
   flex: 0 0 6.5rem;
-  height: 0.45rem;
-  accent-color: var(--uv);
+  height: 0.5rem;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
 }
 
-.stats-bars progress {
-  accent-color: var(--muted);
+.stats-list progress::-webkit-progress-bar,
+.stats-bars progress::-webkit-progress-bar {
+  background: var(--line);
+  border-radius: 999px;
+}
+
+.stats-list progress::-webkit-progress-value {
+  background: var(--uv);
+  border-radius: 999px;
+}
+
+.stats-bars progress::-webkit-progress-value {
+  background: var(--muted);
+  border-radius: 999px;
+}
+
+.stats-list progress::-moz-progress-bar {
+  background: var(--uv);
+  border-radius: 999px;
+}
+
+.stats-bars progress::-moz-progress-bar {
+  background: var(--muted);
+  border-radius: 999px;
 }
 
 @media (max-width: 640px) {

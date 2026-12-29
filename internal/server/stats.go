@@ -31,6 +31,7 @@ type statsPost struct {
 	Views, Likes, Finished   int64
 	Finish, AvgRead, LoadP95 string
 	FinishedPct              int
+	Bar                      int // share of the most viewed post, for the top list
 	Gone                     bool
 }
 
@@ -262,9 +263,15 @@ func (p *pages) buildStats(ctx context.Context, days int) (statsData, error) {
 	}
 	out.Posts = posts
 	if len(posts) > 5 {
-		out.Top = posts[:5]
+		out.Top = append([]statsPost(nil), posts[:5]...)
 	} else {
-		out.Top = posts
+		out.Top = append([]statsPost(nil), posts...)
+	}
+	if len(out.Top) > 0 && out.Top[0].Views > 0 {
+		maxViews := out.Top[0].Views
+		for i := range out.Top {
+			out.Top[i].Bar = int(out.Top[i].Views * 100 / maxViews)
+		}
 	}
 
 	// Daily chart bars.

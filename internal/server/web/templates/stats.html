@@ -60,7 +60,7 @@
       {{- if .St.Top}}
       <ol class="stats-bars">
         {{- range .St.Top}}
-        <li><span class="sb-label"><a href="{{.URL}}">{{.Title}}</a></span><progress max="100" value="{{.FinishedPct}}"></progress><b>{{.Views}}</b></li>
+        <li><span class="sb-label"><a href="{{.URL}}">{{.Title}}</a></span><progress max="100" value="{{.Bar}}"></progress><b>{{.Views}}</b></li>
         {{- end}}
       </ol>
       {{- else}}<p class="auth-hint">{{t "stats_none"}}</p>{{end}}
