@@ -46,7 +46,7 @@
       </footer>
       {{- with $d.Older}}
       <nav class="post-nav" lang="{{$d.Lang}}" aria-label="{{t "more_posts"}}">
-        <a class="post-card" href="/posts/{{.Slug}}"><span class="label">{{t "prev_post"}}</span><strong lang="{{.Lang}}">{{.Title}}</strong></a>
+        <a class="post-card specular-button" href="/posts/{{.Slug}}">{{template "speclight"}}<span class="label">{{t "prev_post"}}</span><strong lang="{{.Lang}}">{{.Title}}</strong></a>
       </nav>
       {{- end}}
     </div>

@@ -113,7 +113,7 @@ func TestPostHead(t *testing.T) {
 		`<meta name="twitter:card" content="summary_large_image">`,
 		`<link rel="alternate" type="application/rss+xml"`,
 		`<img class="cover" src="/assets/c.png" srcset="/assets/c.png 480w, /assets/c.png 720w, /assets/c.png 1080w, /assets/c.png 1200w, /assets/c.png 1600w" sizes="100vw" alt="" width="1200" height="630" fetchpriority="high" decoding="async">`,
-		`href="/tags/dev/tools"><span>#</span>dev/tools</a>`,
+		`href="/tags/dev/tools"><canvas class="specular-button__light" aria-hidden="true"></canvas><span>#</span>dev/tools</a>`,
 	)
 	m := regexp.MustCompile(`(?s)<script type="application/ld\+json">(.*?)</script>`).FindStringSubmatch(body)
 	if m == nil {

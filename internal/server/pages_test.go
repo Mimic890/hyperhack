@@ -205,7 +205,7 @@ func TestHomeBlocks(t *testing.T) {
 
 	t.Run("tags", func(t *testing.T) {
 		body := homeSite(t, "  - {type: tags, limit: 2}\n", tagged()).get("/").Body.String()
-		inOrder(t, body, `href="/" aria-current="page">All posts<span class="n">3</span>`, `href="/tags/go"><span>#</span>go<span class="n">3</span>`, `href="/tags/ta"><span>#</span>ta<span class="n">1</span>`)
+		inOrder(t, body, `class="tag specular-button" href="/" aria-current="page"><canvas class="specular-button__light" aria-hidden="true"></canvas>All posts<span class="n">3</span>`, `class="tag specular-button" href="/tags/go"><canvas class="specular-button__light" aria-hidden="true"></canvas><span>#</span>go<span class="n">3</span>`, `class="tag specular-button" href="/tags/ta"><canvas class="specular-button__light" aria-hidden="true"></canvas><span>#</span>ta<span class="n">1</span>`)
 		if strings.Contains(body, "/tags/tb") {
 			t.Error("limit ignored")
 		}

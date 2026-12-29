@@ -108,7 +108,8 @@ const doc = {
     created.push(c);
     return c;
   },
-  fonts: undefined
+  fonts: undefined,
+  addEventListener() {}
 };
 globalThis.document = doc;
 globalThis.window = globalThis;
@@ -116,7 +117,12 @@ globalThis.window.devicePixelRatio = mode === "touch" ? 3 : 2;
 globalThis.matchMedia = () => ({ matches: mode === "touch" });
 globalThis.getComputedStyle = (el) => {
   if (el === doc.documentElement) return { getPropertyValue: (n) => rootProps[n] || "" };
-  return { borderTopWidth: el.border, borderTopStyle: el.border === "0px" ? "none" : "solid", borderTopLeftRadius: el.radius };
+  const style = el.border === "0px" ? "none" : "solid";
+  return {
+    borderTopWidth: el.border, borderRightWidth: el.border, borderBottomWidth: el.border, borderLeftWidth: el.border,
+    borderTopStyle: style, borderRightStyle: style, borderBottomStyle: style, borderLeftStyle: style,
+    borderTopLeftRadius: el.radius
+  };
 };
 const winListeners = {};
 globalThis.addEventListener = (t, fn) => { (winListeners[t] ||= []).push(fn); };

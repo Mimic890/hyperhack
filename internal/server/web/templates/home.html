@@ -26,9 +26,9 @@
   </section>
 {{- else if eq .Type "tags"}}<nav class="top-tags" aria-label="{{t "tags"}}">
     <ul class="tags">
-      <li><a class="tag" href="/" aria-current="page">{{t "all_posts"}}<span class="n">{{.AllPosts}}</span></a></li>
+      <li><a class="tag specular-button" href="/" aria-current="page">{{template "speclight"}}{{t "all_posts"}}<span class="n">{{.AllPosts}}</span></a></li>
       {{- range .Tags}}
-      <li><a class="tag" href="{{tagPath .Name}}"><span>#</span>{{.Name}}<span class="n">{{.Posts}}</span></a></li>
+      <li><a class="tag specular-button" href="{{tagPath .Name}}">{{template "speclight"}}<span>#</span>{{.Name}}<span class="n">{{.Posts}}</span></a></li>
       {{- end}}
     </ul>
   </nav>

@@ -40,6 +40,119 @@
     cookie("accent", value);
   };
 
+  // Site color walk: the current and the picked accent sit as two points on the color
+  // wheel; the mix travels the straight chord between them in Oklab (linear light,
+  // perceptual), so the page passes through the colors between instead of jumping.
+  const ACCENT_DURATION = 600;
+  const ACCENT_PROPS = ["--uv", "--ember", "--uv-soft"];
+  let accentMix = 0;
+  const rafFn = typeof requestAnimationFrame === "function" ? requestAnimationFrame.bind(globalThis) : null;
+  const cafFn = typeof cancelAnimationFrame === "function" ? cancelAnimationFrame.bind(globalThis) : null;
+
+  let probeCtx = null;
+  let probeDone = false;
+  const parseColor = (value) => {
+    if (!probeDone) {
+      probeDone = true;
+      try {
+        probeCtx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      } catch {
+        probeCtx = null;
+      }
+    }
+    if (!probeCtx) return [0, 0, 0, 1];
+    probeCtx.clearRect(0, 0, 1, 1);
+    probeCtx.fillStyle = "#000000";
+    probeCtx.fillStyle = value;
+    probeCtx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = probeCtx.getImageData(0, 0, 1, 1).data;
+    return [r / 255, g / 255, b / 255, a / 255];
+  };
+  const clamp01 = (v) => Math.min(1, Math.max(0, v));
+  const toOklab = ([r, g, b]) => {
+    const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const R = lin(r), G = lin(g), B = lin(b);
+    const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+    const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+    const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+    ];
+  };
+  const fromOklab = ([L, a, b]) => {
+    const gam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    return [
+      clamp01(gam(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s)),
+      clamp01(gam(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s)),
+      clamp01(gam(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s))
+    ];
+  };
+  const mixColor = (from, to, t) => {
+    const a = toOklab(from), b = toOklab(to);
+    const rgb = fromOklab([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+    return [rgb[0], rgb[1], rgb[2], from[3] + (to[3] - from[3]) * t];
+  };
+  const cssColor = (c) => `rgba(${Math.round(c[0] * 255)}, ${Math.round(c[1] * 255)}, ${Math.round(c[2] * 255)}, ${Math.round(c[3] * 10000) / 10000})`;
+  const readAccent = () => {
+    const cs = getComputedStyle(root);
+    return ACCENT_PROPS.map((name) => parseColor(cs.getPropertyValue(name).trim()));
+  };
+  const writeAccent = (cols) => {
+    ACCENT_PROPS.forEach((name, i) => root.style.setProperty(name, cssColor(cols[i])));
+  };
+  const clearAccent = () => {
+    ACCENT_PROPS.forEach((name) => root.style?.removeProperty?.(name));
+    root.classList?.remove?.("accent-mixing");
+  };
+  const cancelAccentMix = () => {
+    if (accentMix && cafFn) cafFn(accentMix);
+    accentMix = 0;
+  };
+  const accentEvent = (done) => {
+    if (typeof document.dispatchEvent !== "function" || typeof CustomEvent !== "function") return;
+    document.dispatchEvent(new CustomEvent("accentmix", { detail: { done } }));
+  };
+  const mixAccent = (value) => {
+    cancelAccentMix();
+    if (!rafFn) {
+      clearAccent();
+      applyAccent(value);
+      accentEvent(true);
+      return;
+    }
+    const from = readAccent();
+    clearAccent();
+    paintAccent(value);
+    const to = readAccent();
+    if (from.every((c, i) => Math.abs(c[0] - to[i][0]) + Math.abs(c[1] - to[i][1]) + Math.abs(c[2] - to[i][2]) + Math.abs(c[3] - to[i][3]) < 0.002)) {
+      cookie("accent", value);
+      return;
+    }
+    writeAccent(from);
+    root.classList?.add?.("accent-mixing");
+    cookie("accent", value);
+    const start = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, Math.max(0, (now - start) / ACCENT_DURATION));
+      const e = k * k * (3 - 2 * k);
+      if (k < 1) {
+        writeAccent(from.map((c, i) => mixColor(c, to[i], e)));
+        accentEvent(false);
+        accentMix = rafFn(step);
+      } else {
+        accentMix = 0;
+        clearAccent();
+        accentEvent(true);
+      }
+    };
+    accentMix = rafFn(step);
+  };
+
   // The cookie is the reader's choice; the HTML may have been built before it changed.
   const storedTheme = () => {
     const m = document.cookie.match(/(?:^|; )theme=(light|dark)/);
@@ -51,6 +164,8 @@
   };
 
   const sync = () => {
+    cancelAccentMix();
+    clearAccent();
     const t = storedTheme() || "system";
     if (current() !== t) paint(t);
     const a = storedAccent();
@@ -71,11 +186,14 @@
     // circle reveals the page, not a flat sheet of colour.
     const webkit = typeof navigator !== "undefined" &&
       /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
+    let wave = 0; // generation of the running theme wave; 0 when none
 
     // Click-point wave without View Transitions (and on WebKit): a disc of the new
     // theme colour grows out of the click point to dark, or the old colour shrinks back
     // into it to light. Only transform animates, so the compositor keeps the circle smooth.
     const disc = (state, x, y, r) => {
+      const gen = ++wave;
+      document.querySelectorAll?.(".theme-wave").forEach((old) => old.remove());
       const next = effective(state);
       const had = root.hasAttribute("data-theme");
       const was = root.dataset.theme;
@@ -101,7 +219,10 @@
         el.remove();
       };
       if (typeof el.animate !== "function") {
-        apply(state);
+        if (gen === wave) {
+          apply(state);
+          wave = 0;
+        }
         done();
         return;
       }
@@ -111,7 +232,10 @@
         { duration: 480, easing: "cubic-bezier(0.4, 0, 0.2, 1)" }
       );
       const flip = () => {
-        if (toDark) apply(state);
+        if (gen === wave) {
+          if (toDark) apply(state);
+          wave = 0;
+        }
         done();
       };
       anim.finished.then(flip, flip);
@@ -135,12 +259,25 @@
         disc(state, x, y, r);
         return;
       }
+      const gen = ++wave;
+      root.classList.remove("vt-theme", "vt-to-dark", "vt-to-light");
       root.style.setProperty("--vt-x", x + "px");
       root.style.setProperty("--vt-y", y + "px");
       root.style.setProperty("--vt-r", r + "px");
       root.classList.add("vt-theme", after === "dark" ? "vt-to-dark" : "vt-to-light");
-      const vt = document.startViewTransition(() => apply(state));
+      let vt;
+      try {
+        vt = document.startViewTransition(() => apply(state));
+      } catch {
+        apply(state);
+        wave = 0;
+        root.classList.remove("vt-theme", "vt-to-dark", "vt-to-light");
+        return;
+      }
+      vt.ready?.catch?.(() => {});
       const done = () => {
+        if (gen !== wave) return;
+        wave = 0;
         root.classList.remove("vt-theme", "vt-to-dark", "vt-to-light");
         root.style.removeProperty("--vt-x");
         root.style.removeProperty("--vt-y");
@@ -160,6 +297,45 @@
     const swatches = [...form.querySelectorAll(".theme-swatch")];
     let step = 35; // row height + 1px gap; phones use the large size
     let active = null;
+
+    // The menu stays open while the theme wave runs: a document view transition puts
+    // its overlay over the page, and the native light dismiss would take the next rapid
+    // click on a theme row as an outside press and close the menu. Manual mode plus our
+    // own dismissal keeps the menu up; a press on a row while the wave is running is
+    // hit-tested through the overlay and still picks that row.
+    menu?.setAttribute?.("popover", "manual");
+    const closeMenu = () => {
+      if (menu?.matches?.(":popover-open")) menu.hidePopover?.();
+    };
+    document.addEventListener("pointerdown", (e) => {
+      if (!menu?.matches?.(":popover-open")) return;
+      if (menu.contains(e.target) || trigger?.contains?.(e.target)) return;
+      if (wave) {
+        const hit = typeof document.elementFromPoint === "function"
+          ? document.elementFromPoint(e.clientX, e.clientY)
+          : e.target;
+        const btn = hit?.closest?.("button[name]");
+        if (btn && menu.contains(btn)) {
+          e.preventDefault();
+          e.stopPropagation();
+          btn.dispatchEvent(new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            clientX: e.clientX,
+            clientY: e.clientY,
+            detail: 1
+          }));
+        }
+        return; // the wave overlay is up; never dismiss the menu from underneath it
+      }
+      closeMenu();
+    }, true);
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !menu?.matches?.(":popover-open")) return;
+      e.preventDefault();
+      closeMenu();
+      trigger?.focus?.({ preventScroll: true });
+    });
 
     const place = (i, animate) => {
       if (!pill) return;
@@ -278,8 +454,12 @@
       } else if (btn.name === "accent") {
         if (!ACCENTS.includes(btn.value)) return;
         e.preventDefault();
-        applyAccent(btn.value);
         markAccent(btn.value); // not syncMenu: a theme transition may still be applying
+        if ((root.dataset.accent || "blue") === btn.value) {
+          applyAccent(btn.value);
+          return;
+        }
+        mixAccent(btn.value);
       }
     });
     select?.addEventListener("animationend", (e) => {

@@ -372,7 +372,11 @@ void main() {
     if (!ctx) continue;
     const cs = getComputedStyle(el);
     const inBar = !!el.closest(".topbar, .foot");
-    const bordered = parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== "none";
+    // A resting border means all four sides carry one; a list separator or a top rule
+    // on a card is not a button border and keeps the light for hover and press.
+    const bordered = ["Top", "Right", "Bottom", "Left"].every(
+      (side) => parseFloat(cs["border" + side + "Width"]) > 0 && cs["border" + side + "Style"] !== "none"
+    );
     const ghost = inBar || !bordered;
     const inst = {
       el,
@@ -465,6 +469,16 @@ void main() {
     for (const inst of instances) inst.dirty = true;
     wake();
   }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-accent"] });
+
+  // While the site color walks the palette theme.js rewrites the tokens every frame.
+  // The rim follows them; on touch the canvases repaint once at the end.
+  document.addEventListener("accentmix", (event) => {
+    lineColor = readLine();
+    const done = !!(event.detail && event.detail.done);
+    if (touch && !done) return;
+    for (const inst of instances) inst.dirty = true;
+    wake();
+  });
 
   if (document.fonts?.ready) {
     document.fonts.ready.then(() => {
