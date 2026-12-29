@@ -190,18 +190,27 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   border-radius: 50%;
   background: var(--wave-bg);
 }
+/* The snapshot is laid out at double size and scaled back down, so the browser
+   rasterises the clipped layer at half resolution: the circle mask repaints a quarter
+   of the pixels every frame, which keeps the wave smooth on phones. The clip circle
+   uses the doubled coordinates to match. */
 :root.vt-theme::view-transition-old(root),
 :root.vt-theme::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+  width: 200%;
+  height: 200%;
+  transform: scale(0.5);
+  transform-origin: 0 0;
+  will-change: clip-path;
 }
 /* Light to dark: the dark snapshot grows out of the pressed button. */
 :root.vt-to-dark::view-transition-new(root) {
   animation: theme-in 480ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 @keyframes theme-in {
-  from { clip-path: circle(0 at var(--vt-x) var(--vt-y)); }
-  to { clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y)); }
+  from { clip-path: circle(0 at calc(var(--vt-x) * 2) calc(var(--vt-y) * 2)); }
+  to { clip-path: circle(calc(var(--vt-r) * 2) at calc(var(--vt-x) * 2) calc(var(--vt-y) * 2)); }
 }
 /* Dark to light: the dark snapshot shrinks back into the pressed button. */
 :root.vt-to-light::view-transition-old(root) {
@@ -212,8 +221,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   z-index: 1;
 }
 @keyframes theme-out {
-  from { clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y)); }
-  to { clip-path: circle(0 at var(--vt-x) var(--vt-y)); }
+  from { clip-path: circle(calc(var(--vt-r) * 2) at calc(var(--vt-x) * 2) calc(var(--vt-y) * 2)); }
+  to { clip-path: circle(0 at calc(var(--vt-x) * 2) calc(var(--vt-y) * 2)); }
 }
 /* End theme wave. */
 
