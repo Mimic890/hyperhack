@@ -734,7 +734,9 @@ main > .home {
   z-index: -1;
 }
 .border-glow-card:not(:hover):not(.sweep-active)::before,
-.border-glow-card:not(:hover):not(.sweep-active) > .edge-light {
+.border-glow-card:not(:hover):not(.sweep-active) > .edge-light,
+:root:not(.has-hover) .border-glow-card:not(.sweep-active)::before,
+:root:not(.has-hover) .border-glow-card:not(.sweep-active) > .edge-light {
   opacity: 0;
   transition: opacity 0.75s ease-in-out;
 }
