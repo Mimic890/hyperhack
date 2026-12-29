@@ -790,7 +790,7 @@ func TestAdminGateAndVotesUI(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("admin page = %d", rec.Code)
 	}
-	mustContain(t, rec.Body.String(), "Admin", "Hello, Ann.", "post editor and analytics will appear here later", `href="/_/"`)
+	mustContain(t, rec.Body.String(), "Admin", "Hello, Ann.", "post editor and analytics will appear here later", `href="/account"`)
 }
 
 func TestSignedInViewsCountOnce(t *testing.T) {

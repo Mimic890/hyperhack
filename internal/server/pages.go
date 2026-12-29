@@ -132,7 +132,6 @@ type pages struct {
 	log       *slog.Logger // component http
 	vlog      *slog.Logger // component votes
 	mlog      *slog.Logger // component metrics
-	alog      *slog.Logger // component auth
 	cfg       *config.Config
 	index     func() *content.Index
 	store     *store.Store
@@ -178,8 +177,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 
 	p := &pages{
 		log: log.With("component", "http"), vlog: log.With("component", "votes"), mlog: log.With("component", "metrics"),
-		alog: log.With("component", "auth"),
-		cfg:  cfg, index: d.Index, store: d.Store, syncStats: d.SyncStats, auth: d.Auth,
+		cfg: cfg, index: d.Index, store: d.Store, syncStats: d.SyncStats, auth: d.Auth,
 		tmpl: map[string]map[string]*template.Template{},
 		lim: limits{
 			vote: ratelimit.New(cfg.RateVote.N, cfg.RateVote.Per), beacon: ratelimit.New(cfg.RateBeacon.N, cfg.RateBeacon.Per),

@@ -66,7 +66,10 @@ type authKey struct{}
 // authOf returns the signed-in user of this request, if any.
 func (p *pages) authOf(r *http.Request) (auth.Auth, bool) {
 	a, ok := r.Context().Value(authKey{}).(auth.Auth)
-	return a, ok
+	if !ok || a.User.ID == "" {
+		return auth.Auth{}, false
+	}
+	return a, true
 }
 
 // authMiddleware reads the session cookie once per request, extends a sliding
@@ -586,6 +589,8 @@ func (p *pages) accountDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.clearCookie(w, cookieSession)
+	// The confirmation page is the first page without the account: drop the request user.
+	r = r.WithContext(context.WithValue(r.Context(), authKey{}, auth.Auth{}))
 	d := p.data(r)
 	d.Title, d.Text = "account_deleted_title", "account_deleted_text"
 	p.accountPage(w, http.StatusOK, "message", d)
@@ -748,7 +753,9 @@ func (p *pages) admin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.User.Role != store.RoleAdmin {
-		p.errorPage(w, r, http.StatusForbidden)
+		d := p.data(r)
+		d.Title, d.Text = "admin_denied_title", "admin_denied_text"
+		p.accountPage(w, http.StatusForbidden, "message", d)
 		return
 	}
 	d := p.data(r)
