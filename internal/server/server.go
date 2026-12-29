@@ -20,7 +20,7 @@ import (
 // Deps is what the handlers need from the rest of the service.
 type Deps struct {
 	Ready     *atomic.Bool                // gates /healthz
-	Sync      func(context.Context) error // bucket sync for /reindex
+	Sync      func(context.Context) error // vault rescan for /reindex
 	Index     func() *content.Index       // current posts, nil before the first load
 	Store     *store.Store
 	SyncStats func() vault.Stats

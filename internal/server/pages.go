@@ -54,9 +54,9 @@ type pageData struct {
 	Accent   string // "", "orange", "blue" or "purple"
 	Path     string // current URI, for the prefs form
 	CSS      string
-	ThemeCSS string // site or post colors from the bucket, empty for the built-in ones
+	ThemeCSS string // site or post colors from the vault, empty for the built-in ones
 	Site     site
-	Favicon  template.URL // icon link: the bucket favicon, /favicon.ico or a data: URL
+	Favicon  template.URL // icon link: the home.md favicon, /favicon.ico or a data: URL
 
 	JS           []string // versioned script URLs for this page, deferred
 	TransitionJS string   // versioned, blocking: it must run before the first frame
@@ -965,7 +965,7 @@ func (p *pages) theme(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(css)
 }
 
-// favicon never answers 404: it redirects to the bucket favicon when there is one, else serves the built-in mark.
+// favicon never answers 404: it redirects to the home.md favicon when there is one, else serves the built-in mark.
 func (p *pages) favicon(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=3600") // the logo can appear or go with any sync
 	if ix := p.index(); ix != nil && ix.Logo.Favicon != "" {

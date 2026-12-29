@@ -25,7 +25,7 @@ type TOCItem struct {
 
 // Post is one published or draft post.
 type Post struct {
-	Key         string // bucket key of the .md file
+	Key         string // vault key of the .md file
 	Slug        string
 	Title       string
 	Description string
