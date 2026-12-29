@@ -22,7 +22,7 @@ The author writes in Obsidian and publishes by syncing the vault over WebDAV or 
 - Per-post metrics: view count (public), time on page (metric only).
 - Estimated reading time on each post.
 - Likes (a heart reaction on each post): anonymous with ALTCHA when accounts are off, one per signed-in user when accounts are on.
-- Optional accounts: registration, sign-in, password reset, second factor, account page and an admin placeholder (see Accounts).
+- Optional accounts: registration, sign-in, password reset, second factor, account page and the admin post editor (see Accounts, Editor).
 - RSS feed.
 - UI in English and Russian. Default language from `.env`, visitor switch in the top bar.
 - `/metrics` endpoint and a Grafana dashboard.
@@ -31,7 +31,7 @@ The author writes in Obsidian and publishes by syncing the vault over WebDAV or 
 ### Out of scope
 
 - More roles than `user` and `admin`, and a multi-author workflow.
-- Web editor or admin panel for posts.
+- A rich-text (WYSIWYG) editor; the editor works on Markdown source.
 - Site-wide traffic analytics. Reverse proxy logs and Grafana cover it.
 - Migration of old Ghost posts.
 
@@ -41,8 +41,8 @@ The author writes in Obsidian and publishes by syncing the vault over WebDAV or 
 |---|---|
 | Users | One author. Public side is read-only. Optional accounts (PocketBase) add reader sign-in and one `admin` role; with accounts off the public side is read-only and likes are anonymous. |
 | Backend | Go 1.27, latest stable (go1.27.5 on 2026-12-23). `go.mod`: `go 1.27` + `toolchain go1.27.5`. Builder image: `golang:1.27`. Check go.dev/dl before starting; Dependabot keeps it current. |
-| Frontend | Server-side rendering with `html/template`. No framework. Minimal vanilla JS: votes, ALTCHA, auth forms and login window, view and time beacon, search palette, table of contents, copy and share buttons, post transitions, Mermaid diagrams (Pele). |
-| Accounts | Optional: `POCKETBASE_URL` enables PocketBase-backed accounts, SMTP mail, HMAC-hashed sessions in SQLite and an `/admin` placeholder. Unset: auth routes `404`, likes anonymous. See Accounts. |
+| Frontend | Server-side rendering with `html/template`. No framework. Minimal vanilla JS: votes, ALTCHA, auth forms and login window, view and time beacon, search palette, table of contents, copy and share buttons, post transitions, Mermaid diagrams (Pele), admin editor (slug, upload, delete confirm). |
+| Accounts | Optional: `POCKETBASE_URL` enables PocketBase-backed accounts, SMTP mail, HMAC-hashed sessions in SQLite and the `/admin` post editor (admins only). Unset: auth routes `404`, likes anonymous. See Accounts, Editor. |
 | Themes | Light and dark plus system, and three site colors (orange, blue, purple; blue by default) picked in a GlideSelect-style menu in the top bar. System theme by default until the visitor picks one. Both choices are stored in cookies (`theme`, `accent`) and rendered on the server (no inline JS); the menu is a form that posts to `/prefs`, so it works without JS. |
 | Design | See Design. Fonts: Onest (text) and JetBrains Mono (code and heading markers), OFL, self-hosted, Latin + Cyrillic subsets. |
 | Languages | Code, docs, UI: English. UI also in Russian. Default: `DEFAULT_LANG` (`en` / `ru`) in `.env`. Visitor dropdown in the top bar; the choice is stored in a cookie (the server must know it to render the page). Post text is not translated. |
@@ -263,6 +263,7 @@ Proposed variables (final names set during implementation):
 | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Required with accounts. SMTP server, username, password (the placeholder is rejected) and From address: one address, optional display name. |
 | `SMTP_PORT`, `SMTP_TLS_NAME` | Optional. `SMTP_PORT` default `587`, 1–65535; `465` is implicit TLS, any other port requires STARTTLS. `SMTP_TLS_NAME` is the certificate and EHLO name when the dial host differs from the public name; default `SMTP_HOST`. |
 | `RATE_LIMIT_AUTH` | Per-client limit on sign-in, registration, password reset and account forms. Default: `30/15m`. |
+| `RATE_LIMIT_ADMIN` | Per-client limit on admin POSTs (save, preview, upload, delete, `home.md`). Default: `120/1m`. |
 | `READING_WPM` | Words per minute for estimated reading time. Default: `200`. |
 | `LOG_LEVEL`, `LOG_FORMAT` | Log level and format (`json` / `text`). Defaults: `info`, `json`. |
 | `DATA_DIR` | Directory for SQLite (`hyperhack.db`). Default: `/data`. |
@@ -304,6 +305,7 @@ Proposed variables (final names set during implementation):
 - `home.md` — optional main page blocks, in the root only (see Pages → Main page).
 - Posts are `.md` files anywhere except `assets/`; `home.md` counts only in the root (see Posts).
 - Files and folders whose name starts with `.` or `_` are ignored (same rule as Remotely Save). Symlinks are not followed.
+- `.trash/` holds posts deleted in the editor, named `<YYYYMMDD-HHMMSS>-<name>` (`-2`, `-3`… on a clash). It is never scanned and never cleaned.
 
 ### Posts
 
@@ -339,6 +341,8 @@ Metadata: Obsidian properties — a YAML block between `---` at the top of the f
 title: Leaving Ghost
 description: Why Ghost is heavy and what I wrote instead
 date: 2026-11-03
+time: 09:00
+timezone: Europe/Moscow
 updated: 2026-11-05
 tags:
   - go
@@ -356,8 +360,10 @@ Post text…
 |---|---|---|---|
 | `title` | string | yes | Post title. |
 | `description` | string | no | Short summary: post list, RSS, meta tags, link previews in Telegram and search engines. |
-| `date` | date | yes | Publish date. Sort key for "Newest". |
-| `updated` | date | no | Last update date. Shown on the post and in RSS. |
+| `date` | date | yes, not for drafts | Publish date, `YYYY-MM-DD`. Sort key for "Newest". A draft may omit it. |
+| `time` | time | no | Time of day, `HH:MM` or `HH:MM:SS`. Empty means `00:00`. |
+| `timezone` | string | no | IANA zone such as `Europe/Moscow` or offset `±HH:MM`. Empty means UTC. |
+| `updated` | date | no | Last update date. Shown on the post and in RSS; uses `time` and `timezone` too. |
 | `tags` | list | no | Tags. |
 | `cover` | string | no | Cover path inside `assets/`. |
 | `slug` | string | no | URL part. Default: from the file name. |
@@ -367,10 +373,13 @@ Post text…
 
 Rules:
 
-- `date` and `updated`: Obsidian "date" (`2026-11-03`) or "date & time" (`2026-11-03T20:59`). The parser accepts both.
-- No `title` or `date`, or invalid YAML → post skipped, WARN log.
-- Invalid `date`, `updated`, `slug`, `lang` (not two lower-case letters), `cover` (not an allowed file in `assets/`) or `draft` → post skipped, WARN log.
-- Slug from the file name: lower case, Russian letters transliterated (`ж` → `zh`, `х` → `kh`, `щ` → `shch`, `ъ` and `ь` dropped), any other character run → `-`. Heading anchors use the same rule.
+- `date` is `YYYY-MM-DD`, `time` is `HH:MM` or `HH:MM:SS` (empty = `00:00`) and `timezone` is an IANA zone such as `Europe/Moscow` or an offset like `+03:00` (empty = UTC). `updated` uses the same `time` and `timezone`.
+- Legacy `date: 2026-11-03T20:59` and RFC3339 values still parse. An inline time without a timezone keeps working as UTC and logs a WARN when the post is indexed; old posts are not rewritten. An inline time together with a `time` field is an error.
+- A draft may have no `date` at all (zero date; it stays hidden). A published post without a date is skipped.
+- A `date`/`time` in the future hides the post and its assets from the site, RSS and search until that moment. The vault checks for due posts every 30 seconds and publishes them without a restart.
+- No `title`, a published post without `date`, or invalid YAML → post skipped, WARN log.
+- Invalid `date`, `time`, `timezone`, `updated`, `slug`, `lang` (not two lower-case letters), `cover` (not an allowed file in `assets/`) or `draft` → post skipped, WARN log.
+- Slug from the file name: lower case, Russian letters transliterated (`ж` → `zh`, `х` → `kh`, `щ` → `shch`, `ъ` and `ь` dropped), any other character run → `-`. Heading anchors use the same rule. The editor never writes a `slug` field: the file name is the slug.
 - `tags`: lower-cased (`Go` → `go`), duplicates merged. Letters of any script, digits, `-`, `_`, `/`; 1–50 characters each; at most 20 per post. Anything else → post skipped, WARN log.
 - Two posts with one `slug` → the first by vault path wins, the second is skipped, ERROR log.
 - Unknown fields are ignored. Obsidian can add its own.
@@ -412,6 +421,7 @@ The vault folder is the single content source.
 - The first scan must succeed: a missing or unreadable vault folder → `ERROR` log, exit code 1. An empty vault serves an empty site. `/healthz` is `503` until the first scan finishes.
 - Reads go through `os.Root`; `..` and symlinks cannot escape the vault.
 - `MAX_POST_BYTES` and `MAX_ASSET_BYTES` skip oversize files with WARN. `MAX_OBJECTS` bounds how many files are read per scan, with one WARN when truncated.
+- The vault also checks every 30 seconds for scheduled posts whose date has arrived and rescans when one is due, so the post appears without a restart.
 
 ## WebDAV
 
@@ -428,7 +438,7 @@ The vault folder is the single content source.
 
 ## Accounts
 
-Accounts are optional. When `POCKETBASE_URL` is empty or unset they are off: every `/account`, `/login`, `/register`, `/forgot`, `/reset`, `/verify`, `/logout` and `/admin` route answers `404`, likes stay anonymous with ALTCHA (the demo behaviour) and nothing else changes. When it is set, readers can register and sign in, the `admin` role opens the `/admin` placeholder, and the service starts the auth runtime: PocketBase client, mailer and the auth sweeper.
+Accounts are optional. When `POCKETBASE_URL` is empty or unset they are off: every `/account`, `/login`, `/register`, `/forgot`, `/reset`, `/verify`, `/logout` and `/admin` route answers `404`, likes stay anonymous with ALTCHA (the demo behaviour) and nothing else changes. When it is set, readers can register and sign in, the `admin` role opens the post editor at `/admin`, and the service starts the auth runtime: PocketBase client, mailer and the auth sweeper.
 
 ### PocketBase
 
@@ -445,8 +455,8 @@ Accounts are optional. When `POCKETBASE_URL` is empty or unset they are off: eve
 - Sign-in (`GET+POST /login`): email and password, ALTCHA required. An unverified account answers `403` with a message to confirm the email; a wrong password `401`. With a second factor the password step creates a 10-minute challenge (cookie `mfa`, browser-session lifetime) and redirects to `/login/2fa`; without it a session is created. `next` accepts a local path only.
 - Password reset (`GET+POST /forgot`, `GET+POST /reset`): `/forgot` with ALTCHA always gives the same "if the account exists" answer and mails a link valid for 30 minutes; the link is single use. A new password ends every session of the user.
 - Account page (`GET /account`, signed-in only; guest → `/login?next=/account`): change name, change password (current password required; other sessions end, the current one stays), sign out, sign out on all devices, enable or disable the second factor, delete the account.
-- `/admin` and `/admin/`: guest → `/login?next=/admin`, non-admin → `403` message page, admin → placeholder page (hello, a note that the editor and analytics come later, and a link back to `/account`; no link to the PocketBase panel).
-- Every POST form checks the same-origin `Origin` / `Sec-Fetch-Site` and caps the body at 8 KiB. Signed-in forms also carry the session's CSRF token in a hidden `csrf` field; a mismatch answers `403`. `GET` on a POST-only auth route answers `405`.
+- `/admin` and `/admin/`: guest → `/login?next=/admin`, non-admin → `403` message page, admin → the post list (every post in the vault, drafts and scheduled included, each with a status badge, date, slug and an edit link; buttons for a new post and `home.md`; see Editor). No link to the PocketBase panel.
+- Every auth POST form checks the same-origin `Origin` / `Sec-Fetch-Site` and caps the body at 8 KiB. Signed-in auth forms also carry the session's CSRF token in a hidden `csrf` field; a mismatch answers `403`. `GET` on a POST-only auth route answers `405`. Admin POSTs use the same checks with their own body caps and `RATE_LIMIT_ADMIN` (see Editor).
 
 ### Sessions and second factor
 
@@ -457,10 +467,54 @@ Accounts are optional. When `POCKETBASE_URL` is empty or unset they are off: eve
 
 ### Pages, safety and deletion
 
-- Auth pages are `noindex` and `Cache-Control: no-store`. Forms render without JS, but the hidden ALTCHA field is filled by `auth.js`; without JS the POST answers `400`. CSP is not changed. `auth.js` also opens the login window from the guest like button and provides the copy/download helpers for the second factor setup; `auth.css` styles these pages and the login window.
+- Auth pages are `noindex` and `Cache-Control: no-store`. Forms render without JS, but the hidden ALTCHA field is filled by `auth.js`; without JS the POST answers `400`. CSP is not changed. `auth.js` also opens the login window from the guest like button and provides the copy/download helpers for the second factor setup; `auth.css` styles these pages and the login window. Admin pages are also `noindex` and `no-store`; `admin.css` styles the post list, editor, preview and `home.md` pages, and `editor.js` adds the slug helper, the upload insert and the delete confirmation.
 - Likes with accounts on: only a signed-in user can like, one like per user per post, clicking the pressed heart removes it. A guest sees the like button in a form that opens `/login` (a `<dialog>` login window with JS); `POST /api/vote` without a session answers `401` JSON; ALTCHA is not used for votes in this mode. With accounts off the anonymous ALTCHA and `vid` cookie path stays (see Likes).
 - Deleting an account removes the PocketBase user and the local rows (sessions, tokens, second-factor settings, view marks, like rows); like counters and view counters stay, so a deleted account's likes remain in the counter.
 - Second factor recovery codes are never logged or shown twice; the account page shows how many are left.
+
+## Editor
+
+The post editor lives at `/admin`; it is available only when accounts are on and the signed-in user has `role = admin` (an admin is a normal user whose role was set in the PocketBase panel). It reads and writes the same vault files Obsidian sees. Admin pages are `noindex` and `Cache-Control: no-store`: a guest is redirected `303` to `/login?next=/admin`, a non-admin gets the `403` message page, and every admin route answers `404` when accounts are off.
+
+### Post list
+
+- `/admin` and `/admin/` list every post from the vault, including drafts and scheduled posts: title with an edit link (`/admin/edit?key=<vault key>`), status badge (`published` / `draft` / `scheduled`), date and time when set, and the slug. Header links go to `/admin/new` and `/admin/home`.
+- Status: `draft` for a draft, `scheduled` for a non-draft whose date is in the future, `published` otherwise.
+- Posts are listed newest first, posts without a date last.
+
+### Post form
+
+- `/admin/new` (empty form) and `/admin/edit?key=<vault key>` (existing post; unknown key → `404`). Fields: `title`, `slug` (the file name without `.md`; a new post starts empty and `editor.js` fills it from the title with the slug transliteration until the slug is edited by hand), `description`, `tags` (comma separated), `cover` (a file in `assets/`; a bare name gets `assets/` prefixed), `lang` (two letters; empty = `DEFAULT_LANG`), `date` (`YYYY-MM-DD`), `time` (`HH:MM` or `HH:MM:SS`), `timezone` (IANA zone like `Europe/Moscow` or offset `+03:00`; empty = UTC), `draft` checkbox and a Markdown `body` textarea.
+- Server validation: `slug` matches `^[a-z0-9-]{1,100}$`; `title` is required; tags are 1–50 letters of any script, digits, `-`, `_` or `/`, at most 20, lower-cased and deduplicated; `lang` matches `^[a-z]{2}$` or is empty; `cover` must be an allowed file inside `assets/`; `date`, `time` and `timezone` as below. A bad field re-renders the form with an error (`400`).
+- `editor.js` (deferred) fills the slug from the title for a new post, inserts uploaded images into the body and asks for confirmation before delete. Forms work without JS.
+- Preview (`POST /admin/preview`) renders the posted body with the same goldmark + bluemonday pipeline as published posts and shows it with a link back to the editor; nothing is saved. There is no preview for `home.md`.
+
+### Saving
+
+- Before writing, the composed file is validated by the site parser. Frontmatter is written in a fixed field order: `title`, `description`, `date`, `time`, `timezone`, `tags`, `cover`, `lang`, `draft`; empty fields are omitted and `draft` is written only when `true`. Then a blank line and the body verbatim (a trailing newline is added if missing).
+- The editor never writes a `slug` frontmatter field: the file name is the slug. A new post is written to the vault root as `<slug>.md`; editing a post in a subfolder keeps its folder; a changed slug writes the new file and removes the old one. A save is refused (`400`) when the target file name or slug already exists among any posts, drafts included.
+- The composed file is capped by `MAX_POST_BYTES`, written atomically (a hidden temp file in the same folder, then rename; mode `0644`), and the vault rescans at once, so the post is in the search index, RSS and feeds immediately and the file is the same one Obsidian sees.
+- `home.md` is edited as raw text at `/admin/home` (`POST /admin/home/save`): saved as is, capped by `MAX_POST_BYTES`, written atomically and rescanned. No preview.
+- Drafts may omit `date`; publishing a draft or saving a non-draft with an empty `date` fills the current date and time in the chosen timezone (UTC when empty). A future date/time hides the post and its assets until then; the vault checks due posts every 30 seconds (see Post format).
+
+### Images
+
+- `POST /admin/upload` takes a multipart form with field `image` (a separate form in the editor). The file is stored in `assets/` with a slugified base name (transliterated to Latin, empty → `image`) and the original extension lower-cased; only asset extensions are accepted. A name clash gets `-2`, `-3`…; the size is capped by `MAX_ASSET_BYTES` and the vault refuses the upload when `MAX_OBJECTS` files are present.
+- With JS the returned Markdown link `![](assets/<name>)` is inserted into the textarea at the cursor. Without JS a small page shows the link to copy. `?json=1` answers `{markdown, key}`.
+
+### Delete
+
+- Delete in the editor (`POST /admin/delete`, JS confirm) moves the post file to `.trash/<YYYYMMDD-HHMMSS>-<name>` inside the vault; name clashes get `-2`, `-3`…. `.trash` is never scanned and never cleaned.
+- Assets are not touched: they stay on disk and stop being public when nothing published references them.
+
+### Date, time and timezone
+
+- `date` is `YYYY-MM-DD`, `time` is `HH:MM` or `HH:MM:SS` (empty = `00:00`), `timezone` is an IANA zone or a `±HH:MM` offset (empty = UTC). `time` and `timezone` also apply to `updated`. Invalid values fail the post parse.
+- A draft may have no date (zero date). A non-draft without a date fails validation.
+- A date/time in the future hides the post and its assets from the site, RSS and search; the vault checks every 30 seconds and rescans when a post becomes due, so it appears without a restart.
+- Legacy inline `date: …T…` and RFC3339 still parse; an inline time without a timezone is UTC and logs a WARN when indexed. Old posts are not rewritten.
+- The binary embeds the IANA time zone database (`time/tzdata`) because the distroless image has no zoneinfo, so zones like `Europe/Moscow` resolve there.
+- Admin POSTs are rate limited with `RATE_LIMIT_ADMIN` (default `120/1m`).
 
 ## SQLite schema
 
@@ -485,7 +539,7 @@ Accounts are optional. When `POCKETBASE_URL` is empty or unset they are off: eve
 ## Assets
 
 - `/assets/*` is served by the service itself; Caddy no longer serves assets.
-- Public only: a file is served when a published post references it (cover, image `src`/`srcset`, or a link in its rendered HTML), or it is a `home.md` logo key (`logo` light/dark/favicon, including the legacy `assets/logo.svg` fallback), or `DEFAULT_OG_IMAGE`. Draft-only and unreferenced files → `404`.
+- Public only: a file is served when a published post references it (cover, image `src`/`srcset`, or a link in its rendered HTML), or it is a `home.md` logo key (`logo` light/dark/favicon, including the legacy `assets/logo.svg` fallback), or `DEFAULT_OG_IMAGE`. Draft-only, scheduled and unreferenced files → `404`.
 - The same allowlist applies to `/thumb/<size>/assets/...`.
 - Extension allowlist: `png jpg jpeg webp avif gif svg mp4 webm`.
 - Headers: `Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox`, `Cache-Control: public, max-age=300`; `http.ServeContent` gives `ETag`, `304` and ranges.
@@ -538,7 +592,7 @@ The service stores per-post metrics only. Storage: SQLite.
 ### Code highlighting
 
 - Server-side at render time: `github.com/yuin/goldmark` + `github.com/yuin/goldmark-highlighting/v2` (chroma v2). No JS.
-- CSS classes, not inline styles (`chromahtml.WithClasses`). The light (`github`) and dark (`github-dark`) palettes are merged into one rule set with `light-dark()`, which follows the `color-scheme` that style.css sets for each theme; font-style/weight differences stay as tiny theme-scoped rules. The served stylesheet is minified in memory at startup (comments and layout whitespace dropped), while the source files in `web/static/css/` stay readable. The stylesheet is split by feature into 16 files (100–400 lines each: theme, base, topbar, select, home, lists, palette, post, toc, prose, widgets, auth, mobile, interactions, specular, motion); `styleCSS()` concatenates them in `cssSources` order before `minifyCSS`, and shared control resets use `:where()` to keep specificity at zero.
+- CSS classes, not inline styles (`chromahtml.WithClasses`). The light (`github`) and dark (`github-dark`) palettes are merged into one rule set with `light-dark()`, which follows the `color-scheme` that style.css sets for each theme; font-style/weight differences stay as tiny theme-scoped rules. The served stylesheet is minified in memory at startup (comments and layout whitespace dropped), while the source files in `web/static/css/` stay readable. The stylesheet is split by feature into 17 files (100–400 lines each: theme, base, topbar, select, home, lists, palette, post, toc, prose, widgets, auth, admin, mobile, interactions, specular, motion); `styleCSS()` concatenates them in `cssSources` order before `minifyCSS`, and shared control resets use `:where()` to keep specificity at zero.
 - Header 44px above each block, indented ones too: language on the left in `--muted` (empty if not set), "Copy" button on the right. After a click: a check mark and "Copied" for 1.5 s. The button appears only with JS. The language is an attribute shown by CSS, so it stays out of search text and RSS.
 
 ### Callouts
@@ -669,7 +723,7 @@ Rules:
 |---|---|
 | `DEBUG` | Vault scan details (each file, version compare), WebDAV requests (method, path, error), post render, SQLite queries, each HTTP request. |
 | `INFO` | Startup and config summary (no secrets), `vault scan done` (added / updated / removed / files / posts), `/reindex` call, shutdown. |
-| `WARN` | Post skipped (no `title` or `date`, invalid YAML), `file skipped: too large`, `vault has more files than MAX_OBJECTS, the rest are skipped`, `vault rescan failed`, `vault watch error`, `watch vault folder`, rate limit hit, ALTCHA failed. |
+| `WARN` | Post skipped (no `title` or `date`, invalid YAML), post date with an inline time and no timezone (treated as UTC), `file skipped: too large`, `vault has more files than MAX_OBJECTS, the rest are skipped`, `vault rescan failed`, `vault watch error`, `watch vault folder`, rate limit hit, ALTCHA failed. |
 | `ERROR` | `slug` conflict, `vault unavailable` (first scan), SQLite write error, recovered panic in a handler. |
 
 Never log: `/reindex` token, `WEBDAV_PASSWORD`, `ALTCHA_HMAC_KEY`, `AUTH_SECRET`, `POCKETBASE_SUPERUSER_PASSWORD`, `SMTP_PASSWORD`, session or CSRF cookies, email links, sign-in codes and recovery codes, raw IP, visitor hash.
@@ -720,7 +774,9 @@ Trust boundaries: internet → Caddy → service; vault → service (semi-truste
 | `/account` | GET | signed-in | guest → `/login?next=/account`; `noindex`, `Cache-Control: no-store` |
 | `/account/2fa/totp`, `/account/2fa/email` | GET | signed-in | guest → `/login?next=/account`; setup pending 10 minutes; second factor must be off |
 | `/logout`, `/account/name`, `/account/password`, `/account/logout-all`, `/account/delete`, `/account/2fa/totp/activate`, `/account/2fa/email/activate`, `/account/2fa/disable` | POST | signed-in | per-session CSRF token, same-origin check, form body ≤ 8 KiB, `RATE_LIMIT_AUTH`; current password on password change, deletion and 2FA disable; guest → `/login?next=/account` |
-| `/admin`, `/admin/` | GET | admin | guest → `/login?next=/admin`, non-admin `403`, admin placeholder; `404` when accounts off |
+| `/admin`, `/admin/` | GET | admin | guest → `/login?next=/admin`, non-admin `403`, post list (published, draft and scheduled posts); `noindex`, `Cache-Control: no-store`; `404` when accounts off |
+| `/admin/new`, `/admin/edit`, `/admin/home` | GET | admin | guest → `/login?next=/admin`, non-admin `403`; post editor, preview or raw `home.md` editor; `noindex`, `Cache-Control: no-store`; `404` when accounts off |
+| `/admin/save`, `/admin/preview`, `/admin/delete`, `/admin/upload`, `/admin/home/save` | POST | admin | `RATE_LIMIT_ADMIN`, same-origin `Origin` / `Sec-Fetch-Site`, session CSRF token, `noindex`, `Cache-Control: no-store`; body ≤ `MAX_POST_BYTES` + 64 KiB (editor), `MAX_ASSET_BYTES` + 64 KiB (upload), 16 KiB (delete); `404` when accounts off; `GET` → `405` |
 | `/favicon.ico` | GET | public | built-in SVG mark, or `302` to the favicon from `home.md` / `/assets/logo.svg`; never `404` |
 | `/static/*` | GET | public | embedded CSS, JS and fonts, and `/static/theme/<hash>.css` built from validated colors (unknown hash → `404`); no directory listing |
 | `/assets/*` | GET | public | served by the service; only files referenced by a published post (cover, image `src`/`srcset`, links in rendered HTML), `home.md` logo keys or `DEFAULT_OG_IMAGE`; extension allowlist, sandbox CSP, `Cache-Control: public, max-age=300`, `os.Root`; other files → `404` |
@@ -729,12 +785,13 @@ Trust boundaries: internet → Caddy → service; vault → service (semi-truste
 | `/speculation-rules.json` | GET | public | static JSON with the prefetch rules that the `Speculation-Rules` header points to; unknown paths still `404` |
 | `/thumb/{s\|m\|h\|b\|l}/{path}` | GET | public | WebP copy of an `assets/` image from `DATA_DIR/thumbs`, made on demand; the same published-content allowlist as `/assets/*`, `assets/` only, image extensions only, 40 MP source cap, 2 encodes at once; failures `302` to the original, bad or unreferenced paths `404` |
 
-Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth route answers `405`; all auth routes answer `404` when accounts are off.
+Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth or admin route answers `405`; all auth and admin routes answer `404` when accounts are off.
 
 ### Input validation
 
-- Body size: `http.MaxBytesReader`, 4 KB for `/api/*`, 8 KiB for auth and account forms.
+- Body size: `http.MaxBytesReader`, 4 KB for `/api/*`, 8 KiB for auth and account forms, `MAX_POST_BYTES` + 64 KiB for editor POSTs (save, preview, `home.md`), `MAX_ASSET_BYTES` + 64 KiB for uploads, 16 KiB for delete.
 - Auth forms: name 1–40 runes, email with a valid address, password 8–128 characters repeated; `next` is a local path starting with one slash (no backslash, scheme or second slash); codes are normalized before comparison.
+- Editor forms: `slug` `^[a-z0-9-]{1,100}$`, `title` required, tags comma-separated (lower case, 1–50 letters/digits/`-`/`_`/`/`, at most 20), `lang` two letters or empty, `cover` inside `assets/`, `date` `YYYY-MM-DD`, `time` `HH:MM` / `HH:MM:SS`, `timezone` an IANA zone or `±HH:MM` offset; uploads keep the asset allowlist.
 - JSON: `Content-Type: application/json` required, `DisallowUnknownFields`, one object only.
 - Slug must exist in the current index. Unknown slug → `404`, nothing stored. This also bounds metric labels.
 - Numbers are clamped: time on page 0–4 h; read depth only 0 / 25 / 50 / 75 / 100.
@@ -769,6 +826,7 @@ Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth route 
 - `/api/*` requires `Content-Type: application/json` (a cross-site form cannot send it without a preflight) and same-origin `Origin` / `Sec-Fetch-Site`. A present `Origin` must match the scheme and host the request actually reached (`Host`, or `X-Forwarded-Host`/`X-Forwarded-Proto` only from `TRUSTED_PROXIES`), not `SITE_URL`. `Sec-Fetch-Site: same-origin` with a missing or `null` `Origin` is accepted; with neither header a same-origin `Referer` is required. Cross-site/same-site metadata, a foreign `Origin` and `Origin: null` without same-origin metadata are refused.
 - The `/prefs` form uses the same same-origin `Origin` / `Sec-Fetch-Site` check: a cross-site form must not change a visitor's theme, site color or language. Refused with `403` and a rendered error page.
 - Auth POST forms check the same-origin `Origin` / `Sec-Fetch-Site` and cap the body at 8 KiB. Signed-in forms (`/logout`, `/account/*`) also send the per-session CSRF token from the `sessions` row in a hidden `csrf` field; a mismatch is `403`. Login, register and forgot also require ALTCHA; reset and the second-factor forms are protected by the single-use token / `mfa` challenge cookie and the rate limit.
+- Admin POSTs check the same-origin `Origin` / `Sec-Fetch-Site`, the session CSRF token and `RATE_LIMIT_ADMIN`; the body caps are listed in the endpoint table. Admin pages are `noindex` and `Cache-Control: no-store`.
 
 ### Votes and visitor identity
 
@@ -789,7 +847,7 @@ Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth route 
 
 - Key: client IP via `TRUSTED_PROXIES`; IPv6 grouped by `/64`.
 - Rate limiter in memory with a hard cap on tracked clients (oldest evicted), so a flood of IPs cannot exhaust RAM.
-- Limits: `RATE_LIMIT_VOTE`, `RATE_LIMIT_BEACON`, `RATE_LIMIT_SEARCH`, `RATE_LIMIT_REINDEX`, `RATE_LIMIT_DAV`, `RATE_LIMIT_AUTH`. Over limit → `429` + `Retry-After`, WARN log.
+- Limits: `RATE_LIMIT_VOTE`, `RATE_LIMIT_BEACON`, `RATE_LIMIT_SEARCH`, `RATE_LIMIT_REINDEX`, `RATE_LIMIT_DAV`, `RATE_LIMIT_AUTH`, `RATE_LIMIT_ADMIN`. Over limit → `429` + `Retry-After`, WARN log.
 
 ### Private endpoints
 
@@ -1046,3 +1104,4 @@ Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth route 
 - 2026-12-29 — WebDAV at `/dav/` (`golang.org/x/net/webdav`, subtree) exposes the whole vault when the optional `WEBDAV_PASSWORD` (≥ 16 bytes, placeholder rejected) is set; unset answers `404`. Basic auth ignores the username and compares the password in constant time (`401` with `WWW-Authenticate: Basic realm="vault", charset="UTF-8"`). Access is jailed by `os.Root`, locks are in memory, every request is rate limited with `RATE_LIMIT_DAV` (default `600/1m`, `429` + `Retry-After`), request bodies are capped at `MAX_ASSET_BYTES` (`413`; an over-limit chunked upload also answers `413` and its partial file is removed) and DAV read/write deadlines rise to 10 minutes. WebDAV exposes the whole vault including `.obsidian` and `.trash`; the service still reads only posts and assets and does not clean `.trash`. DAV logs are debug only (method, path, error), never credentials.
 - 2026-12-29 — `/assets/*` and `/thumb/*` are served by the service and expose only files referenced by published posts (cover, image `src`/`srcset`, links in rendered HTML), `home.md` logo keys (including the `assets/logo.svg` fallback) and `DEFAULT_OG_IMAGE`; draft-only and unreferenced files answer `404`. Caddy no longer serves `/assets` (Caddyfile examples drop their `/assets/*` handlers, so assets go through `reverse_proxy`); the service sets the sandbox CSP and `Cache-Control: public, max-age=300`, enforces the extension allowlist and serves through `http.ServeContent` and `os.OpenRoot`.
 - 2026-12-29 — Accounts (optional): PocketBase (`ghcr.io/muchobien/pocketbase:0.44.0`, Compose profile `accounts`, data `./data/pb`) holds users; the service calls its API server-side only and provisions the `users` auth collection (`role` select `user`/`admin`, all record rules `null`, `authRule` empty). `POCKETBASE_URL` empty turns accounts off: all auth routes `404`, likes stay anonymous with ALTCHA; with accounts on only a signed-in user likes, one per user per post, and ALTCHA is used only on register/login/forgot. Sessions are random 256-bit cookies; only the HMAC-SHA256 with `AUTH_SECRET` is stored in SQLite `sessions`; sliding renewal, per-session CSRF token, 8 KiB form cap, same-origin check. Second factor: TOTP (±1 30 s step, 8 hashed single-use recovery codes) or a 6-digit email code (10 min, resend 1 min); 5 wrong codes drop the 10-minute challenge; setup pending 10 min; disable and delete need the current password. Mail goes over STARTTLS on any port except 465 (implicit TLS), `SMTP_TLS_NAME` sets the certificate/EHLO name, plain SMTP is refused. A minute sweeper deletes expired sessions/tokens/challenges, pending 2FA setup and unverified accounts whose 15-minute link expired; registering an existing unverified email replaces it. `/admin` is a placeholder (guest → `/login?next=/admin`, non-admin `403` message page, admin sees a page with a link back to `/account` only); an admin is a normal user with `role = admin` set in the PocketBase panel. The site has no `/_/` route and never proxies PocketBase; the panel is reached on its own hostname behind forward auth (e.g. Authelia, double login) or over an SSH tunnel to `127.0.0.1:8090`. Vote counters mean the current like count (new like +1, unlike −1); `votes` is keyed `(user_id, slug)`, older databases drop anonymous vote rows and keep like counters (`PRAGMA user_version = 2`); signed-in views count once per post ever in `user_views`, guests keep the daily hash; deleting an account removes its rows but leaves like and view counters. New SQLite tables: `users`, `sessions`, `user_tokens`, `user_2fa`, `mfa_challenges`, `user_views`; new packages `internal/auth`, `internal/mail`, `internal/pocketbase`; new files `auth.css` and `auth.js`. Auth pages are `noindex` and `no-store`; CSP unchanged.
+- 2026-12-29 — Post editor (stage 3, accounts on, admin only): `/admin` becomes the post list (published, draft and scheduled badges; date, slug; links to `/admin/new`, `/admin/home`, `/admin/edit?key=<vault key>`). Form fields: title, slug (the file name; new posts get `^[a-z0-9-]{1,100}$` from the title via client-side transliteration, editable), description, comma-separated tags (lower case, letters/digits/`-`/`_`/`/`, max 20), cover (inside `assets/`, a bare name gets `assets/` prefixed), lang (two letters, empty = default), date (`YYYY-MM-DD`), time (`HH:MM` / `HH:MM:SS`), timezone (IANA or `±HH:MM`, empty = UTC), draft, Markdown body. The editor never writes a `slug` frontmatter field: the file name is the slug; changing the slug writes the new file and removes the old one, refused when the target name or slug already exists among any posts, drafts included; empty frontmatter fields are omitted and `draft` is written only when true. Frontmatter is written in the order `title, description, date, time, timezone, tags, cover, lang, draft` plus a blank line and the body verbatim. Saving validates with the site parser first, caps at `MAX_POST_BYTES`, writes atomically (temp file in the same folder, rename, `0644`) and rescans at once so search, RSS and feeds see the post immediately; the file is the same one Obsidian sees. Preview renders the body through the same goldmark + bluemonday pipeline without saving. Images upload to `assets/` with a slugified base name (transliterated, empty → `image`) and the lower-case extension, allowlisted types only, `-2`, `-3`… on a clash, capped by `MAX_ASSET_BYTES` and `MAX_OBJECTS`; with JS the Markdown link is inserted at the cursor, without JS a page shows it; `?json=1` answers `{markdown, key}`. Delete moves the file to `.trash/<YYYYMMDD-HHMMSS>-<name>` (`-2`… on a clash); `.trash` is never scanned or cleaned, assets stay and stop being public once nothing published references them. `home.md` is edited raw at `/admin/home` and saved as is under `MAX_POST_BYTES`, atomic, rescan; no preview. Dates split into `date`/`time`/`timezone`; `time`/`timezone` also apply to `updated`; a draft may omit the date; publishing a draft or saving a non-draft with an empty date fills the current moment in the chosen timezone; a future date hides the post and its assets from the site, RSS and search until then and the vault checks due posts every 30 seconds without a restart; legacy inline `date: …T…` and RFC3339 still parse, an inline time without a timezone is UTC and logs a WARN on index, old posts are not rewritten. New endpoints (accounts on, signed-in admin; guest → `303 /login?next=/admin`, non-admin `403`; POSTs also need same-origin and the session CSRF token; `noindex`, `Cache-Control: no-store`): GET `/admin`, `/admin/`, `/admin/new`, `/admin/edit`, `/admin/home`; POST `/admin/save`, `/admin/preview`, `/admin/delete` (16 KiB), `/admin/upload` (multipart field `image`, `?json=1`, `MAX_ASSET_BYTES` + 64 KiB), `/admin/home/save`; editor POSTs `MAX_POST_BYTES` + 64 KiB; GET on POST-only paths `405`; `404` when accounts are off. New `RATE_LIMIT_ADMIN` (default `120/1m`) on admin POSTs. `time/tzdata` is embedded in `main.go` for the distroless image. New files: `internal/server/editor.go` (+ `editor_test.go`), templates `editor.html`, `preview.html`, `homeedit.html`, `uploaded.html` (`admin.html` is the list), `static/editor.js`, `css/admin.css` (between `auth.css` and `mobile.css`), `internal/content/compose.go`, `internal/content/editor.go`, `internal/vault/write.go`, `internal/vault/editor_extra.go`, `internal/content/date_test.go` and vault tests; CSS split now 17 files.
