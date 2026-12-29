@@ -21,7 +21,8 @@ The author writes in Obsidian and publishes by syncing the vault over WebDAV or 
 - "Newest" and "Popular" lists.
 - Per-post metrics: view count (public), time on page (metric only).
 - Estimated reading time on each post.
-- Anonymous likes (a heart reaction on each post).
+- Likes (a heart reaction on each post): anonymous with ALTCHA when accounts are off, one per signed-in user when accounts are on.
+- Optional accounts: registration, sign-in, password reset, second factor, account page and an admin placeholder (see Accounts).
 - RSS feed.
 - UI in English and Russian. Default language from `.env`, visitor switch in the top bar.
 - `/metrics` endpoint and a Grafana dashboard.
@@ -29,7 +30,7 @@ The author writes in Obsidian and publishes by syncing the vault over WebDAV or 
 
 ### Out of scope
 
-- Multiple users, registration, roles.
+- More roles than `user` and `admin`, and a multi-author workflow.
 - Web editor or admin panel for posts.
 - Site-wide traffic analytics. Reverse proxy logs and Grafana cover it.
 - Migration of old Ghost posts.
@@ -38,9 +39,10 @@ The author writes in Obsidian and publishes by syncing the vault over WebDAV or 
 
 | Area | Decision |
 |---|---|
-| Users | One author. No registration. Public side is read-only. |
+| Users | One author. Public side is read-only. Optional accounts (PocketBase) add reader sign-in and one `admin` role; with accounts off the public side is read-only and likes are anonymous. |
 | Backend | Go 1.27, latest stable (go1.27.5 on 2026-12-23). `go.mod`: `go 1.27` + `toolchain go1.27.5`. Builder image: `golang:1.27`. Check go.dev/dl before starting; Dependabot keeps it current. |
-| Frontend | Server-side rendering with `html/template`. No framework. Minimal vanilla JS: votes, ALTCHA, view and time beacon, search palette, table of contents, copy and share buttons, post transitions, Mermaid diagrams (Pele). |
+| Frontend | Server-side rendering with `html/template`. No framework. Minimal vanilla JS: votes, ALTCHA, auth forms and login window, view and time beacon, search palette, table of contents, copy and share buttons, post transitions, Mermaid diagrams (Pele). |
+| Accounts | Optional: `POCKETBASE_URL` enables PocketBase-backed accounts, SMTP mail, HMAC-hashed sessions in SQLite and an `/admin` placeholder. Unset: auth routes `404`, likes anonymous. See Accounts. |
 | Themes | Light and dark plus system, and three site colors (orange, blue, purple; blue by default) picked in a GlideSelect-style menu in the top bar. System theme by default until the visitor picks one. Both choices are stored in cookies (`theme`, `accent`) and rendered on the server (no inline JS); the menu is a form that posts to `/prefs`, so it works without JS. |
 | Design | See Design. Fonts: Onest (text) and JetBrains Mono (code and heading markers), OFL, self-hosted, Latin + Cyrillic subsets. |
 | Languages | Code, docs, UI: English. UI also in Russian. Default: `DEFAULT_LANG` (`en` / `ru`) in `.env`. Visitor dropdown in the top bar; the choice is stored in a cookie (the server must know it to render the page). Post text is not translated. |
@@ -162,7 +164,7 @@ On load the page content enters in an always-on block (the content reveal below)
 - Left: logo in a 47×34px box (`object-fit: contain`), then site name 21px / 750. At ≤ 640px the name is hidden and stays in the link's `aria-label`, so the bar fits one row.
 - Logos come from `logo` in `home.md`: one path for all, or a map `light` / `dark` (top bar, per effective theme) and `favicon`. Each is an image inside `assets/` (svg, png, jpg, jpeg, webp, avif, gif); a leading `/` is dropped. A bad value or unknown key → only that entry is ignored, WARN. Fallbacks: a missing top bar logo takes the other one; the favicon takes `light`, then `dark`; then `assets/logo.svg` if the vault has it; then the built-in mark. With two top bar logos both `<img>` are in the page and CSS shows the one of the current theme, like the theme buttons. Files are compared by content: two keys that hold the same bytes are one picture, so the light and dark logos share one `<img>`, and a favicon that is one of the top bar logos goes into the page as a `data:` URL (SVG percent-encoded, other images base64, up to 8 KB) instead of a second request; a separate favicon, a missing file or a bigger one stays an `/assets/` link.
 - On post pages at ≥ 1000px: the post title in the middle of the bar, 13px `--muted`, centered, at most two lines (`line-clamp: 2`), up to 36rem wide. It appears (160 ms fade) only after the page title has scrolled under the bar, so the two titles are never seen together; `post.js` watches the `h1` with an `IntersectionObserver`. Without JS it stays hidden. Below 1000px the bar has no title.
-- Right, left to right: search button, theme and site color select, RSS link, Telegram, X and GitHub links, language dropdown (`en` / `ru`) last.
+- Right, left to right: search button, theme and site color select, RSS link, Telegram, X and GitHub links, language dropdown (`en` / `ru`) last. With accounts on, an account button follows the language dropdown: an icon linking to `/login`, or a link to `/account` with the reader's name when signed in.
 - Social links come from `telegram`, `x` and `github` in `home.md`. A missing or empty field → no button. Each value is an absolute `https` URL with a host and no credentials, at most 500 characters; anything else is ignored with WARN. The buttons have `rel="noopener noreferrer me"`. Without any of the three in `home.md`, GitHub falls back to `GITHUB_URL`. At ≤ 30rem the icon buttons narrow from 44px to 36px, so the bar with all links still fits 375px.
 - Search button: on the main page a field-like button "Search posts" with the hint `Ctrl K`, width ≥ 220px, height 36px like the other top bar controls on a desktop (search field, theme chip, language and contents are all 36px tall, 44px at ≤ 640px). On other pages and at ≤ 640px: icon only. Without JS it is a link to `/search`. The deferred `topbar.js` (all pages) keeps the field open only while at least 32px separates it from the site name: it measures the name and the tools with the field at full width and adds `.compact-search` to the top bar otherwise, which gives the field the phone look (icon button, 44px).
 - Language dropdown: a borderless button `RU ▾`, menu on `--raise`, radius 14px, shadow, active language in `--uv`.
@@ -235,7 +237,7 @@ blocks:
 - Active state: `post.js` marks the active tick and every tree copy (details, popup, sheet): the last heading that has reached the top bar (+32px), where a contents link puts it; at the end of the page the last visible heading. A clicked item stays active until the reader scrolls (wheel, touch, key), so a short section does not hand it to the next heading. No headings: no contents, no button.
 - Heading markers: `##` hangs in the margin left of h2 and `###` left of h3. CSS `::before`, not text; JetBrains Mono, `--uv`, opacity 0.6 and 0.45. Brighter on hover; a click copies the link to the section (JS). None below 1000px.
 - Code blocks and callouts: see Content features.
-- Post footer: "Was this post helpful?", then the like button — the same box as the other footer controls (`vote`: 44px high, 12px radius, `--line` border, `--raise` background, `--muted` icon, 18px heart outline that fills pink `#ff4d6d` when liked, count in `--text`) with `.specular-button` and its light canvas, so hover and press use exactly the same rim animation as every other button on the site. `aria-pressed` reflects the state, the accessible label is "Like, N", and the count is formatted. The button is disabled without JS; one like per visitor behind ALTCHA, clicking again removes it, a failed vote leaves the state unchanged and shows the error status. Dislikes are gone. On the right, "Share" as a 44px icon button (three linked dots, the label in `aria-label` and `title`): `navigator.share()` with title and URL when available, otherwise copies the URL, and the icon turns into a check mark in `--text` for 1.5 s; "Link copied" goes only to a visually hidden `role="status"`. No button without JS. Below, a "Previous post" card (the next older one, if any) capped at 420px wide (full width on phones); the logo in the top bar already returns to all posts. Card: min height 64px, padding 12px 18px, radius 16px, title at most two lines. At ≤ 640px the question takes its own row, the buttons and "Share" the next.
+- Post footer: "Was this post helpful?", then the like button — the same box as the other footer controls (`vote`: 44px high, 12px radius, `--line` border, `--raise` background, `--muted` icon, 18px heart outline that fills pink `#ff4d6d` when liked, count in `--text`) with `.specular-button` and its light canvas, so hover and press use exactly the same rim animation as every other button on the site. `aria-pressed` reflects the state, the accessible label is "Like, N", and the count is formatted. The button is disabled without JS. With accounts off, one like per visitor behind ALTCHA, clicking again removes it, a failed vote leaves the state unchanged and shows the error status. With accounts on, only a signed-in user can like (one like per user per post, clicking the pressed heart removes it) and ALTCHA is not used for votes; a guest sees the same button inside a form that opens `/login` (a `<dialog>` login window when JS runs), and `POST /api/vote` without a session answers `401` JSON. Dislikes are gone. On the right, "Share" as a 44px icon button (three linked dots, the label in `aria-label` and `title`): `navigator.share()` with title and URL when available, otherwise copies the URL, and the icon turns into a check mark in `--text` for 1.5 s; "Link copied" goes only to a visually hidden `role="status"`. No button without JS. Below, a "Previous post" card (the next older one, if any) capped at 420px wide (full width on phones); the logo in the top bar already returns to all posts. Card: min height 64px, padding 12px 18px, radius 16px, title at most two lines. At ≤ 640px the question takes its own row, the buttons and "Share" the next.
 
 ## Configuration
 
@@ -254,6 +256,13 @@ Proposed variables (final names set during implementation):
 | `REINDEX_TOKEN` | Token for `POST /reindex`. |
 | `ALTCHA_HMAC_KEY` | ALTCHA secret. |
 | `WEBDAV_PASSWORD` | Optional. Enables WebDAV at `/dav/`; at least 16 bytes, the placeholder `change-me` is rejected. |
+| `POCKETBASE_URL` | Optional. Enables accounts: URL of the PocketBase service, e.g. `http://pocketbase:8090`. Empty or unset turns accounts off. When set, the variables below are required. |
+| `POCKETBASE_SUPERUSER_EMAIL`, `POCKETBASE_SUPERUSER_PASSWORD` | PocketBase superuser; required with accounts. The password must not contain `change-me`. |
+| `AUTH_SECRET` | HMAC key for session tokens, email links and codes; required with accounts, at least 32 bytes, the placeholder is rejected. |
+| `SESSION_TTL_DAYS`, `SESSION_RENEW_DAYS` | Optional. Session lifetime and renewal window in days. Defaults: `7`, `2`. `SESSION_TTL_DAYS` 1–365; `SESSION_RENEW_DAYS` 1–364 and smaller than the TTL. |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Required with accounts. SMTP server, username, password (the placeholder is rejected) and From address: one address, optional display name. |
+| `SMTP_PORT`, `SMTP_TLS_NAME` | Optional. `SMTP_PORT` default `587`, 1–65535; `465` is implicit TLS, any other port requires STARTTLS. `SMTP_TLS_NAME` is the certificate and EHLO name when the dial host differs from the public name; default `SMTP_HOST`. |
+| `RATE_LIMIT_AUTH` | Per-client limit on sign-in, registration, password reset and account forms. Default: `30/15m`. |
 | `READING_WPM` | Words per minute for estimated reading time. Default: `200`. |
 | `LOG_LEVEL`, `LOG_FORMAT` | Log level and format (`json` / `text`). Defaults: `info`, `json`. |
 | `DATA_DIR` | Directory for SQLite (`hyperhack.db`). Default: `/data`. |
@@ -278,12 +287,14 @@ Proposed variables (final names set during implementation):
 - GitHub Actions builds the image and pushes it to GHCR (`ghcr.io`). Every tag pushes `:x.y.z`; `:latest` always follows the newest tag; `:stable` moves only on major releases (`x.0.0`, starting from `1.0.0`).
 - `docker-compose.yml` is for production: it only pulls the released image from GHCR, with no `build:`, and pins the latest release. Local builds use `compose.dev.yml` (extends the production service, adds `build: .`, image `hyperhack:dev`), run only with `docker compose -f compose.dev.yml`. No `docker-compose.override.yml`: Compose loads it automatically, so it would reach production.
 - Compose uses bind mounts to subfolders (`./data`, `./vault`). No named volumes. `./vault` is mounted read-write and owned by `10001:10001`, so WebDAV can write to it.
+- Optional accounts add a `pocketbase` service under the Compose profile `accounts` (`docker compose --profile accounts up -d`): image `ghcr.io/muchobien/pocketbase:0.44.0`, data in `./data/pb` owned by `10001:10001`, published on `127.0.0.1:8090` only. The image creates the PocketBase superuser from `PB_ADMIN_EMAIL` / `PB_ADMIN_PASSWORD`, which Compose sets from `POCKETBASE_SUPERUSER_EMAIL` / `POCKETBASE_SUPERUSER_PASSWORD`. The service reaches PocketBase on the Compose network; the browser never talks to it.
 - The service port is not published to the internet: localhost, Docker network or mesh IP only. The reverse proxy (Caddy) handles TLS.
 - The agent writes `.gitignore` (at least: `.env`, `data/`, build output).
 - Domain: from `SITE_URL`.
 - `demo/compose.yml` is a local demo: built from the checkout, port on `127.0.0.1:8080` only, `./vault` mounted read-only at `/vault`, SQLite on tmpfs owned by the container user, public demo secrets. Never for production.
 - `Caddyfile.minimal.example` runs on the stock `caddy` image: same routes and blocks as `Caddyfile.example`, without the plugins.
 - The repo has `Caddyfile.example` for this service with domain `example.com`: reverse proxy to the service, `/metrics` and `/reindex` blocked. No `/assets/*` handler: assets are served by the service through `reverse_proxy`. README shows the same block.
+- The site has no `/_/` route (`404`). Both Caddy examples never proxy PocketBase: its panel calls `/api` at its own origin root, which would collide with the site API and expose PocketBase's API to the browser. Reach the panel on its own hostname behind Authelia or another forward-auth proxy (double login: Authelia, then the PocketBase superuser), or over SSH with `ssh -L 8090:127.0.0.1:8090 host`, since Compose publishes PocketBase on `127.0.0.1:8090` only. The browser never reaches PocketBase through the blog domain.
 
 ## Vault layout
 
@@ -415,6 +426,62 @@ The vault folder is the single content source.
 - WebDAV exposes the whole vault, including `.obsidian/` and `.trash/`; the service itself still reads only posts and assets, and does not clean `.trash`.
 - Log: `DEBUG` only (method, path, error), never credentials.
 
+## Accounts
+
+Accounts are optional. When `POCKETBASE_URL` is empty or unset they are off: every `/account`, `/login`, `/register`, `/forgot`, `/reset`, `/verify`, `/logout` and `/admin` route answers `404`, likes stay anonymous with ALTCHA (the demo behaviour) and nothing else changes. When it is set, readers can register and sign in, the `admin` role opens the `/admin` placeholder, and the service starts the auth runtime: PocketBase client, mailer and the auth sweeper.
+
+### PocketBase
+
+- Compose service `pocketbase` (profile `accounts`, `docker compose --profile accounts up -d`): image `ghcr.io/muchobien/pocketbase:0.44.0`, data in `./data/pb` owned by `10001:10001`, published on `127.0.0.1:8090` only (see Deployment).
+- The browser never talks to PocketBase. The service calls its API (package `internal/pocketbase`) with the superuser from `POCKETBASE_SUPERUSER_EMAIL` / `POCKETBASE_SUPERUSER_PASSWORD`. The image creates the superuser from `PB_ADMIN_EMAIL` / `PB_ADMIN_PASSWORD`, which Compose sets from the same values.
+- On startup, with a retry every 15 s until it succeeds, the service provisions the `users` auth collection: adds the `role` select field (`user` | `admin`), sets `listRule`, `viewRule`, `createRule`, `updateRule` and `deleteRule` to `null` (superuser only) and leaves `authRule` empty. New accounts get `role` = `user`.
+- The superuser is for the service and the panel only. An admin is a normal user whose `role` field was set to `admin` in the PocketBase panel. No separate admin account.
+- The panel is not served under the site: the site answers `404` on `/_/`, and the site Caddyfile never proxies PocketBase because the panel calls `/api` at its own origin root (it would collide with the site API and expose PocketBase's API to the browser). Reach the panel on its own hostname behind Authelia or another forward-auth proxy (double login: Authelia, then the PocketBase superuser), or over SSH with `ssh -L 8090:127.0.0.1:8090 host` (Compose publishes PocketBase on `127.0.0.1:8090` only). The browser never reaches PocketBase through the blog domain.
+
+### Flows
+
+- Register (`GET+POST /register`): name 1–40 runes, email, password 8–128 characters repeated, ALTCHA required. Creates an unverified user in PocketBase and the `users` mirror, then mails a confirmation link valid for 15 minutes. `GET /verify?token=…` marks the account verified and signs the reader in. Registering an existing unverified email replaces that pending account; a verified email answers "already registered" (`409`).
+- A sweeper runs every minute: unverified accounts whose link expired are deleted from PocketBase and locally, together with expired sessions, tokens and challenges and unfinished 2FA setup.
+- Sign-in (`GET+POST /login`): email and password, ALTCHA required. An unverified account answers `403` with a message to confirm the email; a wrong password `401`. With a second factor the password step creates a 10-minute challenge (cookie `mfa`, browser-session lifetime) and redirects to `/login/2fa`; without it a session is created. `next` accepts a local path only.
+- Password reset (`GET+POST /forgot`, `GET+POST /reset`): `/forgot` with ALTCHA always gives the same "if the account exists" answer and mails a link valid for 30 minutes; the link is single use. A new password ends every session of the user.
+- Account page (`GET /account`, signed-in only; guest → `/login?next=/account`): change name, change password (current password required; other sessions end, the current one stays), sign out, sign out on all devices, enable or disable the second factor, delete the account.
+- `/admin` and `/admin/`: guest → `/login?next=/admin`, non-admin → `403` message page, admin → placeholder page (hello, a note that the editor and analytics come later, and a link back to `/account`; no link to the PocketBase panel).
+- Every POST form checks the same-origin `Origin` / `Sec-Fetch-Site` and caps the body at 8 KiB. Signed-in forms also carry the session's CSRF token in a hidden `csrf` field; a mismatch answers `403`. `GET` on a POST-only auth route answers `405`.
+
+### Sessions and second factor
+
+- Sessions are the service's own: a random 256-bit cookie value in cookie `sid` (`HttpOnly; Secure; SameSite=Lax; Path=/`); only its HMAC-SHA256 keyed with `AUTH_SECRET` is stored in SQLite table `sessions`. `Max-Age` = `SESSION_TTL_DAYS` only when "remember me" is checked; otherwise a browser-session cookie.
+- Sliding renewal: when less than `SESSION_RENEW_DAYS` remain, the session expiry extends; the cookie is refreshed when "remember me" was set. "Sign out" deletes one session row; "sign out on all devices" deletes all rows of the user. Password change ends the user's other sessions, password reset and account deletion end all of them.
+- Second factor is optional per user, one method at a time. TOTP: RFC 6238, 6 digits, 30 s step, ±1 step window; 8 single-use recovery codes shown once, only their hashes stored. Email code: 6 digits, valid 10 minutes, resend throttled to once a minute. TOTP secret or email setup code stays pending for 10 minutes.
+- A wrong code counts against the challenge; 5 wrong codes drop it; a challenge lives 10 minutes. Disabling the second factor and deleting the account require the current password.
+
+### Pages, safety and deletion
+
+- Auth pages are `noindex` and `Cache-Control: no-store`. Forms render without JS, but the hidden ALTCHA field is filled by `auth.js`; without JS the POST answers `400`. CSP is not changed. `auth.js` also opens the login window from the guest like button and provides the copy/download helpers for the second factor setup; `auth.css` styles these pages and the login window.
+- Likes with accounts on: only a signed-in user can like, one like per user per post, clicking the pressed heart removes it. A guest sees the like button in a form that opens `/login` (a `<dialog>` login window with JS); `POST /api/vote` without a session answers `401` JSON; ALTCHA is not used for votes in this mode. With accounts off the anonymous ALTCHA and `vid` cookie path stays (see Likes).
+- Deleting an account removes the PocketBase user and the local rows (sessions, tokens, second-factor settings, view marks, like rows); like counters and view counters stay, so a deleted account's likes remain in the counter.
+- Second factor recovery codes are never logged or shown twice; the account page shows how many are left.
+
+## SQLite schema
+
+`DATA_DIR/hyperhack.db` (`0600`, WAL, `busy_timeout`) holds these tables (`PRAGMA user_version = 2`):
+
+| Table | Key | Holds |
+|---|---|---|
+| `counters` | `(slug, metric, label)` | all-time counters per post; metric `vote` with label `like` is the current like count |
+| `daily_views` | `(day, slug)` | daily views for "Popular", pruned after `POPULAR_DAYS` |
+| `votes` | `(user_id, slug)` | likes, one per user per post; with accounts off `user_id` is the SHA-256 of the `vid` cookie |
+| `searches` | `query` | search counts with TTL and cap |
+| `users` | `id` | mirror of the PocketBase user: `email`, `name`, `role`, `created` |
+| `sessions` | `token_hash` | `user_id`, `csrf`, `created`, `expires`, `remember`; `token_hash` is the HMAC of the cookie value |
+| `user_tokens` | `token_hash` | email links: `user_id`, `kind` (`verify` / `reset`), `expires` |
+| `user_2fa` | `user_id` | `method`, TOTP secret, recovery hashes, pending setup fields |
+| `mfa_challenges` | `token_hash` | pending second-factor sign-ins: `method`, code hash, attempts, remember flag, `next`, `expires` |
+| `user_views` | `(user_id, slug)` | posts a signed-in reader has already viewed |
+
+- A new database gets `user_version = 2`. Opening an older database: the anonymous `votes` table (with the `vid` column) is dropped and recreated for `(user_id, slug)`; like counters stay; `vote` counter labels other than `like` are deleted. Missing new tables are created by `CREATE TABLE IF NOT EXISTS`.
+- `users` is only a mirror so pages know the signed-in user without asking PocketBase on every request; PocketBase stays the source of truth.
+
 ## Assets
 
 - `/assets/*` is served by the service itself; Caddy no longer serves assets.
@@ -435,7 +502,7 @@ The service stores per-post metrics only. Storage: SQLite.
 - Clients without JS (most bots) are not counted. Readers with JS off are not counted either. Accepted.
 - Public: shown on the post.
 - Feeds the "Popular" list.
-- Repeat views from one visitor are not counted: daily visitor hash (see Security → Votes and visitor identity); raw IP is not stored.
+- Repeat views from one visitor are not counted: daily visitor hash (see Security → Votes and visitor identity); raw IP is not stored. A signed-in reader is counted once per post ever (`user_views`); guests keep the daily rule.
 
 ### Time on page
 
@@ -454,11 +521,12 @@ The service stores per-post metrics only. Storage: SQLite.
 
 ### Likes
 
-- Anonymous. No account. Only likes exist; dislikes were removed from the store, API, metrics and UI.
-- One like per `vid` cookie per post (see Security → Votes and visitor identity). A visitor can remove the like.
-- Counts are public on the post: the post footer shows the like button with its count, the popular block shows views and a pink heart like count. Views and likes are the two counters kept.
-- Each like must pass ALTCHA (see Security → ALTCHA). `POST /api/vote` accepts `like` or `none`; `dislike` is `400`, and the response is `{"likes":N,"vote":"like"|"none"}`.
-- Older databases lose their dislike rows and dislike vote counters on open (`votes.vote = 1` now; `vote <> 1` rows and `vote` counter labels other than `like` are deleted); `/metrics` exports likes (`hyperhack_post_likes`) but no dislikes gauge.
+- Only likes exist; dislikes were removed from the store, API, metrics and UI.
+- With accounts off: anonymous, no account. One like per `vid` cookie per post (see Security → Votes and visitor identity); a visitor can remove the like. Each like and unlike passes ALTCHA (see Security → ALTCHA). `POST /api/vote` accepts `like` or `none`; `dislike` is `400`, and the response is `{"likes":N,"vote":"like"|"none"}`.
+- With accounts on: only a signed-in user can like, one like per user per post; clicking the pressed heart removes it. ALTCHA is not used for votes. A guest's like button is a form that opens `/login` (a `<dialog>` login window with JS); `POST /api/vote` without a session answers `401` JSON and the same `like` / `none` body applies to a session.
+- Counters: metric `vote` with label `like` is the current like count — a new like adds one, removing a like takes one off (`hyperhack_post_votes_total{…,vote="like"}` and the `hyperhack_post_likes` gauge mean current likes). The post footer shows the count, the popular block shows views and a pink heart like count. Views and likes are the two counters kept.
+- Votes are stored as `(user_id, slug)` rows in SQLite (`user_id` = PocketBase id when accounts are on, the SHA-256 of the `vid` cookie when off). Older databases keep their like counters while the anonymous vote rows are dropped at startup (`PRAGMA user_version = 2`, see SQLite schema).
+- Older databases also lose their dislike rows and dislike vote counters on open (`vote` counter labels other than `like` are deleted); `/metrics` exports likes (`hyperhack_post_likes`) but no dislikes gauge.
 
 ## Content features
 
@@ -470,7 +538,7 @@ The service stores per-post metrics only. Storage: SQLite.
 ### Code highlighting
 
 - Server-side at render time: `github.com/yuin/goldmark` + `github.com/yuin/goldmark-highlighting/v2` (chroma v2). No JS.
-- CSS classes, not inline styles (`chromahtml.WithClasses`). The light (`github`) and dark (`github-dark`) palettes are merged into one rule set with `light-dark()`, which follows the `color-scheme` that style.css sets for each theme; font-style/weight differences stay as tiny theme-scoped rules. The served stylesheet is minified in memory at startup (comments and layout whitespace dropped), while the source files in `web/static/css/` stay readable. The stylesheet is split by feature into 15 files (100–400 lines each: theme, base, topbar, select, home, lists, palette, post, toc, prose, widgets, mobile, interactions, specular, motion); `styleCSS()` concatenates them in `cssSources` order before `minifyCSS`, and shared control resets use `:where()` to keep specificity at zero.
+- CSS classes, not inline styles (`chromahtml.WithClasses`). The light (`github`) and dark (`github-dark`) palettes are merged into one rule set with `light-dark()`, which follows the `color-scheme` that style.css sets for each theme; font-style/weight differences stay as tiny theme-scoped rules. The served stylesheet is minified in memory at startup (comments and layout whitespace dropped), while the source files in `web/static/css/` stay readable. The stylesheet is split by feature into 16 files (100–400 lines each: theme, base, topbar, select, home, lists, palette, post, toc, prose, widgets, auth, mobile, interactions, specular, motion); `styleCSS()` concatenates them in `cssSources` order before `minifyCSS`, and shared control resets use `:where()` to keep specificity at zero.
 - Header 44px above each block, indented ones too: language on the left in `--muted` (empty if not set), "Copy" button on the right. After a click: a check mark and "Copied" for 1.5 s. The button appears only with JS. The language is an attribute shown by CSS, so it stays out of search text and RSS.
 
 ### Callouts
@@ -570,14 +638,14 @@ All private: metrics only, not shown on the site. Collected by the same client s
 | Code copies per post | script (`copy` event inside code blocks, "Copy" button) | Which code is useful. |
 | Device class: `mobile` / `tablet` / `desktop` | script (viewport width range) | Layout priorities. |
 | UI language and theme chosen | script | Which language and theme readers use. |
-| Votes per day per post | server | Vote trends. |
+| Likes per day per post | server | Net change of the current like counter. |
 | Search: query count, zero-result count, top queries, top zero-result queries | server | What readers look for and do not find. |
 
 Rules:
 
 - Prometheus labels must have bounded values: post slug, fixed source list, fixed device list. Never raw URLs, referrers or queries as labels.
 - Search queries are stored in SQLite (normalized, lower case). `/metrics` exposes only the top `N` as a gauge, refreshed periodically.
-- The script sends one beacon request per hide (`visibilitychange` / `pagehide`) with what changed since its last send, tagged with the page-view id. The view is counted once. Rate-limited by `RATE_LIMIT_BEACON`.
+- The script sends one beacon request per hide (`visibilitychange` / `pagehide`) with what changed since its last send, tagged with the page-view id. The view is counted once. Rate-limited by `RATE_LIMIT_BEACON`. Signed-in views count once per post ever in `user_views`; guests keep the daily visitor rule.
 - In-memory state is capped: open page views at 100 000 (when full, the oldest view is dropped, so new views still count) and daily visitor hashes at 200 000 (past it new visitors are not counted).
 
 ## Monitoring
@@ -593,7 +661,7 @@ Rules:
 - Library: `log/slog` from the Go standard library.
 - Levels: `DEBUG`, `INFO`, `WARN`, `ERROR`. Set by `LOG_LEVEL`.
 - Format: JSON to stdout (for Docker and Loki). Text for local development. Set by `LOG_FORMAT`.
-- Fields in every record: `time`, `level`, `msg`, `component` (`main`, `sync`, `http`, `render`, `votes`, `metrics`, `store`). `main`: startup, config and shutdown; `sync`: vault scan and watcher; `render`: post parse.
+- Fields in every record: `time`, `level`, `msg`, `component` (`main`, `sync`, `http`, `render`, `votes`, `metrics`, `store`, `auth`). `main`: startup, config and shutdown; `sync`: vault scan and watcher; `render`: post parse.
 - HTTP records: `request_id`, method, path, status, duration.
 - Startup failure (invalid config, SQLite, `vault unavailable`) → `ERROR` log and exit code 1.
 
@@ -604,7 +672,7 @@ Rules:
 | `WARN` | Post skipped (no `title` or `date`, invalid YAML), `file skipped: too large`, `vault has more files than MAX_OBJECTS, the rest are skipped`, `vault rescan failed`, `vault watch error`, `watch vault folder`, rate limit hit, ALTCHA failed. |
 | `ERROR` | `slug` conflict, `vault unavailable` (first scan), SQLite write error, recovered panic in a handler. |
 
-Never log: `/reindex` token, `WEBDAV_PASSWORD`, ALTCHA secret, raw IP, visitor hash.
+Never log: `/reindex` token, `WEBDAV_PASSWORD`, `ALTCHA_HMAC_KEY`, `AUTH_SECRET`, `POCKETBASE_SUPERUSER_PASSWORD`, `SMTP_PASSWORD`, session or CSRF cookies, email links, sign-in codes and recovery codes, raw IP, visitor hash.
 
 Proposed: each HTTP request on `DEBUG` only. The reverse proxy already logs requests.
 
@@ -615,7 +683,7 @@ Proposed: each HTTP request on `DEBUG` only. The reverse proxy already logs requ
 | Asset | Threat | Main control |
 |---|---|---|
 | Pages and readers | XSS, defacement, clickjacking | Escaping, sanitizer, strict CSP, security headers |
-| Votes and views | Bots, vote stuffing, CSRF | ALTCHA, rate limits, vote cookie, Origin check |
+| Votes, views and accounts | Bots, vote stuffing, credential stuffing, CSRF | ALTCHA, rate limits, vote cookie, sessions with CSRF token, Origin check |
 | Host and service | DoS, resource exhaustion, container escape | Limits, timeouts, hardened container |
 | Vault content | The author's device or a WebDAV client writes bad files | Size limits, sanitizer, path checks via `os.Root`, WebDAV password + rate limit |
 | Secrets | Leak via repo, logs, image | `.env` only, never logged, secret scanning |
@@ -627,7 +695,7 @@ Trust boundaries: internet → Caddy → service; vault → service (semi-truste
 ### Perimeter (Caddy, outside the service)
 
 - Recommended for a public site: `caddy-ratelimit` + CrowdSec bouncer. Without them (`Caddyfile.minimal.example`) pages have no per-client limit and nobody is blocked by CrowdSec: accepted by the operator who chooses it. Rate limit: 1200 requests per minute per client IP; `/static/*` and `/assets/*` are not counted.
-- Blocked on the public domain: `/metrics`, `/reindex`.
+- Blocked on the public domain: `/metrics`, `/reindex`. The site has no `/_/` route (`404`), and PocketBase is not proxied by the site Caddyfile at all (see Accounts).
 - Request body limit for `/api/*`: 16 KB.
 - `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains`, no preload by default).
 - `Server` header removed.
@@ -639,13 +707,20 @@ Trust boundaries: internet → Caddy → service; vault → service (semi-truste
 | Endpoint | Method | Access | Protection |
 |---|---|---|---|
 | Pages, `/search`, `/tags/*`, `/rss.xml`, `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/posts/<slug>.md` | GET | public | `RATE_LIMIT_SEARCH` on `/search` |
-| `/api/altcha` | GET | public | `RATE_LIMIT_VOTE` |
-| `/api/vote` | POST | public | ALTCHA, vote cookie, `RATE_LIMIT_VOTE`, Origin check |
+| `/api/altcha` | GET | public | `RATE_LIMIT_VOTE`; challenges for anonymous votes (accounts off) and auth forms (accounts on) |
+| `/api/vote` | POST | public | accounts off: ALTCHA, `vid` cookie, `RATE_LIMIT_VOTE`, Origin check; accounts on: signed-in session only (`401` otherwise), `RATE_LIMIT_VOTE`, Origin check |
 | `/api/beacon` | POST | public | `RATE_LIMIT_BEACON`, Origin check, strict schema |
 | `/reindex` | POST | private network | Caddy block, `REINDEX_ALLOW`, `REINDEX_TOKEN` |
 | `/metrics` | GET | private network | Caddy block, `METRICS_ALLOW` |
 | `/healthz` | GET | public | constant body, no data |
 | `/prefs` | POST | public | same-origin `Origin` / `Sec-Fetch-Site`, form body ≤ 4 KB, enum check for `theme` (`system` / `light` / `dark`) / `accent` / `lang`, redirect only to a local path |
+| `/login`, `/login/2fa`, `/register`, `/forgot`, `/reset` | GET+POST | public | `RATE_LIMIT_AUTH`, same-origin `Origin` / `Sec-Fetch-Site`, form body ≤ 8 KiB, ALTCHA on `/login`, `/register`, `/forgot`, local `next` only; `404` when accounts off |
+| `/verify` | GET | public | single-use link token (15 min); `404` when accounts off |
+| `/login/2fa/resend` | POST | pending sign-in (`mfa` cookie) | `RATE_LIMIT_AUTH`, same-origin check, form body ≤ 8 KiB, resend throttled to 1 minute |
+| `/account` | GET | signed-in | guest → `/login?next=/account`; `noindex`, `Cache-Control: no-store` |
+| `/account/2fa/totp`, `/account/2fa/email` | GET | signed-in | guest → `/login?next=/account`; setup pending 10 minutes; second factor must be off |
+| `/logout`, `/account/name`, `/account/password`, `/account/logout-all`, `/account/delete`, `/account/2fa/totp/activate`, `/account/2fa/email/activate`, `/account/2fa/disable` | POST | signed-in | per-session CSRF token, same-origin check, form body ≤ 8 KiB, `RATE_LIMIT_AUTH`; current password on password change, deletion and 2FA disable; guest → `/login?next=/account` |
+| `/admin`, `/admin/` | GET | admin | guest → `/login?next=/admin`, non-admin `403`, admin placeholder; `404` when accounts off |
 | `/favicon.ico` | GET | public | built-in SVG mark, or `302` to the favicon from `home.md` / `/assets/logo.svg`; never `404` |
 | `/static/*` | GET | public | embedded CSS, JS and fonts, and `/static/theme/<hash>.css` built from validated colors (unknown hash → `404`); no directory listing |
 | `/assets/*` | GET | public | served by the service; only files referenced by a published post (cover, image `src`/`srcset`, links in rendered HTML), `home.md` logo keys or `DEFAULT_OG_IMAGE`; extension allowlist, sandbox CSP, `Cache-Control: public, max-age=300`, `os.Root`; other files → `404` |
@@ -654,11 +729,12 @@ Trust boundaries: internet → Caddy → service; vault → service (semi-truste
 | `/speculation-rules.json` | GET | public | static JSON with the prefetch rules that the `Speculation-Rules` header points to; unknown paths still `404` |
 | `/thumb/{s\|m\|h\|b\|l}/{path}` | GET | public | WebP copy of an `assets/` image from `DATA_DIR/thumbs`, made on demand; the same published-content allowlist as `/assets/*`, `assets/` only, image extensions only, 40 MP source cap, 2 encodes at once; failures `302` to the original, bad or unreferenced paths `404` |
 
-Other methods → `405`. Unknown paths → `404`.
+Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth route answers `405`; all auth routes answer `404` when accounts are off.
 
 ### Input validation
 
-- Body size: `http.MaxBytesReader`, 4 KB for `/api/*`.
+- Body size: `http.MaxBytesReader`, 4 KB for `/api/*`, 8 KiB for auth and account forms.
+- Auth forms: name 1–40 runes, email with a valid address, password 8–128 characters repeated; `next` is a local path starting with one slash (no backslash, scheme or second slash); codes are normalized before comparison.
 - JSON: `Content-Type: application/json` required, `DisallowUnknownFields`, one object only.
 - Slug must exist in the current index. Unknown slug → `404`, nothing stored. This also bounds metric labels.
 - Numbers are clamped: time on page 0–4 h; read depth only 0 / 25 / 50 / 75 / 100.
@@ -692,17 +768,18 @@ Other methods → `405`. Unknown paths → `404`.
 - No CORS headers.
 - `/api/*` requires `Content-Type: application/json` (a cross-site form cannot send it without a preflight) and same-origin `Origin` / `Sec-Fetch-Site`. A present `Origin` must match the scheme and host the request actually reached (`Host`, or `X-Forwarded-Host`/`X-Forwarded-Proto` only from `TRUSTED_PROXIES`), not `SITE_URL`. `Sec-Fetch-Site: same-origin` with a missing or `null` `Origin` is accepted; with neither header a same-origin `Referer` is required. Cross-site/same-site metadata, a foreign `Origin` and `Origin: null` without same-origin metadata are refused.
 - The `/prefs` form uses the same same-origin `Origin` / `Sec-Fetch-Site` check: a cross-site form must not change a visitor's theme, site color or language. Refused with `403` and a rendered error page.
+- Auth POST forms check the same-origin `Origin` / `Sec-Fetch-Site` and cap the body at 8 KiB. Signed-in forms (`/logout`, `/account/*`) also send the per-session CSRF token from the `sessions` row in a hidden `csrf` field; a mismatch is `403`. Login, register and forgot also require ALTCHA; reset and the second-factor forms are protected by the single-use token / `mfa` challenge cookie and the rate limit.
 
 ### Votes and visitor identity
 
-- Vote identity: anonymous random cookie `vid` (128 bit, `HttpOnly; Secure; SameSite=Lax; Max-Age=1 year`). No personal data in it.
-- One vote per `vid` per post. Clearing the cookie allows a new vote, but each vote costs an ALTCHA solution and hits `RATE_LIMIT_VOTE`.
-- Why not an IP hash: many readers share one IP (mobile CGNAT), and a daily hash would allow one vote per day.
-- View dedup: `HMAC-SHA256(daily_key, ip_prefix + user_agent)`, `daily_key = HMAC(VISITOR_SECRET, date)`. `ip_prefix`: the IPv4 address or the IPv6 `/64`. Today's hashes live in memory only; old daily keys are not stored, so days cannot be linked. Raw IPs are never stored or logged.
+- With accounts off: vote identity is an anonymous random cookie `vid` (128 bit, `HttpOnly; Secure; SameSite=Lax; Max-Age=1 year`). No personal data in it. One vote per `vid` per post. Clearing the cookie allows a new vote, but each vote costs an ALTCHA solution and hits `RATE_LIMIT_VOTE`. Why not an IP hash: many readers share one IP (mobile CGNAT), and a daily hash would allow one vote per day.
+- With accounts on: vote identity is the signed-in `user_id`; one like per user per post. No `vid` cookie is set and no ALTCHA is needed; a request without a session answers `401`.
+- View dedup: `HMAC-SHA256(daily_key, ip_prefix + user_agent)`, `daily_key = HMAC(VISITOR_SECRET, date)`. `ip_prefix`: the IPv4 address or the IPv6 `/64`. Today's hashes live in memory only; old daily keys are not stored, so days cannot be linked. Raw IPs are never stored or logged. Signed-in views are marked once per post ever in `user_views` instead (the id is stored, never an IP).
 
 ### ALTCHA
 
 - Library: `github.com/altcha-org/altcha-lib-go/v2` (v2 challenges). Invisible: the post script solves the challenge on click with its own small solver (`static/altcha.js`), no widget.
+- Uses: anonymous likes when accounts are off; `/register`, `/login` and `/forgot` when accounts are on. With accounts on, votes do not use ALTCHA (the session is required).
 - `ALTCHA_HMAC_KEY` ≥ 32 random bytes.
 - Challenge expiry `ALTCHA_EXPIRES` (default 5 min). Expired → reject.
 - Replay protection in the service: used challenges stay in memory until expiry; reuse → reject. The library does not track this. The map is capped at 100 000; when full, expired entries are dropped first and then the entries that expire soonest, so a flood of challenges cannot refuse every new solution.
@@ -712,7 +789,7 @@ Other methods → `405`. Unknown paths → `404`.
 
 - Key: client IP via `TRUSTED_PROXIES`; IPv6 grouped by `/64`.
 - Rate limiter in memory with a hard cap on tracked clients (oldest evicted), so a flood of IPs cannot exhaust RAM.
-- Limits: `RATE_LIMIT_VOTE`, `RATE_LIMIT_BEACON`, `RATE_LIMIT_SEARCH`, `RATE_LIMIT_REINDEX`, `RATE_LIMIT_DAV`. Over limit → `429` + `Retry-After`, WARN log.
+- Limits: `RATE_LIMIT_VOTE`, `RATE_LIMIT_BEACON`, `RATE_LIMIT_SEARCH`, `RATE_LIMIT_REINDEX`, `RATE_LIMIT_DAV`, `RATE_LIMIT_AUTH`. Over limit → `429` + `Retry-After`, WARN log.
 
 ### Private endpoints
 
@@ -742,7 +819,7 @@ Other methods → `405`. Unknown paths → `404`.
 
 - SQLite: parameterized queries only; WAL; `busy_timeout`.
 - Bounded growth: per-day aggregates, not raw events; search query table capped, with TTL.
-- `data/` is backed up by the host (outside the service).
+- `data/` is backed up by the host (outside the service); with accounts on this includes `data/pb` (PocketBase).
 
 ### Container
 
@@ -778,7 +855,7 @@ Other methods → `405`. Unknown paths → `404`.
 - Only in `.env`. `.env.example` has placeholders.
 - Startup check: required secrets present and long enough, else exit 1.
 - Never logged, never in error messages, never in the image.
-- README documents rotation: `REINDEX_TOKEN`, `ALTCHA_HMAC_KEY`, `VISITOR_SECRET`, `WEBDAV_PASSWORD`.
+- README documents rotation: `REINDEX_TOKEN`, `ALTCHA_HMAC_KEY`, `VISITOR_SECRET`, `WEBDAV_PASSWORD`, `AUTH_SECRET`, `SMTP_PASSWORD`, `POCKETBASE_SUPERUSER_PASSWORD`.
 
 ### Supply chain and CI
 
@@ -968,3 +1045,4 @@ Other methods → `405`. Unknown paths → `404`.
 - 2026-12-29 — The vault folder is the single content source: S3/Garage, the minio-go client, the syncer, the mirror, the mirror state file `.hyperhack.json`, `LOCAL_VAULT_DIR` and `POLL_INTERVAL` are removed. `VAULT_DIR` (`/vault`) is bind-mounted read-write; the fsnotify watcher covers the vault (all folders except `.`/`_` prefixed names, new folders watched as they appear), rescans after a 300 ms debounce, and a safety full scan runs every 10 minutes; `POST /reindex` forces an immediate scan. A file's version is size + mtime in nanoseconds, only changed files are re-parsed, an asset change re-parses all posts, and IndexNow pings only on new/changed/removed posts, not on the first load. The first scan must succeed (`vault unavailable`, exit 1); an empty vault serves an empty site; `/healthz` is `503` until the first scan finishes. All reads go through `os.Root`; `MAX_POST_BYTES`/`MAX_ASSET_BYTES` skip oversize files with WARN and `MAX_OBJECTS` bounds files read per scan. Sync metrics now describe vault scans (`hyperhack_sync_last_attempt_timestamp_seconds`, `hyperhack_sync_last_success_timestamp_seconds`, `hyperhack_sync_errors_total`, `hyperhack_sync_objects` = files in the vault) and `hyperhack_sync_fetch_failures_total` is removed.
 - 2026-12-29 — WebDAV at `/dav/` (`golang.org/x/net/webdav`, subtree) exposes the whole vault when the optional `WEBDAV_PASSWORD` (≥ 16 bytes, placeholder rejected) is set; unset answers `404`. Basic auth ignores the username and compares the password in constant time (`401` with `WWW-Authenticate: Basic realm="vault", charset="UTF-8"`). Access is jailed by `os.Root`, locks are in memory, every request is rate limited with `RATE_LIMIT_DAV` (default `600/1m`, `429` + `Retry-After`), request bodies are capped at `MAX_ASSET_BYTES` (`413`; an over-limit chunked upload also answers `413` and its partial file is removed) and DAV read/write deadlines rise to 10 minutes. WebDAV exposes the whole vault including `.obsidian` and `.trash`; the service still reads only posts and assets and does not clean `.trash`. DAV logs are debug only (method, path, error), never credentials.
 - 2026-12-29 — `/assets/*` and `/thumb/*` are served by the service and expose only files referenced by published posts (cover, image `src`/`srcset`, links in rendered HTML), `home.md` logo keys (including the `assets/logo.svg` fallback) and `DEFAULT_OG_IMAGE`; draft-only and unreferenced files answer `404`. Caddy no longer serves `/assets` (Caddyfile examples drop their `/assets/*` handlers, so assets go through `reverse_proxy`); the service sets the sandbox CSP and `Cache-Control: public, max-age=300`, enforces the extension allowlist and serves through `http.ServeContent` and `os.OpenRoot`.
+- 2026-12-29 — Accounts (optional): PocketBase (`ghcr.io/muchobien/pocketbase:0.44.0`, Compose profile `accounts`, data `./data/pb`) holds users; the service calls its API server-side only and provisions the `users` auth collection (`role` select `user`/`admin`, all record rules `null`, `authRule` empty). `POCKETBASE_URL` empty turns accounts off: all auth routes `404`, likes stay anonymous with ALTCHA; with accounts on only a signed-in user likes, one per user per post, and ALTCHA is used only on register/login/forgot. Sessions are random 256-bit cookies; only the HMAC-SHA256 with `AUTH_SECRET` is stored in SQLite `sessions`; sliding renewal, per-session CSRF token, 8 KiB form cap, same-origin check. Second factor: TOTP (±1 30 s step, 8 hashed single-use recovery codes) or a 6-digit email code (10 min, resend 1 min); 5 wrong codes drop the 10-minute challenge; setup pending 10 min; disable and delete need the current password. Mail goes over STARTTLS on any port except 465 (implicit TLS), `SMTP_TLS_NAME` sets the certificate/EHLO name, plain SMTP is refused. A minute sweeper deletes expired sessions/tokens/challenges, pending 2FA setup and unverified accounts whose 15-minute link expired; registering an existing unverified email replaces it. `/admin` is a placeholder (guest → `/login?next=/admin`, non-admin `403` message page, admin sees a page with a link back to `/account` only); an admin is a normal user with `role = admin` set in the PocketBase panel. The site has no `/_/` route and never proxies PocketBase; the panel is reached on its own hostname behind forward auth (e.g. Authelia, double login) or over an SSH tunnel to `127.0.0.1:8090`. Vote counters mean the current like count (new like +1, unlike −1); `votes` is keyed `(user_id, slug)`, older databases drop anonymous vote rows and keep like counters (`PRAGMA user_version = 2`); signed-in views count once per post ever in `user_views`, guests keep the daily hash; deleting an account removes its rows but leaves like and view counters. New SQLite tables: `users`, `sessions`, `user_tokens`, `user_2fa`, `mfa_challenges`, `user_views`; new packages `internal/auth`, `internal/mail`, `internal/pocketbase`; new files `auth.css` and `auth.js`. Auth pages are `noindex` and `no-store`; CSP unchanged.

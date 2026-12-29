@@ -4,7 +4,7 @@ Russian version: [README.ru.md](README.ru.md).
 
 A light, fast blog for one author. It replaces Ghost when Ghost is too heavy.
 
-You write posts in Obsidian or any Markdown editor. The blog reads them from a vault folder on disk and renders them. The whole service is one Go binary with SQLite. There is no admin panel and no database server.
+You write posts in Obsidian or any Markdown editor. The blog reads them from a vault folder on disk and renders them. The whole service is one Go binary with SQLite. There is no post editor; optional accounts add PocketBase for user sign-in (see [Accounts](#accounts)).
 
 - Posts are Markdown files with Obsidian properties (YAML frontmatter).
 - Optional built-in WebDAV at `/dav/`, so Obsidian can write to the vault folder.
@@ -12,7 +12,8 @@ You write posts in Obsidian or any Markdown editor. The blog reads them from a v
 - Light and dark themes. The UI is in English and Russian.
 - Search in English and Russian, with typo tolerance and search-as-you-type. `Ctrl K`, `Cmd K` or `/` open a palette on any page; `#tag` in a query filters by tag.
 - Tags, RSS, sitemap, Open Graph, JSON-LD, `llms.txt` and IndexNow.
-- Each post shows its reading time, view count and likes (a heart reaction). Likes are anonymous and need an ALTCHA proof of work.
+- Each post shows its reading time, view count and likes (a heart reaction). Likes are anonymous with an ALTCHA proof of work, or one per signed-in user when accounts are on.
+- Optional accounts: sign-in, registration, password reset, second factor and an account page. Auth forms need JavaScript for ALTCHA.
 - Private per-post metrics on `/metrics` (Prometheus format), with a Grafana dashboard.
 
 The design is in [SPEC.md](SPEC.md).
@@ -43,7 +44,7 @@ reader ──▶ Caddy ──▶ hyperhack :8080   (pages, /api/*, /assets/*, /t
 VictoriaMetrics ──scrape /metrics──▶ hyperhack ;  Grafana ──▶ VictoriaMetrics
 ```
 
-The vault folder is the source of truth. `./vault` holds the posts, `assets/` and `home.md`. The service reads it with a file watcher and writes the index, counters and thumbnails to `./data`. It serves `/assets/*` and `/thumb/*` itself instead of Caddy.
+The vault folder is the source of truth. `./vault` holds the posts, `assets/` and `home.md`. The service reads it with a file watcher and writes the index, counters and thumbnails to `./data`. It serves `/assets/*` and `/thumb/*` itself instead of Caddy. With accounts on it also talks to PocketBase (the `accounts` Compose profile), which keeps users in `./data/pb`.
 
 ### Requirements
 
@@ -51,6 +52,7 @@ The vault folder is the source of truth. `./vault` holds the posts, `assets/` an
 - A vault folder on disk, mounted at `/vault`. It holds the posts, `assets/` and `home.md`.
 - A reverse proxy for TLS. Caddy with the `caddy-ratelimit` and CrowdSec bouncer plugins is recommended for a public site. [Caddyfile.minimal.example](Caddyfile.minimal.example) runs on the stock `caddy` image. See [Caddy](#caddy).
 - Optional: VictoriaMetrics and Grafana for metrics.
+- Optional: PocketBase for accounts (the `pocketbase` service in the `accounts` Compose profile).
 
 ### Quick start
 
@@ -101,6 +103,38 @@ The service can serve the vault over WebDAV, so Obsidian can write to `./vault`.
 
 Every change lands in `./vault` and shows up on the site within about a second. Use HTTPS only: the password travels in the Basic auth header. Requests are rate limited (`RATE_LIMIT_DAV`), and one upload is capped at `MAX_ASSET_BYTES`. You can also edit `./vault` directly.
 
+## Accounts
+
+Accounts are optional and off by default: with `POCKETBASE_URL` unset or empty, the auth routes answer `404` and likes are anonymous with ALTCHA (like the demo). They add registration, sign-in, password reset, a second factor and an account page, plus the `/admin` placeholder for the `admin` role.
+
+1. Start PocketBase from the compose file (profile `accounts`):
+
+   ```sh
+   docker compose --profile accounts up -d
+   ```
+
+   The image is `ghcr.io/muchobien/pocketbase:0.44.0`; its data lives in `./data/pb`, owned by `10001:10001`:
+
+   ```sh
+   mkdir -p data/pb
+   sudo chown 10001:10001 data/pb
+   ```
+
+2. Set in `.env`:
+
+   - `POCKETBASE_URL=http://pocketbase:8090`
+   - `POCKETBASE_SUPERUSER_EMAIL`, `POCKETBASE_SUPERUSER_PASSWORD` — the PocketBase superuser. Compose also passes them to PocketBase as `PB_ADMIN_EMAIL` / `PB_ADMIN_PASSWORD`; the password must not contain `change-me`.
+   - `AUTH_SECRET` — at least 32 bytes, HMAC key for sessions, email links and codes.
+   - `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` — transactional mail. `SMTP_FROM` is one address, a display name is allowed.
+
+   Optional: `SMTP_PORT` (default `587`; `465` is implicit TLS, any other port requires STARTTLS), `SMTP_TLS_NAME` (certificate and EHLO name when the dial host differs from the public name), `SESSION_TTL_DAYS` (`7`), `SESSION_RENEW_DAYS` (`2`), `RATE_LIMIT_AUTH` (`30/15m`).
+
+3. Restart the service with `docker compose up -d`. On startup it provisions the `users` collection in PocketBase. The browser never talks to PocketBase; only the service calls its API.
+
+4. Make yourself admin: register and confirm your email in the browser, then set `role` to `admin` on your user in the PocketBase panel. The panel is not served under the site: the site has no `/_/` route and Caddy never proxies PocketBase (its panel calls `/api` at its own origin root, which would collide with the site API). Reach the panel on its own hostname behind Authelia or another forward-auth proxy (double login: Authelia, then the PocketBase superuser), or over SSH: `ssh -L 8090:127.0.0.1:8090 host` (Compose publishes PocketBase on `127.0.0.1:8090` only). The browser never reaches PocketBase through the blog domain.
+
+Mail is sent over STARTTLS (or TLS on port 465), never plain SMTP. Details of the flows, sessions, second factor and deletion are in [SPEC.md](SPEC.md) → Accounts.
+
 ## Configuration
 
 All settings come from environment variables in `.env`. [.env.example](.env.example) lists them all. The service checks every value at startup. If any value is invalid, it prints every problem and exits with code 1. Errors name the variable, never its value.
@@ -117,6 +151,19 @@ All settings come from environment variables in `.env`. [.env.example](.env.exam
 | `ALTCHA_HMAC_KEY` | required | Signs ALTCHA challenges. At least 32 bytes. |
 | `VISITOR_SECRET` | required | Key for the daily visitor hash. At least 32 bytes. |
 | `WEBDAV_PASSWORD` | empty | Password for WebDAV at `/dav/`, any username. Empty turns it off; at least 16 characters. |
+| `POCKETBASE_URL` | empty | Enables accounts: PocketBase URL, e.g. `http://pocketbase:8090`. Empty turns accounts off. When set, the variables below marked required with accounts are required. |
+| `POCKETBASE_SUPERUSER_EMAIL` | required with accounts | PocketBase superuser email. Compose passes it to PocketBase as `PB_ADMIN_EMAIL`. |
+| `POCKETBASE_SUPERUSER_PASSWORD` | required with accounts | PocketBase superuser password; must not contain `change-me`. Compose passes it as `PB_ADMIN_PASSWORD`. |
+| `AUTH_SECRET` | required with accounts | HMAC key for session tokens, email links and codes. At least 32 bytes. |
+| `SESSION_TTL_DAYS` | `7` | Session lifetime in days, 1 to 365. |
+| `SESSION_RENEW_DAYS` | `2` | Extend a session when less than this many days remain. 1 to 364 and smaller than `SESSION_TTL_DAYS`. |
+| `SMTP_HOST` | required with accounts | SMTP server host. |
+| `SMTP_PORT` | `587` | SMTP port, 1 to 65535. `465` is implicit TLS; any other port requires STARTTLS. |
+| `SMTP_TLS_NAME` | empty | Certificate and EHLO name when the dial host differs from the public name; empty uses `SMTP_HOST`. |
+| `SMTP_USER` | required with accounts | SMTP username. |
+| `SMTP_PASSWORD` | required with accounts | SMTP password; must not contain `change-me`. |
+| `SMTP_FROM` | required with accounts | One From address, display name allowed, e.g. `Example Blog <no-reply@example.com>`. |
+| `RATE_LIMIT_AUTH` | `30/15m` | Per client, sign-in, registration, password reset and account forms. |
 | `ALTCHA_EXPIRES` | `5m` | Challenge lifetime, 10s to 1h. |
 | `ALTCHA_MAX_NUMBER` | `100000` | Challenge difficulty, 1 000 to 10 000 000. |
 | `READING_WPM` | `200` | Words per minute for the reading time, 50 to 1000. |
@@ -372,6 +419,10 @@ example.com {
 		respond 404
 	}
 
+	# PocketBase (accounts) is not proxied here: its panel calls /api at its own
+	# origin root, which would collide with the site API. Reach the panel on its own
+	# hostname behind forward auth, or over SSH: ssh -L 8090:127.0.0.1:8090 host.
+
 	handle {
 		request_body /api/* {
 			max_size 16KB
@@ -384,6 +435,7 @@ example.com {
 - `CROWDSEC_API_URL` and `CROWDSEC_API_KEY` are read from Caddy's environment when the config loads. The CrowdSec LAPI also defaults to port `8080`, so move one of them if both run on the host.
 - The service sets its own CSP and security headers. Caddy adds only HSTS and removes `Server`.
 - The site-wide limit is 1200 requests per minute per client IP. It counts pages and API calls; `/static/*` and `/assets/*` are not counted, so images and fonts never use it up.
+- The site has no `/_/` route (`404`), and the Caddy examples never proxy PocketBase: its panel calls `/api` at its own origin root, which would collide with the site API and expose PocketBase's API to the browser. Run the panel on its own hostname behind forward auth (for example Authelia; double login: Authelia, then the PocketBase superuser) or reach it over SSH: `ssh -L 8090:127.0.0.1:8090 host`.
 - Without the plugins, use [Caddyfile.minimal.example](Caddyfile.minimal.example) on the stock `caddy` image. The service still rate-limits `/search` and its write endpoints, but pages have no per-client limit and CrowdSec blocks nobody.
 
 ### TRUSTED_PROXIES
@@ -455,18 +507,18 @@ The `Post` variable filters the post panels.
 
 The `hyperhack_sync_*` metrics describe vault scans: the start of the last scan, the end of the last successful one, failed scans and the number of files in the vault.
 
-The post counters are stored in SQLite and survive restarts. The search and HTTP counters are in memory and restart from zero. `increase()` and `rate()` handle both. Average time on page is `read_seconds / read_views`.
+The post counters are stored in SQLite and survive restarts. The search and HTTP counters are in memory and restart from zero. `increase()` and `rate()` handle both. Average time on page is `read_seconds / read_views`. The `vote="like"` counter and `hyperhack_post_likes` are the current like count: a new like adds one and removing a like takes one off.
 
-Views and read depth count once per visitor per post per day. A visitor is a daily HMAC of the IP (IPv6 `/64`) and the user agent. It lives in memory only, and raw IPs are never stored or logged. Readers without JS are not counted.
+Views and read depth count once per visitor per post per day. A visitor is a daily HMAC of the IP (IPv6 `/64`) and the user agent. It lives in memory only, and raw IPs are never stored or logged. Signed-in readers are counted once per post ever instead; readers without JS are not counted.
 
 ## Logs
 
-JSON to stdout, one record per line, with `time`, `level`, `msg` and `component` (`main`, `sync`, `http`, `render`, `votes`, `metrics`, `store`). `LOG_LEVEL=debug` adds sync details and every HTTP request. Secrets, raw IPs and visitor hashes are never logged.
+JSON to stdout, one record per line, with `time`, `level`, `msg` and `component` (`main`, `sync`, `http`, `render`, `votes`, `metrics`, `store`, `auth`). `LOG_LEVEL=debug` adds sync details and every HTTP request. Secrets, raw IPs, visitor hashes, session cookies, email links and sign-in codes are never logged.
 
 ## Backups
 
 - `vault/` is the content: posts, `assets/` and `home.md`. Back it up; it is your Obsidian vault, or keep it in git.
-- `data/` holds the SQLite counters (views, votes, search stats) and the thumbnail cache. Back up the database. For a consistent copy, stop the container or copy `hyperhack.db` together with `hyperhack.db-wal` and `hyperhack.db-shm`.
+- `data/` holds the SQLite counters (views, votes, search stats) and the thumbnail cache; with accounts on it also holds PocketBase's data in `data/pb`. Back up the database, and `data/pb` too when accounts are enabled. For a consistent SQLite copy, stop the container or copy `hyperhack.db` together with `hyperhack.db-wal` and `hyperhack.db-shm`.
 
 ## Rotating secrets
 
@@ -476,6 +528,9 @@ Change the value in `.env`, then `docker compose up -d` to restart.
 - `ALTCHA_HMAC_KEY`: challenges issued before the restart fail, and readers click again. Votes are kept.
 - `VISITOR_SECRET`: only affects view dedup, which is in memory and resets on restart anyway. A reader counted earlier that day can be counted once more.
 - `WEBDAV_PASSWORD`: change it in `.env`, restart and update the password in the Obsidian plugin.
+- `AUTH_SECRET`: signs session cookies, email links and codes (accounts on). A change signs out every user and makes outstanding links and codes invalid.
+- `SMTP_PASSWORD`: change it in `.env` and restart.
+- `POCKETBASE_SUPERUSER_PASSWORD`: change it in the PocketBase panel and in `.env` (Compose passes it as `PB_ADMIN_PASSWORD`), then restart both services.
 
 Vote cookies (`vid`) are random and do not depend on any secret.
 
@@ -494,7 +549,7 @@ Versions are listed under [tags](https://github.com/Mimic890/hyperhack/tags). Re
    docker compose ps        # wait for "healthy"
    ```
 
-To roll back, set the old tag and run `docker compose up -d`. If the old version does not start, restore `data/` from the backup.
+To roll back, set the old tag and run `docker compose up -d`. If the old version does not start, restore `data/` from the backup. Upgrading from a version before accounts keeps the like counters but drops the old anonymous vote rows; with accounts on, also keep `data/pb` when moving or restoring.
 
 ## Development
 

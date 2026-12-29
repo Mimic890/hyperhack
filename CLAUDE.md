@@ -36,6 +36,7 @@
   - `toc.css` — contents tree, desktop rail and phone sheet.
   - `prose.css` — Markdown prose, callouts, code blocks, math, diagrams.
   - `widgets.css` — like button, post cards, popular block, error page.
+  - `auth.css` — sign-in, account and second factor pages, and the login window.
   - `mobile.css` — narrow-screen overrides (`@media (max-width: …)`).
   - `interactions.css` — desktop-only layout and hover/press feedback.
   - `specular.css` — SpecularButton canvas/clips and the `/* Interactions: … */` transition block.
