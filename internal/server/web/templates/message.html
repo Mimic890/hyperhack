@@ -1,0 +1,8 @@
+{{define "title"}}{{t .Title}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="notice">
+  <h1>{{t .Title}}</h1>
+  <p>{{t .Text "email" .Acc.Email}}</p>
+  <p><a class="specular-button" href="/">{{template "speclight"}}{{t "back_home"}}</a></p>
+</section>
+{{end}}

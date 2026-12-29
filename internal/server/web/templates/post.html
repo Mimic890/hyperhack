@@ -36,9 +36,20 @@
         <span class="depth d75" data-depth="75" aria-hidden="true"></span>
         <span class="depth d100" data-depth="100" aria-hidden="true"></span>
       </div>
-      <footer class="votes" lang="{{$d.Lang}}" data-error="{{t "vote_error"}}" data-link-copied="{{t "link_copied"}}">
+      <footer class="votes" lang="{{$d.Lang}}" data-error="{{t "vote_error"}}" data-link-copied="{{t "link_copied"}}"{{if $d.Accounts}} data-auth="{{if $d.User}}1{{end}}"{{end}}>
         <span class="votes-question">{{t "helpful"}}</span>
+        {{- if $d.Accounts}}
+        {{- if $d.User}}
         <button type="button" class="vote like specular-button" data-vote="like" aria-pressed="{{eq $d.MyVote 1}}" data-label="{{t "like"}}" aria-label="{{t "like"}}, {{$d.Votes.Likes}}" title="{{t "like"}}" disabled>{{template "speclight"}}<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">{{template "heartpath"}}</svg><span class="n">{{$d.Votes.Likes}}</span></button>
+        {{- else}}
+        <form class="vote-login" method="get" action="/login">
+          <input type="hidden" name="next" value="/posts/{{.Slug}}">
+          <button type="submit" class="vote like specular-button" aria-label="{{t "like"}}, {{$d.Votes.Likes}}" title="{{t "like_sign_in"}}">{{template "speclight"}}<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">{{template "heartpath"}}</svg><span class="n">{{$d.Votes.Likes}}</span></button>
+        </form>
+        {{- end}}
+        {{- else}}
+        <button type="button" class="vote like specular-button" data-vote="like" aria-pressed="{{eq $d.MyVote 1}}" data-label="{{t "like"}}" aria-label="{{t "like"}}, {{$d.Votes.Likes}}" title="{{t "like"}}" disabled>{{template "speclight"}}<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">{{template "heartpath"}}</svg><span class="n">{{$d.Votes.Likes}}</span></button>
+        {{- end}}
         <span class="meta vote-status" role="status"></span>
         <button type="button" class="vote share specular-button" aria-label="{{t "share"}}" title="{{t "share"}}" hidden>{{template "speclight"}}<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.6M8.2 13.2l7.6 4.6"/></g></svg></button>
         <span class="sr share-status" role="status"></span>
@@ -63,6 +74,24 @@
       <button type="button" class="toc-sheet-close specular-button" aria-label="{{t "close"}}" title="{{t "close"}}">{{template "speclight"}}<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
     <nav class="toc toc-sheet-nav" aria-label="{{t "contents"}}">{{template "toc" (tocTree .)}}</nav>
+  </dialog>
+  {{- end}}
+  {{- if and $d.Accounts (not $d.User)}}
+  <dialog class="login-modal" id="login-modal" closedby="any" lang="{{$d.Lang}}" aria-label="{{t "sign_in"}}">
+    <form class="auth-form" method="post" action="/login" data-altcha data-altcha-error="{{t "err_altcha"}}">
+      <h2>{{t "sign_in"}}</h2>
+      <input type="hidden" name="next" value="/posts/{{.Slug}}">
+      <input type="hidden" name="altcha" value="">
+      <label class="field"><span>{{t "email"}}</span><input type="email" name="email" required maxlength="254" autocomplete="username" inputmode="email"></label>
+      <label class="field"><span>{{t "password"}}</span><input type="password" name="password" required maxlength="128" autocomplete="current-password"></label>
+      <label class="check"><input type="checkbox" name="remember" value="1"><span>{{t "remember_me"}}</span></label>
+      <p class="auth-links"><a href="/forgot">{{t "forgot_password"}}</a> · <a href="/register">{{t "register"}}</a></p>
+      <p class="account-actions">
+        <button class="specular-button" type="submit">{{template "speclight"}}{{t "sign_in"}}</button>
+        <button class="specular-button" type="button" commandfor="login-modal" command="close">{{template "speclight"}}{{t "close"}}</button>
+      </p>
+      <p class="auth-status" role="status"></p>
+    </form>
   </dialog>
   {{- end}}
 </article>

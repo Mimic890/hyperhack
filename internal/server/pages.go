@@ -22,6 +22,7 @@ import (
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/alecthomas/chroma/v2/styles"
 
+	"github.com/Mimic890/hyperhack/internal/auth"
 	"github.com/Mimic890/hyperhack/internal/config"
 	"github.com/Mimic890/hyperhack/internal/content"
 	"github.com/Mimic890/hyperhack/internal/ratelimit"
@@ -84,6 +85,12 @@ type pageData struct {
 	Votes  store.Votes
 	MyVote int // store.Like or store.None
 
+	// Accounts are filled when accounts are enabled in the config.
+	User     *store.User // signed-in user, nil for guests
+	CSRF     string      // hidden token of the signed-in forms
+	Accounts bool
+	Acc      accountData
+
 	Tag   string // tag page
 	Query string
 	Hits  []content.Hit
@@ -129,6 +136,7 @@ type pages struct {
 	index     func() *content.Index
 	store     *store.Store
 	syncStats func() vault.Stats
+	auth      *auth.Service                            // nil: accounts are off
 	tmpl      map[string]map[string]*template.Template // lang → page → template
 	css       []byte
 	cssV      string
@@ -150,7 +158,7 @@ type script struct {
 	url  string // versioned
 }
 
-type limits struct{ vote, beacon, search, reindex, dav *ratelimit.Limiter }
+type limits struct{ vote, beacon, search, reindex, dav, auth *ratelimit.Limiter }
 
 // newPages builds the handlers. log is the base logger; components are added here.
 func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
@@ -169,12 +177,13 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 
 	p := &pages{
 		log: log.With("component", "http"), vlog: log.With("component", "votes"), mlog: log.With("component", "metrics"),
-		cfg: cfg, index: d.Index, store: d.Store, syncStats: d.SyncStats,
+		cfg: cfg, index: d.Index, store: d.Store, syncStats: d.SyncStats, auth: d.Auth,
 		tmpl: map[string]map[string]*template.Template{},
 		lim: limits{
 			vote: ratelimit.New(cfg.RateVote.N, cfg.RateVote.Per), beacon: ratelimit.New(cfg.RateBeacon.N, cfg.RateBeacon.Per),
 			search: ratelimit.New(cfg.RateSearch.N, cfg.RateSearch.Per), reindex: ratelimit.New(cfg.RateReindex.N, cfg.RateReindex.Per),
-			dav: ratelimit.New(cfg.RateDav.N, cfg.RateDav.Per),
+			dav:  ratelimit.New(cfg.RateDav.N, cfg.RateDav.Per),
+			auth: ratelimit.New(cfg.RateAuth.N, cfg.RateAuth.Per),
 		},
 		altcha:  newAltchaGuard(cfg.AltchaHMACKey, cfg.AltchaMaxNumber, cfg.AltchaExpires),
 		metrics: newRegistry(),
@@ -186,7 +195,11 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	})
 	for _, l := range langs {
 		p.tmpl[l] = map[string]*template.Template{}
-		for _, name := range []string{"home", "post", "error", "search", "tag"} {
+		names := []string{"home", "post", "error", "search", "tag"}
+		if p.auth != nil {
+			names = append(names, "login", "twofa", "register", "forgot", "reset", "account", "admin", "totp", "email2fa", "recovery", "message")
+		}
+		for _, name := range names {
 			t := template.Must(template.New("").Funcs(funcs(msgs[l], cfg.ReadingWPM, p.thumbs.URL)).
 				ParseFS(webFS, "web/templates/layout.html", "web/templates/"+name+".html"))
 			p.tmpl[l][name] = t
@@ -200,7 +213,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	p.css = minifyCSS(append(css, chromaCSS()...))
 	p.cssV = versioned("/static/style.css", p.css)
 	p.scripts = map[string]script{}
-	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "theme.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "glow.js", "prefetch.js", "pele.js", "diagram.js", "footfx.js", "errorfx.js", "specular.js"} {
+	for _, name := range []string{"search.js", "altcha.js", "auth.js", "post.js", "transition.js", "nav.js", "theme.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "glow.js", "prefetch.js", "pele.js", "diagram.js", "footfx.js", "errorfx.js", "specular.js"} {
 		b, err := webFS.ReadFile("web/static/" + name)
 		if err != nil {
 			panic(err)
@@ -509,6 +522,14 @@ func (p *pages) data(r *http.Request) pageData {
 		d.Accent = c.Value
 	}
 	d.DocLang = d.Lang
+	if p.auth != nil {
+		d.Accounts = true
+		d.JS = append(d.JS, p.scripts["auth.js"].url)
+		if a, ok := p.authOf(r); ok {
+			u := a.User
+			d.User, d.CSRF = &u, a.CSRF
+		}
+	}
 	if ix := p.index(); ix != nil {
 		d.Site.Logo, d.Favicon = p.siteLogo(ix.Logo)
 		if ix.Links != (content.Links{}) {
@@ -781,8 +802,12 @@ func (p *pages) post(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	d.Views, _ = p.store.Views(ctx, post.Slug) // errors are logged by store; the page still renders
 	d.Votes, _ = p.store.PostVotes(ctx, post.Slug)
-	if vid := readVID(r); vid != "" {
-		d.MyVote, _ = p.store.VoteOf(ctx, vidHash(vid), post.Slug)
+	if p.auth != nil {
+		if a, ok := p.authOf(r); ok {
+			d.MyVote, _ = p.store.VoteOf(ctx, a.User.ID, post.Slug)
+		}
+	} else if vid := readVID(r); vid != "" {
+		d.MyVote, _ = p.store.VoteOf(ctx, hex.EncodeToString(vidHash(vid)), post.Slug)
 	}
 	p.render(w, http.StatusOK, "post", d)
 }

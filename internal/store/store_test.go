@@ -51,25 +51,38 @@ func TestStore(t *testing.T) {
 		t.Errorf("totals = %v", tot)
 	}
 
-	vid1, vid2 := []byte("v1"), []byte("v2")
-	if prev, _ := s.SetVote(ctx, vid1, "a", Like); prev != None {
-		t.Errorf("prev = %d", prev)
+	vid1, vid2 := "u1", "u2"
+	if prev, likes, _ := s.SetVote(ctx, vid1, "a", Like); prev != None || likes != 1 {
+		t.Errorf("vote u1: prev %d likes %d", prev, likes)
 	}
-	if prev, _ := s.SetVote(ctx, vid2, "a", Like); prev != None {
-		t.Errorf("prev = %d", prev)
+	if prev, likes, _ := s.SetVote(ctx, vid2, "a", Like); prev != None || likes != 2 {
+		t.Errorf("vote u2: prev %d likes %d", prev, likes)
+	}
+	if prev, likes, _ := s.SetVote(ctx, vid1, "a", Like); prev != Like || likes != 2 {
+		t.Errorf("repeat like: prev %d likes %d", prev, likes)
 	}
 	if v, _ := s.PostVotes(ctx, "a"); v != (Votes{Likes: 2}) {
 		t.Errorf("votes = %+v", v)
 	}
-	_, _ = s.SetVote(ctx, vid1, "a", None)
+	if _, likes, _ := s.SetVote(ctx, vid1, "a", None); likes != 1 {
+		t.Errorf("likes after none = %d", likes)
+	}
 	if v, _ := s.VoteOf(ctx, vid1, "a"); v != None {
 		t.Errorf("vote after none = %d", v)
 	}
 	if m, _ := s.VoteCounts(ctx); m["a"] != (Votes{Likes: 1}) {
 		t.Errorf("vote counts = %v", m)
 	}
+	// A counter from before accounts stays and grows with new likes.
+	must(s.Add(ctx, "2026-11-04", Inc{"c", VoteCast, "like", 5}))
+	if _, likes, _ := s.SetVote(ctx, vid1, "c", Like); likes != 6 {
+		t.Errorf("old counter + like = %d", likes)
+	}
+	if _, likes, _ := s.SetVote(ctx, vid1, "c", None); likes != 5 {
+		t.Errorf("old counter - unlike = %d", likes)
+	}
 	for _, bad := range []int{-1, 7} {
-		if _, err := s.SetVote(ctx, vid1, "a", bad); err == nil {
+		if _, _, err := s.SetVote(ctx, vid1, "a", bad); err == nil {
 			t.Errorf("vote %d accepted", bad)
 		}
 	}

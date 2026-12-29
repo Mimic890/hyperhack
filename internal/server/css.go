@@ -20,6 +20,7 @@ var cssSources = []string{
 	"toc.css",
 	"prose.css",
 	"widgets.css",
+	"auth.css",
 	"mobile.css",
 	"interactions.css",
 	"specular.css",

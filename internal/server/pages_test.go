@@ -258,7 +258,7 @@ func TestHomeBlocks(t *testing.T) {
 		day := store.Day(time.Now())
 		_ = s.d.Store.Add(context.Background(), day, store.Inc{Slug: "pa", Metric: store.View, N: 7}, store.Inc{Slug: "pb", Metric: store.View, N: 2}, store.Inc{Slug: "gone", Metric: store.View, N: 99})
 		for i, v := range []int{1, 1} {
-			_, _ = s.d.Store.SetVote(context.Background(), []byte{byte(i)}, "pa", v)
+			_, _, _ = s.d.Store.SetVote(context.Background(), string(rune('a'+i)), "pa", v)
 		}
 		body := s.get("/").Body.String()
 		inOrder(t, body, `<section class="popular"`, `<li><a href="/posts/pa">PA</a><p class="meta">`,

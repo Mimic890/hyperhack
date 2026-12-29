@@ -12,8 +12,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Mimic890/hyperhack/internal/auth"
 	"github.com/Mimic890/hyperhack/internal/config"
 	"github.com/Mimic890/hyperhack/internal/content"
+	"github.com/Mimic890/hyperhack/internal/mail"
+	"github.com/Mimic890/hyperhack/internal/pocketbase"
 	"github.com/Mimic890/hyperhack/internal/server"
 	"github.com/Mimic890/hyperhack/internal/store"
 	"github.com/Mimic890/hyperhack/internal/vault"
@@ -57,11 +60,22 @@ func run() int {
 	render.ImageSize = v.ImageSize
 	render.Thumb = func(key, size string) string { return server.ThumbURL(cfg.VaultDir, key, size) }
 
+	var authSvc *auth.Service
+	if cfg.AccountsEnabled() {
+		authSvc = auth.New(st, pocketbase.New(cfg.PocketBaseURL, cfg.PocketBaseSUEmail, cfg.PocketBaseSUPass), mail.New(mail.Config{
+			Host: cfg.SMTPHost, Port: cfg.SMTPPort, TLSName: cfg.SMTPTLSName,
+			User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.SMTPFrom,
+		}), auth.Options{
+			SiteURL: cfg.SiteURL, Secret: []byte(cfg.AuthSecret),
+			TTL: cfg.SessionTTL, Renew: cfg.SessionRenew, Log: log,
+		})
+	}
+
 	var ready atomic.Bool
 	httpLog := log.With("component", "http")
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           server.New(log, cfg, server.Deps{Ready: &ready, Sync: v.Sync, Index: v.Index, Store: st, SyncStats: v.Stats}),
+		Handler:           server.New(log, cfg, server.Deps{Ready: &ready, Sync: v.Sync, Index: v.Index, Store: st, SyncStats: v.Stats, Auth: authSvc}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -80,6 +94,9 @@ func run() int {
 	vaultErr := make(chan error, 1)
 	go func() { vaultErr <- v.Run(vaultCtx, &ready) }()
 	go prune(vaultCtx, st, cfg.PopularDays)
+	if authSvc != nil {
+		go runAuth(ctx, authSvc, mainLog)
+	}
 
 	code := 0
 	select {
@@ -106,6 +123,27 @@ func run() int {
 		return 1
 	}
 	return code
+}
+
+// auth prepares PocketBase (the users collection and rules) and runs the sweeper
+// that drops expired sessions, links and unconfirmed accounts.
+func runAuth(ctx context.Context, svc *auth.Service, log *slog.Logger) {
+	for {
+		if err := svc.Bootstrap(ctx); err == nil {
+			log.Info("pocketbase ready")
+			break
+		} else if ctx.Err() != nil {
+			return
+		} else {
+			log.Warn("pocketbase bootstrap failed, retrying", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(15 * time.Second):
+		}
+	}
+	svc.Run(ctx)
 }
 
 // Search query TTL and cap (SPEC → Data: bounded growth).

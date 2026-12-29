@@ -43,12 +43,38 @@ CREATE TABLE IF NOT EXISTS daily_views (
 	day TEXT NOT NULL, slug TEXT NOT NULL, n INTEGER NOT NULL,
 	PRIMARY KEY (day, slug)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS votes (
-	vid BLOB NOT NULL, slug TEXT NOT NULL, vote INTEGER NOT NULL CHECK (vote = 1),
-	PRIMARY KEY (vid, slug)) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS votes_slug ON votes (slug, vote);
+	user_id TEXT NOT NULL, slug TEXT NOT NULL,
+	PRIMARY KEY (user_id, slug)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS votes_slug ON votes (slug);
 CREATE TABLE IF NOT EXISTS searches (
 	query TEXT PRIMARY KEY, n INTEGER NOT NULL, zero INTEGER NOT NULL, day TEXT NOT NULL) WITHOUT ROWID;
-PRAGMA user_version = 1;
+CREATE TABLE IF NOT EXISTS users (
+	id TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT NOT NULL, role TEXT NOT NULL, created INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS sessions (
+	token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, csrf TEXT NOT NULL,
+	created INTEGER NOT NULL, expires INTEGER NOT NULL, remember INTEGER NOT NULL) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id);
+CREATE TABLE IF NOT EXISTS user_tokens (
+	token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, expires INTEGER NOT NULL) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS user_tokens_kind ON user_tokens (kind, expires);
+CREATE INDEX IF NOT EXISTS user_tokens_user ON user_tokens (user_id);
+CREATE TABLE IF NOT EXISTS user_2fa (
+	user_id TEXT PRIMARY KEY,
+	method TEXT NOT NULL DEFAULT '',
+	totp_secret TEXT NOT NULL DEFAULT '',
+	recovery TEXT NOT NULL DEFAULT '[]',
+	pending_secret TEXT NOT NULL DEFAULT '',
+	pending_hash TEXT NOT NULL DEFAULT '',
+	pending_expires INTEGER NOT NULL DEFAULT 0,
+	pending_sent INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS mfa_challenges (
+	token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, method TEXT NOT NULL,
+	code_hash TEXT NOT NULL DEFAULT '', code_sent INTEGER NOT NULL DEFAULT 0,
+	attempts INTEGER NOT NULL DEFAULT 0, remember INTEGER NOT NULL,
+	next TEXT NOT NULL DEFAULT '', expires INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS user_views (
+	user_id TEXT NOT NULL, slug TEXT NOT NULL, PRIMARY KEY (user_id, slug)) WITHOUT ROWID;
+PRAGMA user_version = 2;
 `
 
 // Store is safe for concurrent use.
@@ -75,20 +101,48 @@ func Open(dir string, log *slog.Logger) (*Store, error) {
 	db.SetMaxOpenConns(1) // one writer; reads are small
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	// Votes were anonymous (vid) before accounts: the rows are dropped (counters stay),
+	// so the table must go before the schema recreates it for user ids.
+	if err := migrateVotes(ctx, db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate votes: %w", err)
+	}
 	if _, err := db.ExecContext(ctx, schema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
-	// Older databases allowed dislikes; drop them and their historical labels.
-	if _, err := db.ExecContext(ctx, `DELETE FROM votes WHERE vote <> 1`); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("clean votes: %w", err)
-	}
+	// Older databases kept dislike counters; only "like" remains.
 	if _, err := db.ExecContext(ctx, `DELETE FROM counters WHERE metric = ? AND label <> 'like'`, VoteCast); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("clean vote counters: %w", err)
 	}
 	return &Store{db: db, log: log.With("component", "store")}, nil
+}
+
+// migrateVotes drops the anonymous votes table from older databases. Like counters stay.
+func migrateVotes(ctx context.Context, db *sql.DB) error {
+	rows, err := db.QueryContext(ctx, `SELECT name FROM pragma_table_info('votes')`)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	anonymous := false
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return err
+		}
+		if name == "vid" {
+			anonymous = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if anonymous {
+		_, err = db.ExecContext(ctx, `DROP TABLE votes`)
+	}
+	return err
 }
 
 // Close closes the database.
@@ -189,32 +243,62 @@ const (
 	Like = 1
 )
 
-// SetVote stores the vote of vid (a hash of the vote cookie) and returns the previous one.
-func (s *Store) SetVote(ctx context.Context, vid []byte, slug string, vote int) (prev int, err error) {
+// SetVote stores the like of userID on slug and keeps the like counter in step:
+// a new like adds one, removing a like takes one off. It returns the previous vote
+// and the current like count. The counters keep likes of deleted accounts.
+func (s *Store) SetVote(ctx context.Context, userID, slug string, vote int) (prev int, likes int64, err error) {
+	if vote != None && vote != Like {
+		return None, 0, s.fail("set vote", errors.New("bad vote value"))
+	}
 	err = s.tx(ctx, func(tx *sql.Tx) error {
-		err := tx.QueryRowContext(ctx, `SELECT vote FROM votes WHERE vid = ? AND slug = ?`, vid, slug).Scan(&prev)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		var one int
+		err := tx.QueryRowContext(ctx, `SELECT 1 FROM votes WHERE user_id = ? AND slug = ?`, userID, slug).Scan(&one)
+		if err == nil {
+			prev = Like
+		} else if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		if vote == None {
-			_, err = tx.ExecContext(ctx, `DELETE FROM votes WHERE vid = ? AND slug = ?`, vid, slug)
-		} else {
-			_, err = tx.ExecContext(ctx, `INSERT INTO votes (vid, slug, vote) VALUES (?, ?, ?)
-				ON CONFLICT (vid, slug) DO UPDATE SET vote = excluded.vote`, vid, slug, vote)
+		switch {
+		case vote == None:
+			if prev == Like {
+				if _, err := tx.ExecContext(ctx, `DELETE FROM votes WHERE user_id = ? AND slug = ?`, userID, slug); err != nil {
+					return err
+				}
+				if err := addCounter(ctx, tx, slug, VoteCast, "like", -1); err != nil {
+					return err
+				}
+			}
+		case prev == None:
+			if _, err := tx.ExecContext(ctx, `INSERT INTO votes (user_id, slug) VALUES (?, ?)`, userID, slug); err != nil {
+				return err
+			}
+			if err := addCounter(ctx, tx, slug, VoteCast, "like", 1); err != nil {
+				return err
+			}
 		}
-		return err
+		return tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(n), 0) FROM counters WHERE slug = ? AND metric = ? AND label = 'like'`, slug, VoteCast).Scan(&likes)
 	})
-	return prev, s.fail("set vote", err)
+	return prev, likes, s.fail("set vote", err)
 }
 
-// VoteOf returns the vote of vid on slug, or None.
-func (s *Store) VoteOf(ctx context.Context, vid []byte, slug string) (int, error) {
-	var v int
-	err := s.db.QueryRowContext(ctx, `SELECT vote FROM votes WHERE vid = ? AND slug = ?`, vid, slug).Scan(&v)
+// addCounter changes one counter by delta; the value never goes below zero.
+func addCounter(ctx context.Context, tx *sql.Tx, slug, metric, label string, delta int64) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO counters (slug, metric, label, n) VALUES (?, ?, ?, MAX(?, 0))
+		ON CONFLICT (slug, metric, label) DO UPDATE SET n = MAX(n + ?, 0)`, slug, metric, label, delta, delta)
+	return err
+}
+
+// VoteOf returns the like of userID on slug, or None.
+func (s *Store) VoteOf(ctx context.Context, userID, slug string) (int, error) {
+	var one int
+	err := s.db.QueryRowContext(ctx, `SELECT 1 FROM votes WHERE user_id = ? AND slug = ?`, userID, slug).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return None, nil
 	}
-	return v, s.fail("read vote", err)
+	if err != nil {
+		return None, s.fail("read vote", err)
+	}
+	return Like, nil
 }
 
 // Votes is the like count of one post.
@@ -222,7 +306,7 @@ type Votes struct{ Likes int64 }
 
 // VoteCounts returns the current like counts for every liked post.
 func (s *Store) VoteCounts(ctx context.Context) (map[string]Votes, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT slug, COUNT(*) FROM votes WHERE vote = 1 GROUP BY slug`)
+	rows, err := s.db.QueryContext(ctx, `SELECT slug, SUM(n) FROM counters WHERE metric = ? AND label = 'like' AND n > 0 GROUP BY slug`, VoteCast)
 	if err != nil {
 		return nil, s.fail("read votes", err)
 	}
@@ -242,7 +326,7 @@ func (s *Store) VoteCounts(ctx context.Context) (map[string]Votes, error) {
 // PostVotes returns the like count for one post.
 func (s *Store) PostVotes(ctx context.Context, slug string) (Votes, error) {
 	var v Votes
-	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(vote = 1), 0) FROM votes WHERE slug = ?`, slug).Scan(&v.Likes)
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(n), 0) FROM counters WHERE slug = ? AND metric = ? AND label = 'like'`, slug, VoteCast).Scan(&v.Likes)
 	return v, s.fail("read votes", err)
 }
 

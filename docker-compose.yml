@@ -22,3 +22,26 @@ services:
       timeout: 5s
       start_period: 10s
     restart: unless-stopped
+
+  # Accounts (optional): PocketBase holds the users; the service reaches it on the
+  # compose network. Start it with: docker compose --profile accounts up -d.
+  # The panel at /_/ is closed by Caddy by default; put it behind Authelia to use it.
+  pocketbase:
+    profiles: ["accounts"]
+    image: ghcr.io/muchobien/pocketbase:0.44.0
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    ports: ["127.0.0.1:8090:8090"]
+    volumes:
+      - ./data/pb:/pb_data
+    environment:
+      PB_ADMIN_EMAIL: ${POCKETBASE_SUPERUSER_EMAIL}
+      PB_ADMIN_PASSWORD: ${POCKETBASE_SUPERUSER_PASSWORD}
+    mem_limit: 256m
+    pids_limit: 64
+    logging:
+      options: { max-size: "10m", max-file: "3" }
+    restart: unless-stopped

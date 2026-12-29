@@ -35,13 +35,13 @@ func TestVisitorsPerViewSum(t *testing.T) {
 	p := &content.Post{Slug: "p", Outbound: []string{"github.com"}}
 	ip, ua := netip.MustParseAddr("192.0.2.7"), "UA"
 	total := func(b *beacon, metric string) int64 {
-		_, incs := v.apply(b, p, ip, ua)
+		_, incs := v.apply(b, p, ip, ua, true)
 		return sum(incs, metric, "")
 	}
 
 	b := firstBeacon(view1)
 	b.Time = 3 * 3600
-	if _, incs := v.apply(b, p, ip, ua); sum(incs, store.View, "") != 1 || sum(incs, store.ReadSecs, "") != 3*3600 {
+	if _, incs := v.apply(b, p, ip, ua, true); sum(incs, store.View, "") != 1 || sum(incs, store.ReadSecs, "") != 3*3600 {
 		t.Fatalf("first delta = %+v", incs)
 	}
 	// Second delta of the same view: 2 h more, but the view's sum is clamped at 4 h.
@@ -52,36 +52,36 @@ func TestVisitorsPerViewSum(t *testing.T) {
 		t.Errorf("past the clamp = %d, want 0", got)
 	}
 	// A new view of the same visitor: time counts, the view does not (daily dedup).
-	_, incs := v.apply(func() *beacon { b := firstBeacon(view2); b.Time = 60; return b }(), p, ip, ua)
+	_, incs := v.apply(func() *beacon { b := firstBeacon(view2); b.Time = 60; return b }(), p, ip, ua, true)
 	if sum(incs, store.View, "") != 0 || sum(incs, store.ReadSecs, "") != 60 || sum(incs, store.ReadView, "") != 1 {
 		t.Errorf("second view incs = %+v", incs)
 	}
 	// Unknown view id without first, repeated first, other post: ignored.
 	for _, b := range []*beacon{{Slug: "p", View: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Time: 5}, firstBeacon(view1)} {
-		if _, incs := v.apply(b, p, ip, ua); incs != nil {
+		if _, incs := v.apply(b, p, ip, ua, true); incs != nil {
 			t.Errorf("ignored beacon gave %+v", incs)
 		}
 	}
-	if _, incs := v.apply(&beacon{Slug: "q", View: view1, Time: 5}, &content.Post{Slug: "q"}, ip, ua); incs != nil {
+	if _, incs := v.apply(&beacon{Slug: "q", View: view1, Time: 5}, &content.Post{Slug: "q"}, ip, ua, true); incs != nil {
 		t.Errorf("view id reused for another post: %+v", incs)
 	}
 	// Depth once per visitor and post; outbound only to the post's own links.
-	_, incs = v.apply(&beacon{Slug: "p", View: view2, Depth: []int{25, 50}, Outbound: []string{"github.com", "evil.example"}, Copies: 2}, p, ip, ua)
+	_, incs = v.apply(&beacon{Slug: "p", View: view2, Depth: []int{25, 50}, Outbound: []string{"github.com", "evil.example"}, Copies: 2}, p, ip, ua, true)
 	if sum(incs, store.Depth, "25") != 1 || sum(incs, store.Outbound, "github.com") != 1 || sum(incs, store.Outbound, "evil.example") != 0 || sum(incs, store.Copy, "") != 2 {
 		t.Errorf("incs = %+v", incs)
 	}
-	_, incs = v.apply(&beacon{Slug: "p", View: view1, Depth: []int{25, 100}}, p, ip, ua)
+	_, incs = v.apply(&beacon{Slug: "p", View: view1, Depth: []int{25, 100}}, p, ip, ua, true)
 	if sum(incs, store.Depth, "25") != 0 || sum(incs, store.Depth, "100") != 1 {
 		t.Errorf("depth dedup = %+v", incs)
 	}
 	// Next day: new daily key, the same visitor counts again.
 	now = now.Add(24 * time.Hour)
-	_, incs = v.apply(firstBeacon("11111111111111111111111111111111"), p, ip, ua)
+	_, incs = v.apply(firstBeacon("11111111111111111111111111111111"), p, ip, ua, true)
 	if sum(incs, store.View, "") != 1 {
 		t.Errorf("next day view = %+v", incs)
 	}
 	// Another visitor (other /64) counts the same day.
-	_, incs = v.apply(firstBeacon("22222222222222222222222222222222"), p, netip.MustParseAddr("2001:db8::1"), ua)
+	_, incs = v.apply(firstBeacon("22222222222222222222222222222222"), p, netip.MustParseAddr("2001:db8::1"), ua, true)
 	if sum(incs, store.View, "") != 1 {
 		t.Errorf("other visitor = %+v", incs)
 	}
@@ -90,7 +90,7 @@ func TestVisitorsPerViewSum(t *testing.T) {
 func TestVisitorsFirstCountsView(t *testing.T) {
 	v := newVisitors("visitor-secret-visitor-secret-32b", nil)
 	p := &content.Post{Slug: "p"}
-	_, incs := v.apply(firstBeacon(view1), p, netip.MustParseAddr("192.0.2.1"), "UA")
+	_, incs := v.apply(firstBeacon(view1), p, netip.MustParseAddr("192.0.2.1"), "UA", true)
 	if sum(incs, store.View, "") != 1 || sum(incs, store.Source, "direct") != 1 || sum(incs, store.Theme, "dark") != 1 {
 		t.Errorf("first = %+v", incs)
 	}
@@ -156,7 +156,7 @@ func FuzzBeacon(f *testing.F) {
 		if _, err := decodeJSON(httptest.NewRecorder(), r, &b); err != nil || b.validate() != nil {
 			return
 		}
-		_, incs := v.apply(&b, p, netip.MustParseAddr("192.0.2.1"), "UA")
+		_, incs := v.apply(&b, p, netip.MustParseAddr("192.0.2.1"), "UA", true)
 		for _, in := range incs {
 			if in.N < 0 || (in.Metric == store.ReadSecs && in.N > maxViewSeconds) {
 				t.Fatalf("bad increment %+v from %s", in, body)
@@ -184,7 +184,7 @@ func TestVisitorsViewsCapEvictsOldest(t *testing.T) {
 	}
 	p := &content.Post{Slug: "p"}
 	const view3 = "33333333333333333333333333333333"
-	_, incs := v.apply(firstBeacon(view3), p, netip.MustParseAddr("192.0.2.1"), "UA")
+	_, incs := v.apply(firstBeacon(view3), p, netip.MustParseAddr("192.0.2.1"), "UA", true)
 	if sum(incs, store.View, "") != 1 {
 		t.Fatalf("new view not counted when the map is full: %+v", incs)
 	}
@@ -194,7 +194,7 @@ func TestVisitorsViewsCapEvictsOldest(t *testing.T) {
 	if _, ok := v.views[view3]; !ok {
 		t.Error("new view was not stored")
 	}
-	if _, incs := v.apply(&beacon{Slug: "p", View: oldest, Time: 5}, p, netip.MustParseAddr("192.0.2.1"), "UA"); incs != nil {
+	if _, incs := v.apply(&beacon{Slug: "p", View: oldest, Time: 5}, p, netip.MustParseAddr("192.0.2.1"), "UA", true); incs != nil {
 		t.Errorf("delta for the evicted view counted: %+v", incs)
 	}
 }

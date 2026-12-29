@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"net/netip"
 	"strings"
 	"testing"
@@ -200,4 +201,76 @@ func contains(ps []netip.Prefix, ip string) bool {
 		}
 	}
 	return false
+}
+
+func accountsEnv() map[string]string {
+	env := validEnv()
+	env["POCKETBASE_URL"] = "http://pocketbase:8090/"
+	env["POCKETBASE_SUPERUSER_EMAIL"] = "admin@example.com"
+	env["POCKETBASE_SUPERUSER_PASSWORD"] = "super-password"
+	env["AUTH_SECRET"] = strings.Repeat("s", 32)
+	env["SMTP_HOST"] = "192.168.1.1"
+	env["SMTP_USER"] = "no-reply@example.com"
+	env["SMTP_PASSWORD"] = "smtp-password"
+	env["SMTP_FROM"] = "Example <no-reply@example.com>"
+	return env
+}
+
+func TestAccountsConfig(t *testing.T) {
+	c, err := load(validEnv())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.AccountsEnabled() {
+		t.Error("accounts must be off without POCKETBASE_URL")
+	}
+	if c.SessionTTL != 7*24*time.Hour || c.SessionRenew != 2*24*time.Hour || c.SMTPPort != 587 {
+		t.Errorf("defaults: ttl %v renew %v port %d", c.SessionTTL, c.SessionRenew, c.SMTPPort)
+	}
+	c, err = load(accountsEnv())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.AccountsEnabled() || c.PocketBaseURL != "http://pocketbase:8090" || c.AuthSecret == "" || c.SMTPFrom != "Example <no-reply@example.com>" {
+		t.Errorf("accounts config: %+v", c)
+	}
+	env := accountsEnv()
+	env["POCKETBASE_URL"] = "ftp://pocketbase"
+	env["SESSION_RENEW_DAYS"] = "9"
+	if _, err := load(env); err == nil || !strings.Contains(err.Error(), "POCKETBASE_URL") || !strings.Contains(err.Error(), "SESSION_RENEW_DAYS") {
+		t.Errorf("err = %v", err)
+	}
+	env = accountsEnv()
+	env["SMTP_FROM"] = "not-an-address"
+	if _, err := load(env); err == nil || !strings.Contains(err.Error(), "SMTP_FROM") {
+		t.Errorf("bad SMTP_FROM: err = %v", err)
+	}
+	if got := strings.Join(strings.Fields(fmt.Sprint(load2Summary(t))), " "); strings.Contains(got, "super-password") || strings.Contains(got, "smtp-password") {
+		t.Errorf("summary leaks secrets: %s", got)
+	}
+}
+
+func load2Summary(t *testing.T) []any {
+	t.Helper()
+	c, err := load(accountsEnv())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c.Summary()
+}
+
+func TestAccountsRequiredVars(t *testing.T) {
+	for _, name := range []string{"POCKETBASE_SUPERUSER_EMAIL", "POCKETBASE_SUPERUSER_PASSWORD", "AUTH_SECRET", "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM"} {
+		env := accountsEnv()
+		delete(env, name)
+		if _, err := load(env); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	env := accountsEnv()
+	env["SMTP_PASSWORD"] = "change-me"
+	env["POCKETBASE_SUPERUSER_PASSWORD"] = "prefix-change-me-suffix"
+	if _, err := load(env); err == nil || !strings.Contains(err.Error(), "SMTP_PASSWORD: still the placeholder") || !strings.Contains(err.Error(), "POCKETBASE_SUPERUSER_PASSWORD: still the placeholder") {
+		t.Errorf("placeholder: err = %v", err)
+	}
 }

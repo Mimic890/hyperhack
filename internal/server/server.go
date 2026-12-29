@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Mimic890/hyperhack/internal/auth"
 	"github.com/Mimic890/hyperhack/internal/config"
 	"github.com/Mimic890/hyperhack/internal/content"
 	"github.com/Mimic890/hyperhack/internal/store"
@@ -24,6 +25,7 @@ type Deps struct {
 	Index     func() *content.Index       // current posts, nil before the first load
 	Store     *store.Store
 	SyncStats func() vault.Stats
+	Auth      *auth.Service // nil: accounts are off
 }
 
 // New returns the root handler. log is the base logger; components are added here.
@@ -59,8 +61,17 @@ func New(log *slog.Logger, cfg *config.Config, d Deps) http.Handler {
 	mux.HandleFunc("GET /assets/{path...}", p.asset)
 	mux.HandleFunc("GET /", p.notFound)
 	mux.Handle("POST /reindex", reindex(p.log, cfg.ReindexToken, cfg.ReindexAllow, cfg.TrustedProxies, p.limit(p.lim.reindex, "reindex"), d.Sync))
+	if p.auth != nil {
+		p.accountRoutes(mux)
+	}
 	// The "GET /" catch-all would answer GET on POST-only paths with 404; SPEC wants 405.
-	for _, path := range []string{"/reindex", "/prefs", "/api/vote", "/api/beacon"} {
+	postOnly := []string{"/reindex", "/prefs", "/api/vote", "/api/beacon"}
+	if p.auth != nil {
+		postOnly = append(postOnly, "/login/2fa/resend", "/logout", "/account/name", "/account/password",
+			"/account/logout-all", "/account/delete", "/account/2fa/totp/activate",
+			"/account/2fa/email/activate", "/account/2fa/disable")
+	}
+	for _, path := range postOnly {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Allow", http.MethodPost)
 			http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
@@ -84,6 +95,7 @@ func New(log *slog.Logger, cfg *config.Config, d Deps) http.Handler {
 		dav.Handle("/", mux)
 		root = dav
 	}
+	root = p.authMiddleware(root)
 	if cfg.DevMode && cfg.SiteURL.Scheme == "http" {
 		// A dev site over plain http: the browser would upgrade every asset to https and lose
 		// all CSS, JS and images. Production is https only.

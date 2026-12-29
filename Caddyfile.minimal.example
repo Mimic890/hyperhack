@@ -19,6 +19,10 @@ example.com {
 		respond 404
 	}
 
+	# PocketBase (accounts) is not proxied here: its panel calls /api at its own
+	# origin root, which would collide with the site API. Reach the panel on its own
+	# hostname behind forward auth, or over SSH: ssh -L 8090:127.0.0.1:8090 host.
+
 	handle {
 		request_body /api/* {
 			max_size 16KB

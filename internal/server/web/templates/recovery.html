@@ -1,0 +1,13 @@
+{{define "title"}}{{t "recovery_codes_title"}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="auth">
+  <h1>{{t "recovery_codes_title"}}</h1>
+  <p>{{t "recovery_codes_hint"}}</p>
+  <ol class="recovery-codes" id="recovery-codes">{{range .Acc.Recovery}}<li>{{.}}</li>{{end}}</ol>
+  <p class="account-actions">
+    <button class="specular-button" type="button" data-copy-target="recovery-codes" data-copied="{{t "copied"}}">{{template "speclight"}}{{t "copy"}}</button>
+    <a class="specular-button" href="#" data-download-codes>{{template "speclight"}}{{t "download"}}</a>
+  </p>
+  <p><a class="specular-button" href="/account">{{template "speclight"}}{{t "saved_codes"}}</a></p>
+</section>
+{{end}}

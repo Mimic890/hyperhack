@@ -241,7 +241,9 @@ type voteResponse struct {
 	Vote  string `json:"vote"`
 }
 
-// apiVote handles POST /api/vote: one like per vid cookie per post, each behind ALTCHA.
+// apiVote handles POST /api/vote. With accounts on, only a signed-in user can like,
+// one like per user per post, without ALTCHA. With accounts off (demo) it keeps the
+// anonymous cookie + ALTCHA path.
 func (p *pages) apiVote(w http.ResponseWriter, r *http.Request) {
 	if p.limit(p.lim.vote, "vote")(w, r) {
 		return
@@ -271,27 +273,34 @@ func (p *pages) apiVote(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusNotFound)
 		return
 	}
+	ctx := r.Context()
+	if p.auth != nil {
+		a, ok := p.authOf(r)
+		if !ok {
+			apiError(w, http.StatusUnauthorized)
+			return
+		}
+		prev, likes, err := p.store.SetVote(ctx, a.User.ID, post.Slug, vote)
+		if err != nil {
+			apiError(w, http.StatusServiceUnavailable)
+			return
+		}
+		p.vlog.Debug("vote", "slug", post.Slug, "vote", req.Vote, "was", voteName(prev))
+		writeJSON(w, voteResponse{Likes: likes, Vote: req.Vote})
+		return
+	}
 	if err := p.altcha.verify(req.Altcha); err != nil {
 		p.vlog.Warn("altcha failed", "reason", err)
 		apiError(w, http.StatusForbidden)
 		return
 	}
-	ctx := r.Context()
-	prev, err := p.store.SetVote(ctx, vidHash(p.ensureVID(w, r)), post.Slug, vote)
-	if err != nil {
-		apiError(w, http.StatusServiceUnavailable)
-		return
-	}
-	if vote != store.None && vote != prev {
-		_ = p.store.Add(ctx, store.Day(p.visitors.now()), store.Inc{Slug: post.Slug, Metric: store.VoteCast, Label: req.Vote, N: 1})
-	}
-	counts, err := p.store.PostVotes(ctx, post.Slug)
+	prev, likes, err := p.store.SetVote(ctx, hex.EncodeToString(vidHash(p.ensureVID(w, r))), post.Slug, vote)
 	if err != nil {
 		apiError(w, http.StatusServiceUnavailable)
 		return
 	}
 	p.vlog.Debug("vote", "slug", post.Slug, "vote", req.Vote, "was", voteName(prev))
-	writeJSON(w, voteResponse{Likes: counts.Likes, Vote: req.Vote})
+	writeJSON(w, voteResponse{Likes: likes, Vote: req.Vote})
 }
 
 // apiBeacon handles POST /api/beacon: one delta of a page view's metrics.
@@ -323,7 +332,37 @@ func (p *pages) apiBeacon(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusNotFound) // nothing stored for unknown slugs
 		return
 	}
-	day, incs := p.visitors.apply(&b, post, clientIP(r, p.cfg.TrustedProxies), r.UserAgent())
+	ip, ua := clientIP(r, p.cfg.TrustedProxies), r.UserAgent()
+	var day string
+	var incs []store.Inc
+	if p.auth != nil {
+		if a, ok := p.authOf(r); ok {
+			// Signed-in views count once per post, ever: the mark lives in the database.
+			// The visitor-based view step is skipped; the first view is counted right here.
+			if b.First {
+				first, err := p.store.RecordUserView(r.Context(), a.User.ID, post.Slug)
+				if err != nil {
+					apiError(w, http.StatusServiceUnavailable)
+					return
+				}
+				if first {
+					incs = append(incs,
+						store.Inc{Slug: post.Slug, Metric: store.View, Label: "", N: 1},
+						store.Inc{Slug: post.Slug, Metric: store.Source, Label: b.Source, N: 1},
+						store.Inc{Slug: post.Slug, Metric: store.Device, Label: b.Device, N: 1},
+						store.Inc{Slug: post.Slug, Metric: store.Lang, Label: b.Lang, N: 1},
+						store.Inc{Slug: post.Slug, Metric: store.Theme, Label: b.Theme, N: 1})
+				}
+			}
+			var more []store.Inc
+			day, more = p.visitors.apply(&b, post, ip, ua, false)
+			incs = append(incs, more...)
+		} else {
+			day, incs = p.visitors.apply(&b, post, ip, ua, true)
+		}
+	} else {
+		day, incs = p.visitors.apply(&b, post, ip, ua, true)
+	}
 	if err := p.store.Add(r.Context(), day, incs...); err != nil {
 		apiError(w, http.StatusServiceUnavailable)
 		return

@@ -37,6 +37,7 @@
   - `toc.css` — дерево содержания, рельса на десктопе и шторка на телефоне.
   - `prose.css` — Markdown-текст, callout, блоки кода, математика, диаграммы.
   - `widgets.css` — кнопка лайка, карточки постов, popular, страница ошибки.
+  - `auth.css` — страницы входа, аккаунта и второго фактора, окно входа.
   - `mobile.css` — узкие экраны (`@media (max-width: …)`).
   - `interactions.css` — десктопная раскладка и hover/press-отклик.
   - `specular.css` — canvas/клипы SpecularButton и блок переходов `/* Interactions: … */`.

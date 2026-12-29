@@ -1,0 +1,73 @@
+// Sign-in and account pages: ALTCHA for the auth forms, the login window behind the
+// guest like button, and the copy / download helpers of the second factor setup.
+(() => {
+  // Forms marked data-altcha get the hidden altcha field filled right before the submit.
+  document.querySelectorAll("form[data-altcha]").forEach((form) => {
+    const status = form.querySelector("[role=status]");
+    const button = form.querySelector("button[type=submit]");
+    let solved = false;
+    form.addEventListener("submit", async (e) => {
+      if (solved) return;
+      e.preventDefault();
+      const field = form.querySelector("input[name=altcha]");
+      if (!globalThis.hyperhackAltcha || !globalThis.crypto?.subtle || !field) {
+        if (status) status.textContent = form.dataset.altchaError || "";
+        return;
+      }
+      try {
+        if (button) button.disabled = true;
+        const r = await fetch("/api/altcha");
+        if (!r.ok) throw new Error(String(r.status));
+        field.value = JSON.stringify(await globalThis.hyperhackAltcha.solve(await r.json()));
+        solved = true;
+        form.submit(); // skips this listener; the browser still runs the normal submit
+      } catch {
+        if (status) status.textContent = form.dataset.altchaError || "";
+        if (button) button.disabled = false;
+      }
+    });
+  });
+
+  // The guest like button opens the login window; without a dialog it goes to /login.
+  const dialog = document.getElementById("login-modal");
+  const likeForm = document.querySelector("form.vote-login");
+  if (dialog && likeForm && typeof dialog.showModal === "function") {
+    likeForm.querySelector("button")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      const next = dialog.querySelector("input[name=next]");
+      const from = likeForm.querySelector("input[name=next]");
+      if (next && from) next.value = from.value;
+      dialog.showModal();
+    });
+  }
+
+  // [data-copy-target] copies the text of the element with that id.
+  document.querySelectorAll("[data-copy-target]").forEach((btn) => {
+    const src = document.getElementById(btn.dataset.copyTarget);
+    if (!src) return;
+    btn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(src.innerText.trim());
+        const old = btn.lastChild.textContent;
+        btn.lastChild.textContent = btn.dataset.copied || old;
+        setTimeout(() => (btn.lastChild.textContent = old), 1500);
+      } catch {}
+    });
+  });
+
+  // Recovery codes download as a plain text file.
+  const download = document.querySelector("[data-download-codes]");
+  if (download) {
+    download.addEventListener("click", (e) => {
+      const list = document.getElementById("recovery-codes");
+      if (!list) return;
+      e.preventDefault();
+      const text = [...list.querySelectorAll("li")].map((li) => li.textContent.trim()).join("\n") + "\n";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+      a.download = "recovery-codes.txt";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+  }
+})();

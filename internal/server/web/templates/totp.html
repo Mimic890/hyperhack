@@ -1,0 +1,22 @@
+{{define "title"}}{{t "twofa_enable_totp"}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="auth">
+  <h1>{{t "twofa_enable_totp"}}</h1>
+  <p>{{t "totp_scan_hint"}}</p>
+  {{- with .Acc.Error}}
+  <p class="auth-error" role="alert">{{t .}}</p>
+  {{- end}}
+  {{- with .Acc.QR}}
+  <p class="totp-qr"><img src="{{.}}" alt="{{t "totp_qr_alt"}}" width="232" height="232"></p>
+  {{- end}}
+  <p class="totp-secret"><code id="totp-secret">{{.Acc.Secret}}</code>
+    <button class="specular-button" type="button" data-copy-target="totp-secret" data-copied="{{t "copied"}}">{{template "speclight"}}{{t "copy"}}</button></p>
+  <p class="auth-hint">{{t "totp_manual_hint"}}</p>
+  <form class="auth-form" method="post" action="/account/2fa/totp/activate">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field"><span>{{t "code"}}</span><input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="8" autofocus></label>
+    <button class="specular-button" type="submit">{{template "speclight"}}{{t "twofa_activate"}}</button>
+  </form>
+  <p class="auth-alt"><a href="/account">{{t "back_to_account"}}</a></p>
+</section>
+{{end}}
