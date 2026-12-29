@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -20,6 +22,7 @@ import (
 	"github.com/Mimic890/hyperhack/internal/content"
 	"github.com/Mimic890/hyperhack/internal/pocketbase"
 	"github.com/Mimic890/hyperhack/internal/store"
+	"github.com/Mimic890/hyperhack/internal/vault"
 )
 
 // fakePB is an in-memory Identity for the account flow tests.
@@ -202,6 +205,9 @@ func accountsSite(t *testing.T) (*testSite, *fakePB, *mailSpy) {
 	cfg.SessionTTL = 7 * 24 * time.Hour
 	cfg.SessionRenew = 2 * 24 * time.Hour
 	cfg.RateAuth = config.Rate{N: 1000, Per: time.Minute}
+	cfg.RateAdmin = config.Rate{N: 1000, Per: time.Minute}
+	cfg.MaxPostBytes, cfg.MaxAssetBytes, cfg.MaxObjects = 1<<20, 5<<20, 200
+	cfg.RSSLimit = 10
 	st, err := store.Open(t.TempDir(), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -210,25 +216,40 @@ func accountsSite(t *testing.T) (*testSite, *fakePB, *mailSpy) {
 	pb, ml := newFakePB(), &mailSpy{}
 	svc := auth.New(st, pb, ml, auth.Options{SiteURL: cfg.SiteURL, Secret: []byte(cfg.AuthSecret), TTL: cfg.SessionTTL, Renew: cfg.SessionRenew})
 
-	r := content.NewRenderer("en")
-	var posts []*content.Post
-	for key, src := range map[string]string{
+	v, dir := editorVault(t, map[string]string{
 		"a.md":       "---\ntitle: Заметка\ndate: 2026-11-02\nlang: ru\n---\nText.\n",
 		"zametka.md": "---\ntitle: Note\ndate: 2026-11-01\n---\nText.\n",
-	} {
-		p, err := r.Parse(key, []byte(src))
-		if err != nil {
-			t.Fatal(err)
-		}
-		posts = append(posts, p)
-	}
-	ix := content.NewIndex(posts, slog.New(slog.DiscardHandler))
+	})
+	cfg.VaultDir, cfg.DataDir = dir, t.TempDir()
 	s := &testSite{}
-	s.idx.Store(ix)
-	s.d = testDeps(t, s.idx.Load)
+	s.cfg = cfg
+	s.idx.Store(v.Index())
+	s.d = testDeps(t, v.Index)
 	s.d.Store, s.d.Auth = st, svc
+	s.d.Vault = v
+	s.d.Sync = v.Sync
 	s.h = New(slog.New(slog.DiscardHandler), cfg, s.d)
 	return s, pb, ml
+}
+
+// editorVault writes posts into a temp vault folder and scans it.
+func editorVault(t *testing.T, files map[string]string) (*vault.Vault, string) {
+	t.Helper()
+	dir := t.TempDir()
+	for key, src := range files {
+		full := filepath.Join(dir, filepath.FromSlash(key))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v := vault.New(dir, content.NewRenderer("en"), vault.Options{MaxPostBytes: 1 << 20, MaxAssetBytes: 5 << 20, MaxObjects: 200}, slog.New(slog.DiscardHandler))
+	if err := v.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	return v, dir
 }
 
 func formHdr() map[string]string {
@@ -790,7 +811,7 @@ func TestAdminGateAndVotesUI(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("admin page = %d", rec.Code)
 	}
-	mustContain(t, rec.Body.String(), "Admin", "Hello, Ann.", "post editor and analytics will appear here later", `href="/account"`)
+	mustContain(t, rec.Body.String(), "Admin", `href="/admin/new"`, `href="/admin/home"`, `href="/admin/edit?key=a.md"`)
 }
 
 func TestSignedInViewsCountOnce(t *testing.T) {

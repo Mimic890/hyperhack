@@ -1,11 +1,30 @@
 {{define "title"}}{{t "admin_panel"}} - {{.Site.Name}}{{end}}
 {{define "main"}}
 <section class="admin">
-  <h1>{{t "admin_panel"}}</h1>
-  <p>{{t "admin_hello" "name" .User.Name}}</p>
-  <p class="auth-hint">{{t "admin_soon"}}</p>
-  <p class="account-actions">
-    <a class="specular-button" href="/account">{{template "speclight"}}{{t "account"}}</a>
-  </p>
+  <header class="admin-head">
+    <h1>{{t "admin_panel"}}</h1>
+    <p class="account-actions">
+      <a class="specular-button" href="/admin/new">{{template "speclight"}}{{t "new_post"}}</a>
+      <a class="specular-button" href="/admin/home">{{template "speclight"}}{{t "home_page"}}</a>
+    </p>
+  </header>
+  {{- with .Ed.Notice}}
+  <p class="auth-status" role="status">{{t .}}</p>
+  {{- end}}
+  {{- with .Ed.ErrorKey}}
+  <p class="auth-error" role="alert">{{t .}}</p>
+  {{- end}}
+  {{- if .Ed.Posts}}
+  <ul class="admin-list">
+    {{- range .Ed.Posts}}
+    <li class="admin-item">
+      <a class="admin-title" href="{{.EditURL}}">{{.Title}}</a>
+      <span class="admin-meta"><span class="badge badge-{{.StatusKey}}">{{t .StatusKey}}</span>{{if .When}} <time>{{.When}}</time>{{end}} <code>{{.Slug}}</code></span>
+    </li>
+    {{- end}}
+  </ul>
+  {{- else}}
+  <p class="auth-hint">{{t "no_posts"}}</p>
+  {{- end}}
 </section>
 {{end}}

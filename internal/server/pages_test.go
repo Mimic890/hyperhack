@@ -70,6 +70,7 @@ type testSite struct {
 	h   http.Handler
 	idx atomic.Pointer[content.Index]
 	d   Deps
+	cfg *config.Config
 }
 
 func newSite(t *testing.T, cfg *config.Config, ix *content.Index) *testSite {

@@ -47,6 +47,7 @@ type Config struct {
 	SessionTTL        time.Duration
 	SessionRenew      time.Duration
 	RateAuth          Rate
+	RateAdmin         Rate
 
 	// Outgoing transactional mail.
 	SMTPHost     string
@@ -126,6 +127,7 @@ func Load(getenv func(string) string) (*Config, error) {
 		SessionTTL:    time.Duration(l.int("SESSION_TTL_DAYS", 7, 1, 365)) * 24 * time.Hour,
 		SessionRenew:  time.Duration(l.int("SESSION_RENEW_DAYS", 2, 1, 364)) * 24 * time.Hour,
 		RateAuth:      l.rate("RATE_LIMIT_AUTH", "30/15m"),
+		RateAdmin:     l.rate("RATE_LIMIT_ADMIN", "120/1m"),
 
 		AltchaExpires:   l.duration("ALTCHA_EXPIRES", "5m", 10*time.Second, time.Hour),
 		AltchaMaxNumber: int64(l.int("ALTCHA_MAX_NUMBER", 100000, 1000, 10_000_000)),

@@ -1,0 +1,23 @@
+{{define "title"}}{{t "homeedit_title"}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="editor">
+  <header class="admin-head">
+    <h1>{{t "homeedit_title"}}</h1>
+    <p class="account-actions"><a class="specular-button" href="/admin">{{template "speclight"}}{{t "back_to_admin"}}</a></p>
+  </header>
+  {{- with .Ed.Notice}}
+  <p class="auth-status" role="status">{{t .}}</p>
+  {{- end}}
+  {{- with .Ed.ErrorKey}}
+  <p class="auth-error" role="alert">{{t .}}</p>
+  {{- end}}
+  <p class="auth-hint">{{t "homeedit_hint"}}</p>
+  <form class="editor-form" method="post" action="/admin/home/save">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <textarea class="editor-body" name="content" rows="26" spellcheck="false">{{.Ed.Home}}</textarea>
+    <div class="editor-actions">
+      <button class="specular-button" type="submit">{{template "speclight"}}{{t "save"}}</button>
+    </div>
+  </form>
+</section>
+{{end}}
