@@ -228,6 +228,7 @@ void main() {
   let lineColor = readLine();
 
   const pointer = { x: 0, y: 0, known: false };
+  let touchStart = null;
   const instances = [];
   let raf = 0;
   // Touch has no hover: a shorter fade and a smaller backing store keep taps snappy.
@@ -403,16 +404,27 @@ void main() {
     };
     instances.push(inst);
     el.addEventListener("pointerdown", (event) => {
+      // Rows and search cards are containers, not controls: on touch, dragging a
+      // finger across them to scroll must not flash the whole block's light.
+      if (event.pointerType !== "mouse" && el.matches?.(".row, .card")) return;
       pointer.x = event.clientX;
       pointer.y = event.clientY;
       pointer.known = true;
+      if (event.pointerType !== "mouse") touchStart = { x: event.clientX, y: event.clientY };
       if (!el.disabled) inst.state.press = 1;
       wake();
     });
   }
 
   window.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "touch") return;
+    if (event.pointerType === "touch") {
+      // A drag is a scroll, not a press: drop the light as soon as the finger moves.
+      if (touchStart && Math.hypot(event.clientX - touchStart.x, event.clientY - touchStart.y) > 8) {
+        touchStart = null;
+        clearPointer(event);
+      }
+      return;
+    }
     pointer.x = event.clientX;
     pointer.y = event.clientY;
     pointer.known = true;
@@ -420,6 +432,7 @@ void main() {
   }, { passive: true });
   const clearPointer = (event) => {
     if (event.pointerType === "mouse") return;
+    touchStart = null;
     pointer.known = false;
     // A lifted finger should not leave the light fading for a second. Only the
     // button that was actually lit fades; marking every control dirty would

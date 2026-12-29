@@ -214,6 +214,14 @@ if (mode === "touch") {
   out.touchUpWindow = drawOf(topbar, "uWindow");
   run(3600, 40);
   out.touchUpLate = drawOf(topbar, "uIntensity");
+  // A touch drag (scroll) drops the light as soon as the finger moves.
+  for (const fn of topbar.listeners.pointerdown || []) fn({ clientX: 1010, clientY: 20, pointerType: "touch" });
+  run(4000, 6);
+  out.touchDragDown = drawOf(topbar, "uIntensity");
+  for (const fn of winListeners.pointermove || []) fn({ clientX: 1060, clientY: 70, pointerType: "touch" });
+  run(4100, 10);
+  out.touchDrag = drawOf(topbar, "uIntensity");
+  for (const fn of winListeners.pointerup || []) fn({ pointerType: "touch" });
   // Only the lit button fades on lift; other canvases are not redrawn.
   out.touchUpOthers = [footer.ctx.draws || 0, vote.ctx.draws || 0, copy.ctx.draws || 0].map((n, i) => n - beforeUp[i]);
 }
@@ -314,6 +322,8 @@ process.stdout.write(JSON.stringify(out));`
 		TouchDown     float64
 		TouchUp       float64
 		TouchUpLate   float64
+		TouchDragDown float64
+		TouchDrag     float64
 		TouchUpWindow [2]float64
 	}
 	if err := json.Unmarshal(touchOut, &touch); err != nil {
@@ -333,6 +343,12 @@ process.stdout.write(JSON.stringify(out));`
 	}
 	if touch.TouchUpLate > 0.05 {
 		t.Errorf("touch release still glowing after ~800ms: %v", touch.TouchUpLate)
+	}
+	if touch.TouchDragDown < 0.5 {
+		t.Errorf("touch press did not light before drag: %v", touch.TouchDragDown)
+	}
+	if touch.TouchDrag > 0.5 || touch.TouchDrag >= touch.TouchDragDown {
+		t.Errorf("touch drag did not drop the light: down %v drag %v", touch.TouchDragDown, touch.TouchDrag)
 	}
 	if touch.TouchUpWindow[0] > 10.0/360+0.001 {
 		t.Errorf("touch release kept press window: %v", touch.TouchUpWindow[0])
