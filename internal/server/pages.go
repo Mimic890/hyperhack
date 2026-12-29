@@ -33,8 +33,9 @@ import (
 var webFS embed.FS
 
 var (
-	langs  = []string{"en", "ru"}
-	themes = []string{"light", "dark"}
+	langs   = []string{"en", "ru"}
+	themes  = []string{"system", "light", "dark"}
+	accents = []string{"orange", "blue", "purple"}
 )
 
 const cookieMaxAge = 365 * 24 * 60 * 60
@@ -50,6 +51,7 @@ type pageData struct {
 	Lang     string // UI language
 	DocLang  string // <html lang>: the post language on post pages
 	Theme    string // "", "light" or "dark"
+	Accent   string // "", "orange", "blue" or "purple"
 	Path     string // current URI, for the prefs form
 	CSS      string
 	ThemeCSS string // site or post colors from the bucket, empty for the built-in ones
@@ -499,8 +501,11 @@ func (p *pages) data(r *http.Request) pageData {
 	if c, err := r.Cookie("lang"); err == nil && slices.Contains(langs, c.Value) {
 		d.Lang = c.Value
 	}
-	if c, err := r.Cookie("theme"); err == nil && slices.Contains(themes, c.Value) {
+	if c, err := r.Cookie("theme"); err == nil && (c.Value == "light" || c.Value == "dark") {
 		d.Theme = c.Value
+	}
+	if c, err := r.Cookie("accent"); err == nil && slices.Contains(accents, c.Value) {
+		d.Accent = c.Value
 	}
 	d.DocLang = d.Lang
 	if ix := p.index(); ix != nil {
@@ -841,16 +846,21 @@ func (p *pages) prefs(w http.ResponseWriter, r *http.Request) {
 		if !slices.Contains(allowed, v) {
 			return false
 		}
-		// The theme is switched in place by theme.js, which reads and writes this cookie,
-		// so it cannot be HttpOnly. The value is still checked against the allowed list;
-		// there is nothing secret in it. Lang stays HttpOnly.
-		http.SetCookie(w, &http.Cookie{
+		// The theme and the site color are switched in place by theme.js, which reads and
+		// writes these cookies, so they cannot be HttpOnly. Their values are still checked
+		// against the allowed lists; there is nothing secret in them. Lang stays HttpOnly.
+		// theme=system is the absence of the cookie: the page follows the system theme.
+		c := &http.Cookie{
 			Name: name, Value: v, Path: "/", MaxAge: cookieMaxAge,
-			HttpOnly: name != "theme", Secure: p.cfg.SiteURL.Scheme == "https", SameSite: http.SameSiteLaxMode,
-		})
+			HttpOnly: name != "theme" && name != "accent", Secure: p.cfg.SiteURL.Scheme == "https", SameSite: http.SameSiteLaxMode,
+		}
+		if name == "theme" && v == "system" {
+			c.Value, c.MaxAge = "", -1
+		}
+		http.SetCookie(w, c)
 		return true
 	}
-	if !set("theme", themes) || !set("lang", langs) {
+	if !set("theme", themes) || !set("accent", accents) || !set("lang", langs) {
 		http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 		return
 	}

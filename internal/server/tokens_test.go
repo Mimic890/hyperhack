@@ -65,45 +65,70 @@ func themeTokens(t *testing.T, css, selector string) map[string]string {
 	return out
 }
 
+// checkTokens holds the accent pairs of a token block to 4.5:1.
+func checkTokens(t *testing.T, name string, tok map[string]string) {
+	t.Helper()
+	col := func(k string) rgba { return parseColor(t, tok[k]) }
+	soft := col("--uv-soft")
+	pairs := []struct {
+		fg, bg string
+		on     rgba
+	}{
+		{"--text", "--bg", col("--bg")},
+		{"--text", "--raise", col("--raise")},
+		{"--muted", "--bg", col("--bg")},
+		{"--muted", "--raise", col("--raise")},
+		{"--uv", "--bg", col("--bg")},
+		{"--uv", "--raise", col("--raise")},
+		{"--ember", "--bg", col("--bg")},
+		{"--ember", "--raise", col("--raise")},
+		{"--text", "--uv-soft on --bg", soft.over(col("--bg"))},
+		{"--text", "--uv-soft on --raise", soft.over(col("--raise"))},
+		// The phone featured card and callouts put --uv text on --uv-soft.
+		{"--uv", "--uv-soft on --bg", soft.over(col("--bg"))},
+		{"--ember", "--uv-soft on --bg", soft.over(col("--bg"))},
+	}
+	for _, p := range pairs {
+		if r := contrast(col(p.fg), p.on); r < 4.5 {
+			t.Errorf("%s: %s on %s = %.2f, want at least 4.5", name, p.fg, p.bg, r)
+		}
+	}
+}
+
 func TestTokenContrast(t *testing.T) {
 	b, err := webFS.ReadFile("web/static/style.css")
 	if err != nil {
 		t.Fatal(err)
 	}
 	css := string(b)
-	dark := themeTokens(t, css, `:root[data-theme="dark"]`)
+	base := map[string]map[string]string{"light": themeTokens(t, css, ":root"), "dark": themeTokens(t, css, `:root[data-theme="dark"]`)}
 	// The dark theme is written twice: for the cookie and for the system setting.
-	if sys := themeTokens(t, css, `:root:not([data-theme="light"])`); !maps.Equal(dark, sys) {
-		t.Errorf("dark tokens differ: %v and %v", dark, sys)
+	if sys := themeTokens(t, css, `:root:not([data-theme="light"])`); !maps.Equal(base["dark"], sys) {
+		t.Errorf("dark tokens differ: %v and %v", base["dark"], sys)
 	}
-	for name, tok := range map[string]map[string]string{"light": themeTokens(t, css, ":root"), "dark": dark} {
+	for name, tok := range base {
 		if len(tok) != 8 {
 			t.Errorf("%s: %d color tokens, want 8: %v", name, len(tok), tok)
 		}
-		col := func(k string) rgba { return parseColor(t, tok[k]) }
-		soft := col("--uv-soft")
-		pairs := []struct {
-			fg, bg string
-			on     rgba
-		}{
-			{"--text", "--bg", col("--bg")},
-			{"--text", "--raise", col("--raise")},
-			{"--muted", "--bg", col("--bg")},
-			{"--muted", "--raise", col("--raise")},
-			{"--uv", "--bg", col("--bg")},
-			{"--uv", "--raise", col("--raise")},
-			{"--ember", "--bg", col("--bg")},
-			{"--ember", "--raise", col("--raise")},
-			{"--text", "--uv-soft on --bg", soft.over(col("--bg"))},
-			{"--text", "--uv-soft on --raise", soft.over(col("--raise"))},
-			// The phone featured card and callouts put --uv text on --uv-soft.
-			{"--uv", "--uv-soft on --bg", soft.over(col("--bg"))},
-			{"--ember", "--uv-soft on --bg", soft.over(col("--bg"))},
+		checkTokens(t, name, tok)
+	}
+	// Every site color is a full accent set in both themes and holds the same pairs.
+	for _, accent := range []string{"orange", "blue", "purple"} {
+		light := themeTokens(t, css, `:root[data-accent="`+accent+`"]`)
+		dark := themeTokens(t, css, `:root[data-accent="`+accent+`"][data-theme="dark"]`)
+		if sys := themeTokens(t, css, `:root[data-accent="`+accent+`"]:not([data-theme="light"])`); !maps.Equal(dark, sys) {
+			t.Errorf("%s: dark accent tokens differ: %v and %v", accent, dark, sys)
 		}
-		for _, p := range pairs {
-			if r := contrast(col(p.fg), p.on); r < 4.5 {
-				t.Errorf("%s: %s on %s = %.2f, want at least 4.5", name, p.fg, p.bg, r)
+		for name, tok := range map[string]map[string]string{"light": light, "dark": dark} {
+			if len(tok) != 3 {
+				t.Errorf("%s/%s: %d accent tokens, want 3: %v", accent, name, len(tok), tok)
+				continue
 			}
+			merged := maps.Clone(base[name])
+			for k, v := range tok {
+				merged[k] = v
+			}
+			checkTokens(t, accent+"/"+name, merged)
 		}
 	}
 	if r := contrast(rgba{0, 0, 0, 1}, rgba{255, 255, 255, 1}); math.Abs(r-21) > 0.01 {
@@ -176,6 +201,7 @@ func TestMotionGated(t *testing.T) {
 		{"/* Contents tree:", "/* End contents tree. */"},
 		{"/* Page motion:", "/* End page motion. */"},
 		{"/* Border glow:", "/* End border glow. */"},
+		{"/* Select:", "/* End select. */"},
 	} {
 		if a := strings.Index(rest, pair[0]); a >= 0 {
 			if b := strings.Index(rest[a:], pair[1]); b >= 0 {

@@ -442,14 +442,23 @@ void main() {
   // depthOfField 0, flicker 0, softness 1, scale 1.05, flow 0, speed 1,
   // gradientOpacity 0.8, grain 0.06, variation 0, mouseInteraction, scrambleRadius 0.1,
   // clickEffect "none", intro, lightMode false.
-  const DARK_COLORS = ['#ff5d00', '#ffffff', '#ffffff'];
-  const LIGHT_COLORS = ['#ff9a5c', '#e2570a', '#8a2c02'];
+  // One palette per site color: the orange set is the example itself, the others follow
+  // the accent tokens; the light sets are the deeper ramps that stay readable on white.
+  const FOOT_COLORS = {
+    orange: { dark: ['#ff5d00', '#ffffff', '#ffffff'], light: ['#ff9a5c', '#e2570a', '#8a2c02'] },
+    blue: { dark: ['#3b82f6', '#ffffff', '#ffffff'], light: ['#60a5fa', '#2563eb', '#1e3a8a'] },
+    purple: { dark: ['#a855f7', '#ffffff', '#ffffff'], light: ['#c084fc', '#9333ea', '#581c87'] }
+  };
+  const accent = () => {
+    const a = document.documentElement.dataset.accent;
+    return FOOT_COLORS[a] ? a : 'blue';
+  };
   const isDark = () => {
     const theme = document.documentElement.dataset.theme;
     return theme ? theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
   };
   const settings = {
-    colors: DARK_COLORS,
+    colors: FOOT_COLORS.blue.dark,
     shape: SHAPES.rise,
     characters: ' =+xX0S8#@',
     cellSize: 20,
@@ -777,18 +786,18 @@ void main() {
     wake();
   };
 
-  // Palette follows the site theme: the dark theme uses the colors from the example
-  // as is, the light theme a deeper orange ramp that stays readable on white.
+  // Palette follows the site theme and the site color: the dark theme uses the accent
+  // colors as is, the light theme a deeper ramp that stays readable on white.
   const applyTheme = () => {
     const dark = isDark();
-    const colors = dark ? DARK_COLORS : LIGHT_COLORS;
+    const colors = FOOT_COLORS[accent()][dark ? 'dark' : 'light'];
     if (settings.colors !== colors || settings.lightMode !== !dark) {
       settings.colors = colors;
       settings.lightMode = !dark;
       draw();
     }
   };
-  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent'] });
   window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
 
   new ResizeObserver(resize).observe(canvas);

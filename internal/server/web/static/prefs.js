@@ -10,7 +10,7 @@
   const menu = form.querySelector(".lang-menu");
 
   // Attributes that carry translated text: they are set directly, without animation.
-  const ATTRS = ["title", "aria-label", "placeholder", "lang", "data-copy", "data-copied", "data-to-top", "data-widen", "data-narrow", "data-error", "data-link-copied"];
+  const ATTRS = ["title", "aria-label", "placeholder", "lang", "data-aria-theme", "data-copy", "data-copied", "data-to-top", "data-widen", "data-narrow", "data-error", "data-link-copied"];
   // Subtrees whose text is not translated (post body) or is rebuilt by scripts.
   const SKIP = ".prose, .palette-list, .palette-chips";
   // Nodes scripts add on top of the server markup; the fetched page does not have them.
