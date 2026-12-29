@@ -347,9 +347,9 @@ void main() {
       diff -= Math.round(diff);
       state.spot = wrap(state.spot + diff * (1 - Math.exp(-dt * 8)));
       const level = cfg.idle + (1 - cfg.idle) * (target ? target.near : 0);
-      // Hover-only buttons drop their light at once when the pointer leaves;
-      // bordered buttons keep the slower, soft fade.
-      const rate = inst.quicken || (cfg.proximity <= 1 && !steering) ? 24 : 7;
+      // The light belongs to hover and press only: once the pointer is off the
+      // button it fades fast instead of trailing behind a passing cursor.
+      const rate = inst.quicken || !steering ? 24 : 7;
       state.level += (level - state.level) * (1 - Math.exp(-dt * rate));
       state.press *= Math.exp(-dt * 5);
       const settling = Math.abs(diff) > 0.0002 || Math.abs(level - state.level) > 0.001 || state.press > 0.002;
@@ -371,21 +371,13 @@ void main() {
     raf = requestAnimationFrame(tick);
   };
 
-  // Ghost controls - no border at rest, or in the top bar / footer - light only while
-  // the pointer is on them or they are pressed; bordered buttons keep an idle light.
+  // Every control lights only while the pointer is on it or it is pressed;
+  // resting borders stay CSS and no longer add an idle light or a proximity glow.
   for (const el of elements) {
     const canvas = el.querySelector(".specular-button__light");
     if (!canvas) continue;
     const ctx = canvas.getContext("2d");
     if (!ctx) continue;
-    const cs = getComputedStyle(el);
-    const inBar = !!el.closest(".topbar, .foot");
-    // A resting border means all four sides carry one; a list separator or a top rule
-    // on a card is not a button border and keeps the light for hover and press.
-    const bordered = ["Top", "Right", "Bottom", "Left"].every(
-      (side) => parseFloat(cs["border" + side + "Width"]) > 0 && cs["border" + side + "Style"] !== "none"
-    );
-    const ghost = inBar || !!el.matches?.(".tag") || !bordered;
     // Rows draw 12px wider on each side, matching the hover plate of .row::before.
     const bleed = el.matches?.(".row") ? 12 : 0;
     const inst = {
@@ -404,8 +396,8 @@ void main() {
       cfg: {
         followMouse: true,
         intensity: 1,
-        idle: ghost ? 0 : 0.35,
-        proximity: ghost ? 1 : 250,
+        idle: 0,
+        proximity: 1,
         shineSize: 10,
         shineFade: 34,
         thickness: 1.2,

@@ -9,9 +9,9 @@ import (
 )
 
 // TestSpecularScript runs static/specular.js in node over a fake DOM, a fake WebGL2
-// context and a fake 2D canvas: all buttons share one GL context, bordered buttons
-// idle at 0.35 and follow the pointer nearby, ghost buttons (top bar, footer, copy)
-// stay dark until hover and press, and a theme change recolors the rim.
+// context and a fake 2D canvas: all buttons share one GL context, every button
+// (bordered or not) stays dark until hovered or pressed, the pointer near a button
+// does not light it, and a theme change recolors the rim.
 func TestSpecularScript(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -154,10 +154,14 @@ out.initial = {
   glCanvas: created.length // probe + shared GL canvas
 };
 
-// Pointer near the vote button (inside it): its light rises to full, ghost buttons stay dark.
 const move = (x, y, type = "mouse") => { for (const fn of winListeners.pointermove || []) fn({ clientX: x, clientY: y, pointerType: type }); };
 const down = (el, x, y) => { for (const fn of el.listeners.pointerdown || []) fn({ clientX: x, clientY: y, pointerType: "mouse" }); };
 const up = (x, y, type = "mouse") => { for (const fn of winListeners.pointerup || []) fn({ clientX: x, clientY: y, pointerType: type }); };
+// Pointer passing near the bordered vote button must not light it.
+move(110, 250);
+run(100, 20);
+out.voteNear = drawOf(vote, "uIntensity");
+// Pointer inside it: its light rises to full, the others stay dark.
 move(110, 310);
 run(100, 80);
 out.voteHover = { intensity: drawOf(vote, "uIntensity"), topbar: drawOf(topbar, "uIntensity"), copy: drawOf(copy, "uIntensity") };
@@ -213,8 +217,9 @@ process.stdout.write(JSON.stringify(out));`
 		t.Fatalf("node: %v", err)
 	}
 	var got struct {
-		GlCount int
-		Initial struct {
+		GlCount  int
+		VoteNear float64
+		Initial  struct {
 			Topbar, Footer, Vote, Copy float64
 			VoteColor                  []float64
 			Canvases                   [][2]int
@@ -249,11 +254,11 @@ process.stdout.write(JSON.stringify(out));`
 	if got.GlCount != 1 {
 		t.Errorf("one shared WebGL2 context for %d buttons, got %d", 4, got.GlCount)
 	}
-	if got.Initial.Topbar != 0 || got.Initial.Footer != 0 || got.Initial.Copy != 0 {
-		t.Errorf("ghost buttons idle at 0: topbar %v footer %v copy %v", got.Initial.Topbar, got.Initial.Footer, got.Initial.Copy)
+	if got.Initial.Topbar != 0 || got.Initial.Footer != 0 || got.Initial.Copy != 0 || got.Initial.Vote != 0 {
+		t.Errorf("buttons idle at 0: topbar %v footer %v copy %v vote %v", got.Initial.Topbar, got.Initial.Footer, got.Initial.Copy, got.Initial.Vote)
 	}
-	if got.Initial.Vote < 0.3 || got.Initial.Vote > 0.4 {
-		t.Errorf("bordered vote button idles near 0.35, got %v", got.Initial.Vote)
+	if got.VoteNear != 0 {
+		t.Errorf("pointer near the vote button lit it: %v", got.VoteNear)
 	}
 	// #1D4ED8 = 29, 78, 216 over 255
 	if len(got.Initial.VoteColor) != 3 || got.Initial.VoteColor[0] < 0.11 || got.Initial.VoteColor[0] > 0.12 || got.Initial.VoteColor[2] < 0.84 || got.Initial.VoteColor[2] > 0.86 {
@@ -278,8 +283,8 @@ process.stdout.write(JSON.stringify(out));`
 	if got.FooterPress.Intensity <= got.FooterHover.Intensity || got.FooterPress.Window[0] <= 10.0/360 {
 		t.Errorf("press = %v window %v, want above hover %v and wider window", got.FooterPress.Intensity, got.FooterPress.Window, got.FooterHover.Intensity)
 	}
-	if got.AfterLeave.Footer > 0.05 || got.AfterLeave.Vote < 0.3 || got.AfterLeave.Vote > 0.4 {
-		t.Errorf("after leaving: footer = %v, vote = %v", got.AfterLeave.Footer, got.AfterLeave.Vote)
+	if got.AfterLeave.Footer > 0.05 || got.AfterLeave.Vote > 0.05 {
+		t.Errorf("after leaving: footer = %v, vote = %v, want both near 0", got.AfterLeave.Footer, got.AfterLeave.Vote)
 	}
 	// #FB923C = 251, 146, 60 => 0.984, 0.573, 0.235
 	if len(got.Theme.VoteColor) != 3 || got.Theme.VoteColor[0] < 0.98 || got.Theme.VoteColor[1] < 0.56 || got.Theme.VoteColor[1] > 0.58 || got.Theme.VoteColor[2] < 0.22 || got.Theme.VoteColor[2] > 0.25 {
