@@ -26,7 +26,7 @@ import (
 	"github.com/Mimic890/hyperhack/internal/content"
 	"github.com/Mimic890/hyperhack/internal/ratelimit"
 	"github.com/Mimic890/hyperhack/internal/store"
-	"github.com/Mimic890/hyperhack/internal/syncer"
+	"github.com/Mimic890/hyperhack/internal/vault"
 )
 
 //go:embed web
@@ -128,7 +128,7 @@ type pages struct {
 	cfg       *config.Config
 	index     func() *content.Index
 	store     *store.Store
-	syncStats func() syncer.Stats
+	syncStats func() vault.Stats
 	tmpl      map[string]map[string]*template.Template // lang → page → template
 	css       []byte
 	cssV      string

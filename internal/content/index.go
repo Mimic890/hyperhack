@@ -3,10 +3,12 @@ package content
 import (
 	"log/slog"
 	"maps"
+	"net/url"
 	"slices"
 	"strings"
 
 	"github.com/blevesearch/bleve/v2"
+	"golang.org/x/net/html"
 )
 
 // Index is an immutable set of published posts.
@@ -21,6 +23,7 @@ type Index struct {
 	Links  Links   // top bar social links from home.md
 	Home   []Block // main page blocks
 
+	assets    map[string]bool   // asset keys the pages may serve publicly
 	themes    map[string][]byte // theme stylesheet ID → CSS
 	siteTheme string            // ID, empty when home.md sets no colors
 	postTheme map[*Post]string  // posts with colors of their own
@@ -37,7 +40,7 @@ type TagCount struct {
 func NewIndex(posts []*Post, log *slog.Logger) *Index {
 	posts = slices.Clone(posts)
 	slices.SortFunc(posts, func(a, b *Post) int { return strings.Compare(a.Key, b.Key) })
-	ix := &Index{bySlug: map[string]*Post{}, Home: DefaultHome()}
+	ix := &Index{bySlug: map[string]*Post{}, assets: map[string]bool{}, Home: DefaultHome()}
 	for _, p := range posts {
 		if p.Draft {
 			continue
@@ -50,6 +53,11 @@ func NewIndex(posts []*Post, log *slog.Logger) *Index {
 		ix.posts = append(ix.posts, p)
 	}
 	slices.SortStableFunc(ix.posts, func(a, b *Post) int { return b.Date.Compare(a.Date) })
+	for _, p := range ix.posts {
+		for _, k := range postAssets(p) {
+			ix.assets[k] = true
+		}
+	}
 	ix.byTag = map[string][]*Post{}
 	for _, p := range ix.posts {
 		for _, t := range p.Tags {
@@ -66,6 +74,82 @@ func NewIndex(posts []*Post, log *slog.Logger) *Index {
 		panic(err) // the mapping is static, so this is a bug, not bad input
 	}
 	return ix
+}
+
+// AllowAssets lets the pages serve these asset keys too: logos and the default
+// preview image live outside post bodies, so NewIndex cannot find them.
+func (ix *Index) AllowAssets(keys ...string) {
+	for _, k := range keys {
+		if k != "" {
+			ix.assets[k] = true
+		}
+	}
+}
+
+// HasAsset reports whether the key may be served publicly: a published post
+// or a logo names it. Drafts do not count, so their files stay private.
+func (ix *Index) HasAsset(key string) bool { return ix.assets[key] }
+
+// postAssets lists the assets/ keys a post page points at: its cover, images
+// and links from the body.
+func postAssets(p *Post) []string {
+	var keys []string
+	if p.Cover != "" {
+		keys = append(keys, p.Cover)
+	}
+	z := html.NewTokenizer(strings.NewReader(string(p.HTML)))
+	for {
+		tt := z.Next()
+		if tt == html.ErrorToken {
+			break
+		}
+		if tt != html.StartTagToken && tt != html.SelfClosingTagToken {
+			continue
+		}
+		for {
+			name, val, more := z.TagAttr()
+			switch string(name) {
+			case "src", "href":
+				keys = appendAssetKey(keys, string(val))
+			case "srcset":
+				for cand := range strings.SplitSeq(string(val), ",") {
+					if u, _, _ := strings.Cut(strings.TrimSpace(cand), " "); u != "" {
+						keys = appendAssetKey(keys, u)
+					}
+				}
+			}
+			if !more {
+				break
+			}
+		}
+	}
+	return keys
+}
+
+// appendAssetKey adds the vault key of an /assets/… or /thumb/<size>/assets/… URL.
+func appendAssetKey(keys []string, raw string) []string {
+	u, err := url.PathUnescape(raw)
+	if err != nil {
+		return keys
+	}
+	if i := strings.IndexAny(u, "?#"); i >= 0 {
+		u = u[:i]
+	}
+	u = strings.TrimPrefix(u, "/")
+	if rest, ok := strings.CutPrefix(u, "thumb/"); ok {
+		_, after, ok := strings.Cut(rest, "/")
+		if !ok {
+			return keys
+		}
+		u = after
+	}
+	if !strings.HasPrefix(u, "assets/") {
+		return keys
+	}
+	if k, err := Classify(u); err != nil || k != KindAsset {
+		return keys
+	}
+	return append(keys, u)
 }
 
 // SetTheme builds the stylesheets for the site theme and for each post that sets

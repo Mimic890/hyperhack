@@ -1,7 +1,6 @@
 package config
 
 import (
-	"fmt"
 	"net/netip"
 	"strings"
 	"testing"
@@ -12,10 +11,6 @@ func validEnv() map[string]string {
 	return map[string]string{
 		"SITE_NAME":       "Example",
 		"SITE_URL":        "https://example.com/",
-		"S3_ENDPOINT":     "https://s3.example.com",
-		"S3_BUCKET":       "blog",
-		"S3_ACCESS_KEY":   "access",
-		"S3_SECRET_KEY":   "secret",
 		"REINDEX_TOKEN":   strings.Repeat("r", 32),
 		"ALTCHA_HMAC_KEY": strings.Repeat("a", 32),
 		"VISITOR_SECRET":  strings.Repeat("v", 32),
@@ -45,6 +40,9 @@ func TestLoadDefaults(t *testing.T) {
 	if c.DefaultLang != "en" || c.LogFormat != "json" || c.PageSize != 10 || c.RSSLimit != 20 {
 		t.Errorf("bad defaults: %+v", c)
 	}
+	if c.VaultDir != "/vault" || c.DataDir != "/data" {
+		t.Errorf("vault %q, data %q", c.VaultDir, c.DataDir)
+	}
 	if c.RateVote != (Rate{10, time.Minute}) || c.RateSearch != (Rate{30, time.Minute}) {
 		t.Errorf("bad rate defaults: %+v %+v", c.RateVote, c.RateSearch)
 	}
@@ -65,8 +63,6 @@ func TestLoadRejectsPlaceholders(t *testing.T) {
 		"REINDEX_TOKEN":   long,
 		"ALTCHA_HMAC_KEY": long,
 		"VISITOR_SECRET":  "prefix-CHANGE-ME-suffix-with-enough-bytes",
-		"S3_ACCESS_KEY":   "change-me",
-		"S3_SECRET_KEY":   "change-me",
 	}
 	for name, value := range cases {
 		env := validEnv()
@@ -82,72 +78,15 @@ func TestLoadRejectsPlaceholders(t *testing.T) {
 	}
 }
 
-func localEnv() map[string]string {
-	env := validEnv()
-	for _, k := range []string{"S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"} {
-		delete(env, k)
-	}
-	env["LOCAL_VAULT_DIR"] = "/source"
-	return env
-}
-
-func TestLoadLocalSource(t *testing.T) {
-	c, err := load(localEnv())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c.LocalVaultDir != "/source" || c.S3Endpoint != nil {
-		t.Errorf("local = %q, endpoint = %v", c.LocalVaultDir, c.S3Endpoint)
-	}
-	if got := fmt.Sprint(c.Summary()...); !strings.Contains(got, "/source") || strings.Contains(got, "s3_endpoint") {
-		t.Errorf("summary = %s", got)
-	}
-	env := localEnv()
-	env["S3_REGION"] = "garage" // left over from .env.example
-	if _, err := load(env); err != nil {
-		t.Errorf("S3_REGION alone must not conflict: %v", err)
-	}
-}
-
-func TestLoadLocalSourceErrors(t *testing.T) {
-	for _, name := range []string{"S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"} {
-		env := localEnv()
-		env[name] = "https://s3.example.com"
-		if _, err := load(env); err == nil || !strings.Contains(err.Error(), "LOCAL_VAULT_DIR: cannot be used together with "+name) {
-			t.Errorf("%s: err = %v", name, err)
-		}
-	}
-	for _, dir := range []string{"/vault", "/vault/", "/vault/sub", "/"} {
-		env := localEnv()
-		env["LOCAL_VAULT_DIR"] = dir
-		if _, err := load(env); err == nil || !strings.Contains(err.Error(), "must not overlap VAULT_DIR") {
-			t.Errorf("%s: err = %v", dir, err)
-		}
-	}
-}
-
-// TestLoadS3StillRequired: without LOCAL_VAULT_DIR a lost S3 variable stays a startup error.
-func TestLoadS3StillRequired(t *testing.T) {
-	for _, name := range []string{"S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"} {
-		env := validEnv()
-		delete(env, name)
-		if _, err := load(env); err == nil || !strings.Contains(err.Error(), name+": required") {
-			t.Errorf("%s: err = %v", name, err)
-		}
-	}
-}
-
 func TestLoadErrors(t *testing.T) {
 	cases := map[string]string{
 		"SITE_NAME":        "",
 		"SITE_URL":         "ftp://example.com",
-		"S3_ENDPOINT":      "http://s3.example.com",
 		"REINDEX_TOKEN":    "short",
 		"ALTCHA_HMAC_KEY":  "",
 		"DEFAULT_LANG":     "de",
 		"LOG_LEVEL":        "loud",
 		"LOG_FORMAT":       "xml",
-		"POLL_INTERVAL":    "1s",
 		"PAGE_SIZE":        "0",
 		"RATE_LIMIT_VOTE":  "10",
 		"METRICS_ALLOW":    "10.0.0.0/33",
@@ -165,11 +104,6 @@ func TestLoadErrors(t *testing.T) {
 				t.Fatalf("err = %v, want error naming %s", err, name)
 			}
 		})
-	}
-	env := validEnv()
-	env["S3_ENDPOINT"] = "https://s3.example.com/blog"
-	if _, err := load(env); err == nil || !strings.Contains(err.Error(), "S3_ENDPOINT") {
-		t.Errorf("endpoint with path: err = %v", err)
 	}
 }
 

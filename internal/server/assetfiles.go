@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/Mimic890/hyperhack/internal/content"
-	"github.com/Mimic890/hyperhack/internal/mirror"
 )
 
 // inlineAssetMax is the largest favicon that still rides inside the page as a data:
@@ -90,7 +89,7 @@ func dataURL(mime string, data []byte) string {
 // get returns the description of the assets/ key, or false when the file is missing
 // or is not an image.
 func (a *assetFiles) get(key string) (assetFile, bool) {
-	if k, err := mirror.Classify(key); err != nil || k != mirror.Asset {
+	if k, err := content.Classify(key); err != nil || k != content.KindAsset {
 		return assetFile{}, false
 	}
 	mime := assetMIME[strings.ToLower(path.Ext(key))]

@@ -4,8 +4,6 @@ import (
 	"path"
 	"strings"
 	"testing"
-
-	"github.com/Mimic890/hyperhack/internal/mirror"
 )
 
 func TestParseSiteLogo(t *testing.T) {
@@ -60,7 +58,7 @@ func FuzzSiteLogo(f *testing.F) {
 			if k == "" {
 				continue
 			}
-			if kind, err := mirror.Classify(k); err != nil || kind != mirror.Asset || !logoExts[strings.ToLower(path.Ext(k))] {
+			if kind, err := Classify(k); err != nil || kind != KindAsset || !logoExts[strings.ToLower(path.Ext(k))] {
 				t.Fatalf("bad logo key %q", k)
 			}
 		}

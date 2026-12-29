@@ -34,9 +34,6 @@ func assetHandler(t *testing.T, local bool) (http.Handler, string) {
 	}
 	cfg := testConfig()
 	cfg.VaultDir = vault
-	if local {
-		cfg.LocalVaultDir = "/source"
-	}
 	return New(slog.New(slog.DiscardHandler), cfg, testDeps(t, func() *content.Index { return nil })), vault
 }
 
@@ -78,14 +75,6 @@ func TestAssetsLocalMode(t *testing.T) {
 		if body := do(h, "GET", path).Body.String(); body == "secret" || body == "{}" || body == "# post" {
 			t.Errorf("%s leaked %q", path, body)
 		}
-	}
-}
-
-// TestAssetsNotServedWithS3: with S3 the service must keep leaving /assets/* to Caddy.
-func TestAssetsNotServedWithS3(t *testing.T) {
-	h, _ := assetHandler(t, false)
-	if got := do(h, "GET", "/assets/a.png").Code; got != http.StatusNotFound {
-		t.Errorf("/assets/a.png = %d, want 404", got)
 	}
 }
 

@@ -14,7 +14,7 @@ import (
 	"github.com/Mimic890/hyperhack/internal/config"
 	"github.com/Mimic890/hyperhack/internal/content"
 	"github.com/Mimic890/hyperhack/internal/store"
-	"github.com/Mimic890/hyperhack/internal/syncer"
+	"github.com/Mimic890/hyperhack/internal/vault"
 )
 
 // Deps is what the handlers need from the rest of the service.
@@ -23,7 +23,7 @@ type Deps struct {
 	Sync      func(context.Context) error // bucket sync for /reindex
 	Index     func() *content.Index       // current posts, nil before the first load
 	Store     *store.Store
-	SyncStats func() syncer.Stats
+	SyncStats func() vault.Stats
 }
 
 // New returns the root handler. log is the base logger; components are added here.
@@ -56,9 +56,7 @@ func New(log *slog.Logger, cfg *config.Config, d Deps) http.Handler {
 	mux.HandleFunc("GET /metrics", p.metricsPage)
 	mux.HandleFunc("GET /static/fonts/{file}", p.font)
 	mux.HandleFunc("GET /static/theme/{file}", p.theme)
-	if cfg.LocalVaultDir != "" {
-		mux.HandleFunc("GET /assets/{path...}", p.asset)
-	}
+	mux.HandleFunc("GET /assets/{path...}", p.asset)
 	mux.HandleFunc("GET /", p.notFound)
 	mux.Handle("POST /reindex", reindex(p.log, cfg.ReindexToken, cfg.ReindexAllow, cfg.TrustedProxies, p.limit(p.lim.reindex, "reindex"), d.Sync))
 	// The "GET /" catch-all would answer GET on POST-only paths with 404; SPEC wants 405.

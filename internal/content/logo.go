@@ -6,8 +6,6 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
-
-	"github.com/Mimic890/hyperhack/internal/mirror"
 )
 
 // Logo holds asset keys of the site logos. Empty means the built-in mark.
@@ -35,7 +33,7 @@ func ParseSiteLogo(src []byte) (Logo, []string) {
 			return ""
 		}
 		key := strings.TrimPrefix(strings.TrimSpace(n.Value), "/")
-		if k, err := mirror.Classify(key); n.Kind != yaml.ScalarNode || err != nil || k != mirror.Asset || !logoExts[strings.ToLower(path.Ext(key))] {
+		if k, err := Classify(key); n.Kind != yaml.ScalarNode || err != nil || k != KindAsset || !logoExts[strings.ToLower(path.Ext(key))] {
 			problems = append(problems, fmt.Sprintf("%s ignored: must be an image inside assets/ (svg, png, jpg, webp, avif, gif)", name))
 			return ""
 		}

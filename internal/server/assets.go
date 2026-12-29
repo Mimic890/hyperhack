@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/Mimic890/hyperhack/internal/mirror"
+	"github.com/Mimic890/hyperhack/internal/content"
 )
 
 // assetCSP matches /assets/* in Caddyfile.example: a script inside an SVG cannot run.
@@ -14,7 +14,7 @@ const assetCSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline';
 // It opens its own os.Root because mirror.Mirror is not safe for concurrent use.
 func (p *pages) asset(w http.ResponseWriter, r *http.Request) {
 	key := "assets/" + r.PathValue("path")
-	if k, err := mirror.Classify(key); err != nil || k != mirror.Asset {
+	if k, err := content.Classify(key); err != nil || k != content.KindAsset {
 		p.notFound(w, r)
 		return
 	}
