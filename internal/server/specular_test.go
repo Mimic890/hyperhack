@@ -212,6 +212,8 @@ if (mode === "touch") {
   run(3400, 10);
   out.touchUp = drawOf(topbar, "uIntensity");
   out.touchUpWindow = drawOf(topbar, "uWindow");
+  run(3600, 40);
+  out.touchUpLate = drawOf(topbar, "uIntensity");
   // Only the lit button fades on lift; other canvases are not redrawn.
   out.touchUpOthers = [footer.ctx.draws || 0, vote.ctx.draws || 0, copy.ctx.draws || 0].map((n, i) => n - beforeUp[i]);
 }
@@ -311,6 +313,7 @@ process.stdout.write(JSON.stringify(out));`
 		TouchUpOthers []int
 		TouchDown     float64
 		TouchUp       float64
+		TouchUpLate   float64
 		TouchUpWindow [2]float64
 	}
 	if err := json.Unmarshal(touchOut, &touch); err != nil {
@@ -325,8 +328,11 @@ process.stdout.write(JSON.stringify(out));`
 	if touch.TouchDown < 0.5 {
 		t.Errorf("touch press did not light the button: %v", touch.TouchDown)
 	}
-	if touch.TouchUp > 0.05 {
-		t.Errorf("touch release still glowing after ~160ms: %v", touch.TouchUp)
+	if touch.TouchUp < 0.08 || touch.TouchUp > 0.6 {
+		t.Errorf("touch release should ease out, at ~160ms got %v", touch.TouchUp)
+	}
+	if touch.TouchUpLate > 0.05 {
+		t.Errorf("touch release still glowing after ~800ms: %v", touch.TouchUpLate)
 	}
 	if touch.TouchUpWindow[0] > 10.0/360+0.001 {
 		t.Errorf("touch release kept press window: %v", touch.TouchUpWindow[0])

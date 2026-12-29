@@ -347,11 +347,10 @@ void main() {
       diff -= Math.round(diff);
       state.spot = wrap(state.spot + diff * (1 - Math.exp(-dt * 8)));
       const level = cfg.idle + (1 - cfg.idle) * (target ? target.near : 0);
-      // The light belongs to hover and press only: once the pointer is off the
-      // button it fades fast instead of trailing behind a passing cursor.
-      const rate = inst.quicken || !steering ? 24 : 7;
-      state.level += (level - state.level) * (1 - Math.exp(-dt * rate));
-      state.press *= Math.exp(-dt * 5);
+      // The light belongs to hover and press only; after the pointer leaves (or a
+      // finger lifts) it eases out over about half a second on every device.
+      state.level += (level - state.level) * (1 - Math.exp(-dt * 10));
+      state.press *= Math.exp(-dt * 4);
       const settling = Math.abs(diff) > 0.0002 || Math.abs(level - state.level) > 0.001 || state.press > 0.002;
       if (settling || inst.dirty) {
         draw(inst);
@@ -360,7 +359,6 @@ void main() {
       if (settling) again = true;
       else {
         inst.last = 0;
-        inst.quicken = false;
       }
     }
     if (again) raf = requestAnimationFrame(tick);
@@ -392,7 +390,6 @@ void main() {
       visible: true,
       dirty: true,
       measured: false,
-      quicken: false,
       cfg: {
         followMouse: true,
         intensity: 1,
@@ -409,7 +406,6 @@ void main() {
       pointer.x = event.clientX;
       pointer.y = event.clientY;
       pointer.known = true;
-      for (const other of instances) other.quicken = false;
       if (!el.disabled) inst.state.press = 1;
       wake();
     });
@@ -433,7 +429,6 @@ void main() {
       const active = inst.state.press > 0.002 || inst.state.level > 0.001;
       inst.state.press = 0;
       if (!active) continue;
-      inst.quicken = true;
       inst.dirty = true;
       lit = true;
     }
