@@ -36,6 +36,8 @@ const (
 	// safetyScan rescans the folder now and then, in case a file event was missed.
 	// shortcut: the interval is fixed; make it a setting if vaults ever grow large.
 	safetyScan = 10 * time.Minute
+	// dueCheck publishes scheduled posts soon after their date.
+	dueCheck = 30 * time.Second
 )
 
 // Options holds the limits from the config.
@@ -72,7 +74,11 @@ type Vault struct {
 	warned    map[string]string // key → version already warned about
 	maxWarned bool
 
-	index atomic.Pointer[content.Index]
+	index    atomic.Pointer[content.Index]
+	allPosts atomic.Pointer[[]*content.Post] // every parsed post, including drafts and future ones
+
+	now   func() time.Time
+	dueAt atomic.Int64 // unix nanoseconds of the earliest future post, 0 if none
 
 	lastAttempt, lastSuccess atomic.Int64 // unix seconds
 	errors, files            atomic.Int64
@@ -102,6 +108,7 @@ func New(dir string, r *content.Renderer, opts Options, log *slog.Logger) *Vault
 		log:         log.With("component", "sync"),
 		rlog:        log.With("component", "render"),
 		indexNowURL: indexNowURL,
+		now:         time.Now,
 		state:       map[string]string{},
 		cache:       map[string]cached{},
 		warned:      map[string]string{},
@@ -150,6 +157,8 @@ func (v *Vault) Run(ctx context.Context, ready *atomic.Bool) error {
 	}
 	safety := time.NewTicker(safetyScan)
 	defer safety.Stop()
+	due := time.NewTicker(dueCheck)
+	defer due.Stop()
 
 	for {
 		select {
@@ -185,8 +194,18 @@ func (v *Vault) Run(ctx context.Context, ready *atomic.Bool) error {
 			rescan()
 		case <-safety.C:
 			rescan()
+		case <-due.C:
+			if v.dueReached() {
+				rescan()
+			}
 		}
 	}
+}
+
+// dueReached reports whether the earliest future post is due now.
+func (v *Vault) dueReached() bool {
+	at := v.dueAt.Load()
+	return at != 0 && !v.now().Before(time.Unix(0, at))
 }
 
 // inVault reports whether a fired event can touch content the service reads.
@@ -299,7 +318,8 @@ func (v *Vault) sync(ctx context.Context) error {
 	changed := added+updated+removed > 0
 	v.state = files
 	old := v.index.Load()
-	if !changed && old != nil {
+	due := v.dueReached()
+	if !changed && !due && old != nil {
 		v.log.Debug("vault scan done", "files", len(files))
 		return ctx.Err()
 	}
@@ -309,13 +329,13 @@ func (v *Vault) sync(ctx context.Context) error {
 	ix := v.rebuild(files)
 	v.index.Store(ix)
 	// No ping without an old index: the first load is not a change.
-	if changed && old != nil && v.opts.IndexNowKey != "" {
+	if (changed || due) && old != nil && v.opts.IndexNowKey != "" {
 		if urls := v.changedURLs(old, ix); len(urls) > 0 {
 			go v.indexNow(urls)
 		}
 	}
 	level := slog.LevelDebug
-	if changed {
+	if changed || due {
 		level = slog.LevelInfo
 	}
 	v.log.Log(ctx, level, "vault scan done", "added", added, "updated", updated, "removed", removed, "files", len(files), "posts", len(ix.Posts()))
@@ -418,7 +438,27 @@ func (v *Vault) rebuild(files map[string]string) *content.Index {
 		}
 	}
 	v.cache = next
-	ix := content.NewIndex(posts, v.rlog)
+	now := v.now()
+	var due int64
+	var visible []*content.Post
+	for _, p := range posts {
+		if !p.Draft && p.Date.After(now) {
+			if d := p.Date.UnixNano(); due == 0 || d < due {
+				due = d
+			}
+			continue
+		}
+		visible = append(visible, p)
+	}
+	v.dueAt.Store(due)
+	slices.SortFunc(posts, func(a, b *content.Post) int {
+		if c := b.Date.Compare(a.Date); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Key, b.Key)
+	})
+	v.allPosts.Store(&posts)
+	ix := content.NewIndex(visible, v.rlog)
 	ix.Home = v.loadHome(files[HomeKey])
 	legacy := ""
 	if _, ok := files[LogoKey]; ok {
