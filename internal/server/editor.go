@@ -471,10 +471,12 @@ func (p *pages) adminSave(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	// Browsers post textarea line breaks as CRLF; the vault keeps LF files.
+	body := strings.ReplaceAll(v.Body, "\r\n", "\n")
 	src, err := content.Compose(content.Source{
 		Title: title, Description: strings.TrimSpace(v.Description), Date: date, Time: tm, Timezone: tz,
 		Tags: tags, Cover: cover, Lang: lang, Draft: v.Draft,
-	}, v.Body)
+	}, body)
 	if err != nil {
 		p.log.Error("compose post", "err", err)
 		fail(http.StatusInternalServerError, "ed_err_save", "")

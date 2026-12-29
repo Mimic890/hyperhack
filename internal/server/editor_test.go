@@ -102,7 +102,7 @@ func TestEditorSaveAndPublish(t *testing.T) {
 
 	rec := s.postForm(t, "/admin/save", url.Values{
 		"csrf": {csrf}, "slug": {"kak-provesti-leto"}, "title": {"Как провести лето"},
-		"tags": {"Go, жизнь"}, "body": {"Привет, **мир**!"}, "lang": {"ru"},
+		"tags": {"Go, жизнь"}, "body": {"Привет, **мир**!\r\nВторая строка."}, "lang": {"ru"},
 	}, c)
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/edit?key=kak-provesti-leto.md&ok=saved" {
 		t.Fatalf("save = %d %q %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
@@ -115,6 +115,9 @@ func TestEditorSaveAndPublish(t *testing.T) {
 	mustContain(t, file, "---\ntitle: Как провести лето\n", "\ndate: ", "\ntime: ", "\nlang: ru\n", "- go", "- жизнь", "\n---\n", "Привет, **мир**!")
 	if strings.Contains(file, "draft:") {
 		t.Error("published post carries a draft field")
+	}
+	if strings.Contains(file, "\r") {
+		t.Error("file body kept CRLF line breaks")
 	}
 	// Visible on the site, in the feed and in the index straight away.
 	if p := s.get("/posts/kak-provesti-leto"); p.Code != 200 || !strings.Contains(p.Body.String(), "<strong>мир</strong>") {
