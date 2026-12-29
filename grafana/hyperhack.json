@@ -566,7 +566,7 @@
               "Value #B": "Avg time (s)",
               "Value #C": "Read to end",
               "Value #D": "Code copies",
-              "Value #E": "Likes",
+              "Value #E": "Likes"
             }
           }
         }
@@ -1517,8 +1517,8 @@
     {
       "type": "stat",
       "id": 30,
-      "title": "Bucket objects",
-      "description": "Keys in the last bucket listing, ignored ones too.",
+      "title": "Vault files",
+      "description": "Files in the vault read by the last scan.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -1630,69 +1630,6 @@
     },
     {
       "type": "stat",
-      "id": 32,
-      "title": "Failed downloads",
-      "description": "Objects that failed to download in the selected range; the old copy is kept.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 75,
-        "w": 6,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "increase(hyperhack_sync_fetch_failures_total[$__range])",
-          "legendFormat": "",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 1
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value",
-        "justifyMode": "auto"
-      }
-    },
-    {
-      "type": "stat",
       "id": 33,
       "title": "Since last attempt",
       "description": "Time since the last sync started.",
@@ -1701,7 +1638,7 @@
         "uid": "${ds}"
       },
       "gridPos": {
-        "x": 18,
+        "x": 12,
         "y": 75,
         "w": 6,
         "h": 4
