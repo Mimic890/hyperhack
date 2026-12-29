@@ -107,9 +107,10 @@ func (r *Renderer) Parse(key string, src []byte) (*Post, error) {
 		return nil, errors.New("missing title")
 	}
 	if f.Date == "" {
-		return nil, errors.New("missing date")
-	}
-	if p.Date, err = parseDate(f.Date); err != nil {
+		if !p.Draft {
+			return nil, errors.New("missing date")
+		}
+	} else if p.Date, err = parseDate(f.Date); err != nil {
 		return nil, fmt.Errorf("date: %w", err)
 	}
 	if f.Updated != "" {
