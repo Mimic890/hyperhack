@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
 	"io"
@@ -20,16 +19,15 @@ const davTimeout = 10 * time.Minute
 
 // dav serves the vault over WebDAV with RATE_LIMIT_DAV, Basic auth and MAX_ASSET_BYTES.
 func (p *pages) dav() http.Handler {
-	want := sha256.Sum256([]byte(p.cfg.WebDAVPassword))
+	want := []byte(p.cfg.WebDAVPassword)
 	locks := webdav.NewMemLS()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if p.limit(p.lim.dav, "dav")(w, r) {
 			return
 		}
 		_, pass, ok := r.BasicAuth()
-		// Hash both sides so the compare takes the same time for any password length.
-		got := sha256.Sum256([]byte(pass))
-		if !ok || subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
+		// ConstantTimeCompare is constant-time on equal lengths only; the password length is not a secret.
+		if !ok || subtle.ConstantTimeCompare([]byte(pass), want) != 1 {
 			w.Header().Set("WWW-Authenticate", `Basic realm="vault", charset="UTF-8"`)
 			http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
 			return
