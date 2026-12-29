@@ -11,7 +11,7 @@ English version: [README.md](README.md).
 - Светлая и тёмная темы. Интерфейс на английском и русском.
 - Поиск на английском и русском: с учётом опечаток и поиском по мере ввода. `Ctrl K`, `Cmd K` или `/` открывают палитру на любой странице; `#тег` в запросе фильтрует по тегу.
 - Теги, RSS, sitemap, Open Graph, JSON-LD, `llms.txt` и IndexNow.
-- На каждом посте — время чтения, число просмотров, лайки и дизлайки. Голоса анонимные и требуют решения ALTCHA (proof of work).
+- На каждом посте — время чтения, число просмотров и лайки (реакция-сердечко). Лайки анонимные и требуют решения ALTCHA (proof of work).
 - Приватные метрики по постам на `/metrics` (формат Prometheus) и дашборд Grafana.
 
 Устройство описано в [SPEC.ru.md](SPEC.ru.md).
@@ -253,7 +253,7 @@ blocks:
 | `tags` | `limit` 1–20, по умолчанию 6 | «Все посты» и самые частые теги с числом постов. |
 | `featured` | нет | Последний пост карточкой. |
 | `posts` | `group: year` или `none` (по умолчанию), `limit` 1–100, по умолчанию `PAGE_SIZE` | Список постов с пагинацией, без поста из `featured`. Используется только первый блок `posts`. |
-| `popular` | `limit` 1–10, по умолчанию 4 | Самые просматриваемые посты за последние `POPULAR_DAYS` дней, с просмотрами, лайками и дизлайками. Скрыт, пока нет просмотров. |
+| `popular` | `limit` 1–10, по умолчанию 4 | Самые просматриваемые посты за последние `POPULAR_DAYS` дней, с просмотрами и лайками. Скрыт, пока нет просмотров. |
 
 - Блоки идут сверху вниз в порядке файла. На странице 2 и дальше показывается только блок `posts`.
 - `area: side` ставит любой блок в правую колонку на экранах от 860 px; на меньших он идёт после остальных.
@@ -465,7 +465,7 @@ scrape_configs:
 
 Дашборд — [grafana/hyperhack.json](grafana/hyperhack.json). В Grafana: **Dashboards → New → Import**, загрузите файл и выберите источник данных. Нужен источник данных типа Prometheus, направленный на VictoriaMetrics. Панели:
 
-- Overview: число постов, просмотры, среднее время на странице, лайки, дизлайки, время с последней синхронизации.
+- Overview: число постов, просмотры, среднее время на странице, лайки, время с последней синхронизации.
 - Posts: просмотры по дням, таблица по постам (просмотры, время, дочитывания, копирования кода, голоса), глубина чтения, голоса по дням.
 - Readers: источник трафика, устройство, язык интерфейса, тема, переходы по внешним ссылкам.
 - Search: запросы и запросы без результатов по часам, задержка, топ запросов, топ запросов без результатов.
@@ -489,7 +489,7 @@ scrape_configs:
 | `hyperhack_post_outbound_clicks_total` | counter | `slug`, `host` |
 | `hyperhack_post_code_copies_total` | counter | `slug` |
 | `hyperhack_post_votes_total` | counter | `slug`, `vote` |
-| `hyperhack_post_likes`, `hyperhack_post_dislikes` | gauge | `slug` |
+| `hyperhack_post_likes` | gauge | `slug` |
 | `hyperhack_posts` | gauge | |
 | `hyperhack_sync_last_attempt_timestamp_seconds`, `hyperhack_sync_last_success_timestamp_seconds` | gauge | |
 | `hyperhack_sync_errors_total`, `hyperhack_sync_fetch_failures_total` | counter | |

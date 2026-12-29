@@ -20,7 +20,7 @@ import (
 
 var vidRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
-var voteValues = map[string]int{"like": store.Like, "dislike": store.Dislike, "none": store.None}
+var voteValues = map[string]int{"like": store.Like, "none": store.None}
 
 func voteName(v int) string {
 	for name, n := range voteValues {
@@ -237,12 +237,11 @@ type voteRequest struct {
 }
 
 type voteResponse struct {
-	Likes    int64  `json:"likes"`
-	Dislikes int64  `json:"dislikes"`
-	Vote     string `json:"vote"`
+	Likes int64  `json:"likes"`
+	Vote  string `json:"vote"`
 }
 
-// apiVote handles POST /api/vote: one vote per vid cookie per post, each behind ALTCHA.
+// apiVote handles POST /api/vote: one like per vid cookie per post, each behind ALTCHA.
 func (p *pages) apiVote(w http.ResponseWriter, r *http.Request) {
 	if p.limit(p.lim.vote, "vote")(w, r) {
 		return
@@ -292,7 +291,7 @@ func (p *pages) apiVote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.vlog.Debug("vote", "slug", post.Slug, "vote", req.Vote, "was", voteName(prev))
-	writeJSON(w, voteResponse{Likes: counts.Likes, Dislikes: counts.Dislikes, Vote: req.Vote})
+	writeJSON(w, voteResponse{Likes: counts.Likes, Vote: req.Vote})
 }
 
 // apiBeacon handles POST /api/beacon: one delta of a page view's metrics.

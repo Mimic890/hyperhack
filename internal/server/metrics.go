@@ -142,7 +142,7 @@ var postFamilies = []struct{ metric, name, label, help string }{
 	{store.Theme, "hyperhack_post_ui_theme_total", "theme", "Views by theme."},
 	{store.Outbound, "hyperhack_post_outbound_clicks_total", "host", "Clicks on external links, by host."},
 	{store.Copy, "hyperhack_post_code_copies_total", "", "Copies from code blocks."},
-	{store.VoteCast, "hyperhack_post_votes_total", "vote", "Likes and dislikes cast."},
+	{store.VoteCast, "hyperhack_post_votes_total", "vote", "Likes cast."},
 }
 
 // metricsPage handles GET /metrics: private network only (METRICS_ALLOW).
@@ -184,10 +184,6 @@ func (p *pages) metricsPage(w http.ResponseWriter, r *http.Request) {
 		e.family("hyperhack_post_likes", "gauge", "Current likes.")
 		for _, post := range ix.Posts() {
 			e.sample("hyperhack_post_likes", float64(votes[post.Slug].Likes), "slug", post.Slug)
-		}
-		e.family("hyperhack_post_dislikes", "gauge", "Current dislikes.")
-		for _, post := range ix.Posts() {
-			e.sample("hyperhack_post_dislikes", float64(votes[post.Slug].Dislikes), "slug", post.Slug)
 		}
 		e.family("hyperhack_posts", "gauge", "Published posts in the index.")
 		e.sample("hyperhack_posts", float64(len(ix.Posts())))

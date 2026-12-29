@@ -56,7 +56,7 @@ func TestPostLayout(t *testing.T) {
 			`<div class="prose">`, `<h2 id="one-two">`,
 			`<blockquote class="callout callout-tip"><p class="callout-title">Hint</p>`,
 			`<div class="code-block"><div class="code-head" data-lang="go"></div>`,
-			`Was this post helpful?`, `data-vote="like"`, `data-vote="dislike"`, `role="status"`,
+			`Was this post helpful?`, `class="pulse-heart" data-vote="like" data-count="0" data-liked="false" aria-pressed="false"`, `<span class="pulse-heart__count" aria-hidden="true">0</span>`, `role="status"`,
 			`<button type="button" class="vote share specular-button" aria-label="Share" title="Share" hidden><canvas class="specular-button__light" aria-hidden="true"></canvas><svg`, `</footer>`,
 			`<nav class="post-nav" lang="en" aria-label="More posts">`,
 			`<a class="post-card specular-button" href="/posts/plain"><canvas class="specular-button__light" aria-hidden="true"></canvas><span class="label">Previous post</span><strong lang="ru">Plain</strong></a>`,

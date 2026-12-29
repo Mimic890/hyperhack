@@ -11,7 +11,7 @@ You write posts in Obsidian or any Markdown editor. The blog reads them from an 
 - Light and dark themes. The UI is in English and Russian.
 - Search in English and Russian, with typo tolerance and search-as-you-type. `Ctrl K`, `Cmd K` or `/` open a palette on any page; `#tag` in a query filters by tag.
 - Tags, RSS, sitemap, Open Graph, JSON-LD, `llms.txt` and IndexNow.
-- Each post shows its reading time, view count, likes and dislikes. Votes are anonymous and need an ALTCHA proof of work.
+- Each post shows its reading time, view count and likes (a heart reaction). Likes are anonymous and need an ALTCHA proof of work.
 - Private per-post metrics on `/metrics` (Prometheus format), with a Grafana dashboard.
 
 The design is in [SPEC.md](SPEC.md).
@@ -253,7 +253,7 @@ blocks:
 | `tags` | `limit` 1–20, default 6 | "All posts" and the most used tags with post counts. |
 | `featured` | none | The latest post as a card. |
 | `posts` | `group: year` or `none` (default), `limit` 1–100, default `PAGE_SIZE` | Post list with pagination, without the `featured` post. Only the first `posts` block is used. |
-| `popular` | `limit` 1–10, default 4 | Most viewed posts of the last `POPULAR_DAYS` days, with views, likes and dislikes. Hidden until there are views. |
+| `popular` | `limit` 1–10, default 4 | Most viewed posts of the last `POPULAR_DAYS` days, with views and likes. Hidden until there are views. |
 
 - Blocks appear from top to bottom in file order. Pages 2 and on show only the `posts` block.
 - `area: side` puts any block into a right column on screens from 860 px; below that it goes after the others.
@@ -465,7 +465,7 @@ If VictoriaMetrics runs in Docker, use an address it can reach, e.g. put it in t
 
 [grafana/hyperhack.json](grafana/hyperhack.json) is the dashboard. In Grafana: **Dashboards → New → Import**, upload the file, then pick the data source. It needs a Prometheus-type data source pointed at VictoriaMetrics. Panels:
 
-- Overview: posts, views, average time on page, likes, dislikes, time since the last sync.
+- Overview: posts, views, average time on page, likes, time since the last sync.
 - Posts: views per day, a per-post table (views, time, read to end, code copies, votes), read depth, votes per day.
 - Readers: traffic source, device, UI language, theme, outbound clicks.
 - Search: queries and zero-result queries per hour, latency, top queries, top zero-result queries.
@@ -489,7 +489,7 @@ The `Post` variable filters the post panels.
 | `hyperhack_post_outbound_clicks_total` | counter | `slug`, `host` |
 | `hyperhack_post_code_copies_total` | counter | `slug` |
 | `hyperhack_post_votes_total` | counter | `slug`, `vote` |
-| `hyperhack_post_likes`, `hyperhack_post_dislikes` | gauge | `slug` |
+| `hyperhack_post_likes` | gauge | `slug` |
 | `hyperhack_posts` | gauge | |
 | `hyperhack_sync_last_attempt_timestamp_seconds`, `hyperhack_sync_last_success_timestamp_seconds` | gauge | |
 | `hyperhack_sync_errors_total`, `hyperhack_sync_fetch_failures_total` | counter | |

@@ -129,7 +129,7 @@ func TestVote(t *testing.T) {
 	s := seoSite(t)
 	p := solve(t, s)
 	rec := s.do("POST", "/api/vote", voteBody(t, "like", p), jsonSameOrigin)
-	if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"likes":1,"dislikes":0,"vote":"like"}` {
+	if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"likes":1,"vote":"like"}` {
 		t.Fatalf("vote = %d %s", rec.Code, rec.Body)
 	}
 	var vid *http.Cookie
@@ -146,12 +146,16 @@ func TestVote(t *testing.T) {
 		t.Errorf("replay = %d", rec.Code)
 	}
 	page := s.get("/posts/zametka", vid).Body.String()
-	mustContain(t, page, `data-vote="like" aria-pressed="true"`, `<span class="n">1</span>`, `src="/static/altcha.js?v=`, `src="/static/post.js?v=`)
-	// Change to dislike with the same cookie, then remove.
-	if rec := s.do("POST", "/api/vote", voteBody(t, "dislike", solve(t, s)), jsonSameOrigin, vid); !strings.Contains(rec.Body.String(), `{"likes":0,"dislikes":1,"vote":"dislike"}`) {
-		t.Errorf("change = %d %s", rec.Code, rec.Body)
+	mustContain(t, page, `class="pulse-heart" data-vote="like" data-count="1" data-liked="true" aria-pressed="true"`, `<span class="pulse-heart__count" aria-hidden="true">1</span>`, `src="/static/altcha.js?v=`, `src="/static/pulse-heart.js?v=`, `src="/static/post.js?v=`)
+	if strings.Contains(page, `data-vote="dislike"`) {
+		t.Error("dislike button is still on the page")
 	}
-	if rec := s.do("POST", "/api/vote", voteBody(t, "none", solve(t, s)), jsonSameOrigin, vid); !strings.Contains(rec.Body.String(), `{"likes":0,"dislikes":0,"vote":"none"}`) {
+	// Dislikes are gone: the old button and its API value are rejected.
+	if rec := s.do("POST", "/api/vote", voteBody(t, "dislike", solve(t, s)), jsonSameOrigin, vid); rec.Code != 400 {
+		t.Errorf("dislike = %d", rec.Code)
+	}
+	// Remove the like with the same cookie.
+	if rec := s.do("POST", "/api/vote", voteBody(t, "none", solve(t, s)), jsonSameOrigin, vid); !strings.Contains(rec.Body.String(), `{"likes":0,"vote":"none"}`) {
 		t.Errorf("remove = %d %s", rec.Code, rec.Body)
 	}
 	// Bad inputs.
@@ -166,7 +170,11 @@ func TestVote(t *testing.T) {
 	if rec := s.do("POST", "/api/vote", `{"slug":"zametka","vote":"like"}`, jsonSameOrigin); rec.Code != http.StatusForbidden {
 		t.Errorf("no altcha = %d", rec.Code)
 	}
-	mustContain(t, s.get("/metrics").Body.String(), `hyperhack_post_votes_total{slug="zametka",vote="like"} 1`, `hyperhack_post_votes_total{slug="zametka",vote="dislike"} 1`, `hyperhack_post_likes{slug="zametka"} 0`)
+	metrics := s.get("/metrics").Body.String()
+	mustContain(t, metrics, `hyperhack_post_votes_total{slug="zametka",vote="like"} 1`, `hyperhack_post_likes{slug="zametka"} 0`)
+	if strings.Contains(metrics, "dislikes") {
+		t.Error("dislikes metric is still exported")
+	}
 }
 
 func TestRateLimits(t *testing.T) {
@@ -263,7 +271,7 @@ func TestPopular(t *testing.T) {
 
 func TestStaticScripts(t *testing.T) {
 	s := seoSite(t)
-	for _, name := range []string{"search.js", "altcha.js", "post.js"} {
+	for _, name := range []string{"search.js", "altcha.js", "post.js", "pulse-heart.js"} {
 		if rec := s.get("/static/" + name); rec.Code != 200 || rec.Header().Get("Content-Type") != "text/javascript; charset=utf-8" {
 			t.Errorf("%s = %d", name, rec.Code)
 		}

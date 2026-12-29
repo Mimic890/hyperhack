@@ -251,10 +251,15 @@ void main() {
     const halfY = inst.view.height / 2;
     const x = (pointer.x - rect.left - rect.width / 2) / scale;
     const y = (rect.top + rect.height / 2 - pointer.y) / scale;
-    const distance = Math.hypot(Math.max(Math.abs(x) - halfX, 0), Math.max(Math.abs(y) - halfY, 0));
+    const r = cornerRadius(inst);
+    // Distance to the rounded shape, not its bounding box: a pill's corners are
+    // outside the button, so a pointer passing near an end must not light it.
+    const qx = Math.abs(x) - (halfX - r);
+    const qy = Math.abs(y) - (halfY - r);
+    const distance = Math.max(0, Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r);
     const t = clamp(1 - distance / cfg.proximity, 0, 1);
     const near = t * t * (3 - 2 * t);
-    const nearest = loopPosition(x, y, halfX, halfY, cornerRadius(inst));
+    const nearest = loopPosition(x, y, halfX, halfY, r);
     if (distance > 0) return { spot: nearest, near };
     const depth = clamp(Math.min(halfX - Math.abs(x), halfY - Math.abs(y)) / (halfY * 0.8), 0, 1);
     const sway = restSpot(inst) - (x / halfX) * 0.06 - (y / halfY) * 0.02;
@@ -342,7 +347,10 @@ void main() {
       diff -= Math.round(diff);
       state.spot = wrap(state.spot + diff * (1 - Math.exp(-dt * 8)));
       const level = cfg.idle + (1 - cfg.idle) * (target ? target.near : 0);
-      state.level += (level - state.level) * (1 - Math.exp(-dt * (inst.quicken ? 24 : 7)));
+      // Hover-only buttons drop their light at once when the pointer leaves;
+      // bordered buttons keep the slower, soft fade.
+      const rate = inst.quicken || (cfg.proximity <= 1 && !steering) ? 24 : 7;
+      state.level += (level - state.level) * (1 - Math.exp(-dt * rate));
       state.press *= Math.exp(-dt * 5);
       const settling = Math.abs(diff) > 0.0002 || Math.abs(level - state.level) > 0.001 || state.press > 0.002;
       if (settling || inst.dirty) {

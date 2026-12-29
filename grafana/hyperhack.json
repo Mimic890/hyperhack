@@ -285,57 +285,6 @@
     },
     {
       "type": "stat",
-      "id": 6,
-      "title": "Dislikes",
-      "description": "Current dislikes.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "sum(hyperhack_post_dislikes{slug=~\"$slug\"})",
-          "legendFormat": "",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "text"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value",
-        "justifyMode": "auto"
-      }
-    },
-    {
-      "type": "stat",
       "id": 7,
       "title": "Since last sync",
       "description": "Time since the last successful bucket sync. Orange after 10 min, red after 1 h.",
@@ -555,18 +504,6 @@
           "instant": true,
           "range": false,
           "format": "table"
-        },
-        {
-          "refId": "F",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "sum by (slug) (hyperhack_post_dislikes{slug=~\"$slug\"})",
-          "legendFormat": "",
-          "instant": true,
-          "range": false,
-          "format": "table"
         }
       ],
       "fieldConfig": {
@@ -630,7 +567,6 @@
               "Value #C": "Read to end",
               "Value #D": "Code copies",
               "Value #E": "Likes",
-              "Value #F": "Dislikes"
             }
           }
         }
@@ -693,7 +629,7 @@
       "type": "timeseries",
       "id": 12,
       "title": "Votes per day",
-      "description": "Likes and dislikes cast per day.",
+      "description": "Likes cast per day.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"

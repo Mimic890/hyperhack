@@ -82,7 +82,7 @@ type pageData struct {
 	Older  *content.Post // next older post, for the footer card
 	Views  int64
 	Votes  store.Votes
-	MyVote int // store.Like, store.Dislike or store.None
+	MyVote int // store.Like or store.None
 
 	Tag   string // tag page
 	Query string
@@ -199,7 +199,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	p.css = minifyCSS(append(css, chromaCSS()...))
 	p.cssV = versioned("/static/style.css", p.css)
 	p.scripts = map[string]script{}
-	for _, name := range []string{"search.js", "altcha.js", "post.js", "transition.js", "nav.js", "theme.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "glow.js", "prefetch.js", "pele.js", "diagram.js", "footfx.js", "errorfx.js", "specular.js"} {
+	for _, name := range []string{"search.js", "altcha.js", "post.js", "pulse-heart.js", "transition.js", "nav.js", "theme.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "glow.js", "prefetch.js", "pele.js", "diagram.js", "footfx.js", "errorfx.js", "specular.js"} {
 		b, err := webFS.ReadFile("web/static/" + name)
 		if err != nil {
 			panic(err)
@@ -773,7 +773,7 @@ func (p *pages) post(w http.ResponseWriter, r *http.Request) {
 		d.Image = p.abs(assetPath(post.Cover))
 	}
 	d.JSONLD = p.jsonLD(post, d.Canonical, d.Image)
-	d.JS = append(d.JS, p.scripts["altcha.js"].url, p.scripts["post.js"].url)
+	d.JS = append(d.JS, p.scripts["altcha.js"].url, p.scripts["pulse-heart.js"].url, p.scripts["post.js"].url)
 	if post.Diagrams {
 		d.JS = append(d.JS, p.scripts["pele.js"].url, p.scripts["diagram.js"].url)
 	}

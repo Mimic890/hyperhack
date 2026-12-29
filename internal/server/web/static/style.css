@@ -2301,20 +2301,6 @@ pre {
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.vote[aria-pressed="true"] {
-  border-color: var(--uv);
-  background: var(--uv-soft);
-  color: var(--text);
-}
-.vote[aria-pressed="true"] svg {
-  color: var(--uv);
-}
-.vote:disabled {
-  cursor: default;
-}
-.votes[aria-busy="true"] .vote {
-  opacity: 0.6;
-}
 .vote-status {
   margin: 0;
 }
@@ -2406,6 +2392,11 @@ pre {
   width: 1em;
   height: 1em;
   flex: none;
+}
+.popular .stat-like svg {
+  color: #ff4d6d;
+  fill: currentColor;
+  stroke: none;
 }
 
 /* Error page */
@@ -2954,6 +2945,155 @@ a,
 .accent-mixing *::after {
   transition: none !important;
 }
+/* PulseHeart: the like reaction on a post (React Bits PulseHeart port). */
+.pulse-heart {
+  --ph-size: 28px;
+  --ph-corner: 999px;
+  --ph-pill: var(--raise);
+  --ph-idle: var(--muted);
+  --ph-liked: #ff4d6d;
+  --ph-text: var(--text);
+  --ph-roll: 350ms;
+  --ph-stroke: 1.75px;
+  --ph-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ph-corner);
+  background: none;
+  color: var(--ph-text);
+  font-family: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  outline: none;
+  transition: transform 160ms var(--ph-ease-out);
+}
+.pulse-heart[data-pressed] {
+  transform: scale(0.97);
+}
+.pulse-heart:focus-visible {
+  outline: 1.5px solid color-mix(in srgb, var(--ph-text) 45%, transparent);
+  outline-offset: 3px;
+}
+.pulse-heart:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.pulse-heart__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--ph-size) * 0.25);
+  padding: calc(var(--ph-size) * 0.3);
+  padding-inline-end: calc(var(--ph-size) * 0.4);
+  border-radius: var(--ph-corner);
+  background: var(--ph-pill);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    inset 0 2px 1px -1px rgba(255, 255, 255, 0.07),
+    0 2px 4px rgba(0, 0, 0, 0.07),
+    0 5px 14px rgba(0, 0, 0, 0.04);
+  transition: background-color 200ms ease;
+  transform-origin: center;
+}
+.pulse-heart[data-liked="true"] .pulse-heart__pill {
+  background: color-mix(in srgb, var(--ph-liked) 8%, var(--ph-pill));
+}
+.pulse-heart__heart {
+  display: block;
+  width: var(--ph-size);
+  height: var(--ph-size);
+  color: var(--ph-idle);
+  transform-origin: center;
+  transition: color 160ms ease;
+}
+.pulse-heart__heart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--ph-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pulse-heart__heart svg * {
+  vector-effect: non-scaling-stroke;
+}
+.pulse-heart[data-liked="true"] .pulse-heart__heart svg {
+  fill: currentColor;
+}
+.pulse-heart[data-liked="true"] .pulse-heart__heart {
+  color: var(--ph-liked);
+  filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--ph-liked) 28%, transparent));
+}
+.pulse-heart[data-running] .pulse-heart__heart,
+.pulse-heart[data-instant] .pulse-heart__heart {
+  transition: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pulse-heart:not([data-liked="true"]):not(:disabled):hover .pulse-heart__heart {
+    color: color-mix(in srgb, var(--ph-idle) 45%, var(--ph-liked));
+  }
+}
+.pulse-heart__count {
+  display: inline-flex;
+  font-size: calc(var(--ph-size) * 0.5);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ph-text);
+}
+.pulse-heart__count > span {
+  display: block;
+  height: 1em;
+}
+.pulse-heart__slot {
+  position: relative;
+  overflow: hidden;
+}
+.pulse-heart__roll {
+  display: flex;
+  flex-direction: column;
+  transition: transform var(--ph-roll) var(--ph-ease-out);
+}
+.pulse-heart__roll > span {
+  display: block;
+  height: 1em;
+  line-height: 1;
+}
+.pulse-heart__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .pulse-heart {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (prefers-contrast: more) {
+  .pulse-heart__pill {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ph-text) 25%, transparent);
+  }
+}
+
 /* End interactions. */
 
 /* Contents tree: fold, marker, chevron and accent line run even with reduced
@@ -3133,23 +3273,6 @@ a,
     .palette[open]::backdrop {
       opacity: 0;
     }
-  }
-
-  /* Like and dislike. */
-  @media (hover: hover) and (pointer: fine) {
-    .to-top:active,
-    .vote[data-vote]:active:not(:disabled) {
-      transform: scale(0.94);
-    }
-  }
-  .vote .n {
-    display: inline-block;
-  }
-  .vote .n.changed {
-    animation: count-up 160ms var(--ease-out);
-  }
-  @keyframes count-up {
-    from { opacity: 0; transform: translateY(0.6em); }
   }
 
   /* Language menu: fades in and out of the top layer. */

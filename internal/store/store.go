@@ -29,7 +29,7 @@ const (
 	Theme    = "theme"    // label: light / dark
 	Outbound = "outbound" // label: a host linked from the post
 	Copy     = "copy"     // label ""
-	VoteCast = "vote"     // label "like" / "dislike": votes cast, for vote trends
+	VoteCast = "vote"     // label "like": likes cast, for like trends
 )
 
 // Day is the UTC calendar day used for daily rows.
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS daily_views (
 	day TEXT NOT NULL, slug TEXT NOT NULL, n INTEGER NOT NULL,
 	PRIMARY KEY (day, slug)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS votes (
-	vid BLOB NOT NULL, slug TEXT NOT NULL, vote INTEGER NOT NULL CHECK (vote IN (-1, 1)),
+	vid BLOB NOT NULL, slug TEXT NOT NULL, vote INTEGER NOT NULL CHECK (vote = 1),
 	PRIMARY KEY (vid, slug)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS votes_slug ON votes (slug, vote);
 CREATE TABLE IF NOT EXISTS searches (
@@ -78,6 +78,15 @@ func Open(dir string, log *slog.Logger) (*Store, error) {
 	if _, err := db.ExecContext(ctx, schema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
+	}
+	// Older databases allowed dislikes; drop them and their historical labels.
+	if _, err := db.ExecContext(ctx, `DELETE FROM votes WHERE vote <> 1`); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("clean votes: %w", err)
+	}
+	if _, err := db.ExecContext(ctx, `DELETE FROM counters WHERE metric = ? AND label <> 'like'`, VoteCast); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("clean vote counters: %w", err)
 	}
 	return &Store{db: db, log: log.With("component", "store")}, nil
 }
@@ -174,11 +183,10 @@ func (s *Store) Popular(ctx context.Context, since string) ([]Viewed, error) {
 	return out, s.fail("read popular", rows.Err())
 }
 
-// Vote values. None removes the vote.
+// Vote values. None removes the like.
 const (
-	Dislike = -1
-	None    = 0
-	Like    = 1
+	None = 0
+	Like = 1
 )
 
 // SetVote stores the vote of vid (a hash of the vote cookie) and returns the previous one.
@@ -209,12 +217,12 @@ func (s *Store) VoteOf(ctx context.Context, vid []byte, slug string) (int, error
 	return v, s.fail("read vote", err)
 }
 
-// Votes is the like and dislike count of one post.
-type Votes struct{ Likes, Dislikes int64 }
+// Votes is the like count of one post.
+type Votes struct{ Likes int64 }
 
-// VoteCounts returns the current counts for every voted post.
+// VoteCounts returns the current like counts for every liked post.
 func (s *Store) VoteCounts(ctx context.Context) (map[string]Votes, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT slug, vote, COUNT(*) FROM votes GROUP BY slug, vote`)
+	rows, err := s.db.QueryContext(ctx, `SELECT slug, COUNT(*) FROM votes WHERE vote = 1 GROUP BY slug`)
 	if err != nil {
 		return nil, s.fail("read votes", err)
 	}
@@ -222,26 +230,19 @@ func (s *Store) VoteCounts(ctx context.Context) (map[string]Votes, error) {
 	out := map[string]Votes{}
 	for rows.Next() {
 		var slug string
-		var vote int
 		var n int64
-		if err := rows.Scan(&slug, &vote, &n); err != nil {
+		if err := rows.Scan(&slug, &n); err != nil {
 			return nil, s.fail("read votes", err)
 		}
-		v := out[slug]
-		if vote == Like {
-			v.Likes = n
-		} else {
-			v.Dislikes = n
-		}
-		out[slug] = v
+		out[slug] = Votes{Likes: n}
 	}
 	return out, s.fail("read votes", rows.Err())
 }
 
-// PostVotes returns the counts for one post.
+// PostVotes returns the like count for one post.
 func (s *Store) PostVotes(ctx context.Context, slug string) (Votes, error) {
 	var v Votes
-	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(vote = 1), 0), COALESCE(SUM(vote = -1), 0) FROM votes WHERE slug = ?`, slug).Scan(&v.Likes, &v.Dislikes)
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(vote = 1), 0) FROM votes WHERE slug = ?`, slug).Scan(&v.Likes)
 	return v, s.fail("read votes", err)
 }
 
