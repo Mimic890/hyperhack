@@ -303,7 +303,7 @@ void main() {
 
   const measure = (inst, entry) => {
     const box = entry?.borderBoxSize?.[0];
-    const width = Math.max(1, box ? box.inlineSize : inst.el.offsetWidth);
+    const width = Math.max(1, box ? box.inlineSize : inst.el.offsetWidth) + inst.bleed * 2;
     const height = Math.max(1, box ? box.blockSize : inst.el.offsetHeight);
     const ratio = Math.min(window.devicePixelRatio || 1, maxRatio);
     if (inst.measured && width === inst.view.width && height === inst.view.height && ratio === inst.view.ratio) return;
@@ -377,11 +377,14 @@ void main() {
     const bordered = ["Top", "Right", "Bottom", "Left"].every(
       (side) => parseFloat(cs["border" + side + "Width"]) > 0 && cs["border" + side + "Style"] !== "none"
     );
-    const ghost = inBar || !bordered;
+    const ghost = inBar || !!el.matches?.(".tag") || !bordered;
+    // Rows draw 12px wider on each side, matching the hover plate of .row::before.
+    const bleed = el.matches?.(".row") ? 12 : 0;
     const inst = {
       el,
       canvas,
       ctx,
+      bleed,
       view: { width: 1, height: 1, ratio: 1 },
       radius: 12,
       state: { spot: 0, level: 0, press: 0, ready: false },
