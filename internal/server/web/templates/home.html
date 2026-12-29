@@ -1,5 +1,5 @@
 {{define "title"}}{{.Site.Name}}{{if gt .Page 1}} - {{t "page_of" "n" .Page "m" .Pages}}{{end}}{{end}}
-{{define "searchbutton"}}<a class="search-field" href="/search" title="{{t "search_placeholder"}}" aria-label="{{t "search_placeholder"}}">{{template "searchicon"}}<span>{{t "search_placeholder"}}</span><kbd>Ctrl K</kbd></a>{{end}}
+{{define "searchbutton"}}<a class="search-field specular-button" href="/search" title="{{t "search_placeholder"}}" aria-label="{{t "search_placeholder"}}">{{template "speclight"}}{{template "searchicon"}}<span>{{t "search_placeholder"}}</span><kbd>Ctrl K</kbd></a>{{end}}
 {{define "main"}}
 {{- if .HiddenH1}}
 <h1 class="sr">{{.Site.Name}}</h1>

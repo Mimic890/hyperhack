@@ -2785,6 +2785,36 @@ pre {
   transform: scale(0.995);
 }
 
+/* Specular buttons: React Bits SpecularButton ported to the site stack. The light rim
+   is painted by specular.js on a canvas under the content and above the button
+   surface (`z-index: -1` inside the button's own stacking context). Buttons with a
+   border at rest keep an idle light; borderless top bar, footer and copy controls
+   light only on hover and press (the script reads both from computed styles). */
+.specular-button {
+  position: relative;
+  isolation: isolate;
+}
+.to-top.specular-button,
+.wide-toggle.specular-button {
+  position: fixed;
+}
+.specular-button__light {
+  position: absolute;
+  inset: -24px;
+  z-index: -1;
+  display: block;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  pointer-events: none;
+}
+.pager a.specular-button {
+  padding: 0 0.75rem;
+  border-radius: 12px;
+}
+.copy.specular-button {
+  border-radius: 12px;
+}
+
 /* Interactions: hover and press feedback runs on every machine, also with reduced motion
    on - it is short, user-initiated and shows what can be clicked. A press lands in 90 ms
    and springs back in 240 ms; a hover colour eases in over 180 ms. */

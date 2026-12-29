@@ -402,18 +402,24 @@
   // The clipboard API exists only in secure contexts; without it these controls do not appear.
   const clip = navigator.clipboard;
   const pageURL = () => location.href.split("#")[0];
+  const specLight = () => {
+    const canvas = document.createElement("canvas");
+    canvas.className = "specular-button__light";
+    canvas.setAttribute("aria-hidden", "true");
+    return canvas;
+  };
   if (clip) {
     const uiLang = document.querySelector(".topbar")?.lang;
     article.querySelectorAll(".code-head").forEach((head) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "copy";
+      btn.className = "copy specular-button";
       btn.lang = uiLang;
       btn.setAttribute("aria-live", "polite");
       const label = document.createElement("span");
       label.className = "sr";
       label.textContent = article.dataset.copy;
-      btn.append(label);
+      btn.append(specLight(), label);
       btn.title = article.dataset.copy;
       let timer;
       btn.addEventListener("click", async () => {
@@ -447,9 +453,10 @@
   // Back to top: a button in the corner once the reader is well past the first screen.
   const toTop = document.createElement("button");
   toTop.type = "button";
-  toTop.className = "to-top";
+  toTop.className = "to-top specular-button";
   toTop.setAttribute("aria-label", article.dataset.toTop);
   toTop.title = article.dataset.toTop;
+  toTop.append(specLight());
   article.after(toTop);
   const onScroll = () => {
     const nearEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 120;
@@ -473,7 +480,8 @@
   // to the whole main column and asks the browser for larger image copies.
   const wideToggle = document.createElement("button");
   wideToggle.type = "button";
-  wideToggle.className = "wide-toggle";
+  wideToggle.className = "wide-toggle specular-button";
+  wideToggle.append(specLight());
   const setWide = (on) => {
     article.classList.toggle("wide", on);
     wideToggle.setAttribute("aria-pressed", String(on));

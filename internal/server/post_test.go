@@ -57,7 +57,7 @@ func TestPostLayout(t *testing.T) {
 			`<blockquote class="callout callout-tip"><p class="callout-title">Hint</p>`,
 			`<div class="code-block"><div class="code-head" data-lang="go"></div>`,
 			`Was this post helpful?`, `data-vote="like"`, `data-vote="dislike"`, `role="status"`,
-			`<button type="button" class="vote share" aria-label="Share" title="Share" hidden><svg`, `</footer>`,
+			`<button type="button" class="vote share specular-button" aria-label="Share" title="Share" hidden><canvas class="specular-button__light" aria-hidden="true"></canvas><svg`, `</footer>`,
 			`<nav class="post-nav" lang="en" aria-label="More posts">`,
 			`<a class="post-card" href="/posts/plain"><span class="label">Previous post</span><strong lang="ru">Plain</strong></a>`,
 			`<div class="toc-rail" lang="en">`,
@@ -66,10 +66,10 @@ func TestPostLayout(t *testing.T) {
 			`<a class="toc-tick l4" href="#deep" aria-label="Deep" title="Deep"></a>`,
 			`<nav class="toc-pop" aria-label="Contents">`,
 			`<dialog class="toc-sheet" id="toc-sheet" closedby="any" lang="en" aria-label="Contents">`,
-			`<button type="button" class="toc-sheet-close" aria-label="Close" title="Close">`,
+			`<button type="button" class="toc-sheet-close specular-button" aria-label="Close" title="Close"><canvas class="specular-button__light" aria-hidden="true"></canvas>`,
 			`<nav class="toc toc-sheet-nav" aria-label="Contents">`,
 		)
-		mustContain(t, body, `<button type="button" class="icon toc-toggle" aria-controls="toc-sheet" aria-expanded="false" aria-label="Contents" title="Contents">`)
+		mustContain(t, body, `<button type="button" class="icon toc-toggle specular-button" aria-controls="toc-sheet" aria-expanded="false" aria-label="Contents" title="Contents"><canvas class="specular-button__light" aria-hidden="true"></canvas>`)
 		if n := strings.Count(body, `class="branched-menu"`); n != 3 {
 			t.Errorf("contents tree appears %d times, want 3 (details, hover card and sheet)", n)
 		}

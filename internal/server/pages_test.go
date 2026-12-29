@@ -337,10 +337,10 @@ func TestTopBarSearch(t *testing.T) {
 		}
 	}
 	home := s.get("/").Body.String()
-	order(home, `<a class="search-field" href="/search"`, "Search posts", "Ctrl K", `name="theme"`, `popovertarget="lang-menu"`)
+	order(home, `<a class="search-field specular-button" href="/search"`, "Search posts", "Ctrl K", `name="theme"`, `popovertarget="lang-menu"`)
 	// RSS and the social links live in the footer, after the page content.
-	order(home, `</main>`, `<footer class="foot"`, `<a href="https://github.com/example" rel="noopener noreferrer me"`, `<a href="/rss.xml"`)
-	if page2 := s.get("/?page=2").Body.String(); !strings.Contains(page2, `class="search-field"`) {
+	order(home, `</main>`, `<footer class="foot"`, `<a class="specular-button" href="https://github.com/example" rel="noopener noreferrer me"`, `<a class="specular-button" href="/rss.xml"`)
+	if page2 := s.get("/?page=2").Body.String(); !strings.Contains(page2, `class="search-field specular-button"`) {
 		t.Error("page 2 of the main page has no search field")
 	}
 	// Other pages get the icon only, and the link works without JS.
@@ -349,7 +349,7 @@ func TestTopBarSearch(t *testing.T) {
 		if strings.Contains(body, "search-field") || strings.Contains(body, "Ctrl K") {
 			t.Errorf("%s has the search field", path)
 		}
-		order(body, `<a class="icon" href="/search"`, `name="theme"`)
+		order(body, `<a class="icon specular-button" href="/search"`, `name="theme"`)
 	}
 }
 
@@ -371,7 +371,7 @@ func TestThemeSelect(t *testing.T) {
 	s := newSite(t, testConfig(), testIndex(1))
 	body := s.get("/").Body.String()
 	mustContain(t, body,
-		`class="glide-select__trigger"`, `popovertarget="theme-menu"`, `aria-label="Theme: System"`,
+		`class="glide-select__trigger specular-button"`, `popovertarget="theme-menu"`, `aria-label="Theme: System"`,
 		`id="theme-menu" popover`,
 		`name="theme" value="system" role="option" aria-selected="true"`,
 		`name="theme" value="light" role="option" aria-selected="false"`,
@@ -784,8 +784,8 @@ func TestSocialLinks(t *testing.T) {
 	ix.Links = content.Links{X: "https://x.com/example", Telegram: "https://t.me/example"}
 	body = s.get("/").Body.String()
 	at := 0
-	for _, w := range []string{`class="lang-toggle"`, `<a href="https://t.me/example" rel="noopener noreferrer me" title="Telegram" aria-label="Telegram">`,
-		`<a href="https://x.com/example" rel="noopener noreferrer me" title="X" aria-label="X">`, `<a href="/rss.xml" title="RSS feed" aria-label="RSS feed">`} {
+	for _, w := range []string{`class="lang-toggle specular-button"`, `<a class="specular-button" href="https://t.me/example" rel="noopener noreferrer me" title="Telegram" aria-label="Telegram">`,
+		`<a class="specular-button" href="https://x.com/example" rel="noopener noreferrer me" title="X" aria-label="X">`, `<a class="specular-button" href="/rss.xml" title="RSS feed" aria-label="RSS feed">`} {
 		i := strings.Index(body[at:], w)
 		if i < 0 {
 			t.Fatalf("missing or out of order: %s", w)

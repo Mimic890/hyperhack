@@ -330,7 +330,7 @@ func TestPaletteOnEveryPage(t *testing.T) {
 	for _, path := range []string{"/", "/posts/zametka", "/search", "/tags/go", "/nope"} {
 		body := s.get(path).Body.String()
 		mustContain(t, body, `<dialog class="palette" id="palette" closedby="any"`, `<script src="/static/search.js?v=`,
-			`class="palette-close" commandfor="palette" command="close"`,
+			`class="palette-close specular-button" commandfor="palette" command="close"`,
 			`role="combobox"`, `aria-controls="palette-list"`, `id="palette-list" role="listbox"`,
 			"filters by tag", "<kbd>↑ ↓</kbd>", "<kbd>Enter</kbd>", "<kbd>Esc</kbd>",
 			`<script type="application/json" id="tag-data">[{"Name":"go","Posts":2},{"Name":"dev/tools","Posts":1},{"Name":"заметки","Posts":1}]</script>`)
