@@ -101,6 +101,9 @@ body {
   color: var(--text);
   font: 400 1.0625rem/1.65 "Onest", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  /* The featured card's outer glow pokes 40px past the card, beyond a phone's gutter;
+     clip at the viewport so mobile browsers do not widen the layout and pan sideways. */
+  overflow-x: clip;
 }
 
 a {
@@ -607,7 +610,7 @@ main > .home {
   overflow: hidden;
   border-radius: 20px;
   border: 1px solid var(--line);
-  background: var(--raise);
+  background: var(--uv-soft);
   position: relative;
 }
 /* The cover fills the right side of the card from edge to edge. The picture is not a
@@ -675,8 +678,7 @@ main > .home {
   --border-radius: 28px;
   --glow-padding: 40px;
   --cone-spread: 25;
-  --fill-opacity: 0.5;
-  --card-bg: var(--raise);
+  --card-bg: color-mix(in srgb, var(--uv) 10%, var(--bg));
   --glow-color: hsl(40deg 80% 80% / 100%);
   --glow-color-60: hsl(40deg 80% 80% / 60%);
   --glow-color-50: hsl(40deg 80% 80% / 50%);
@@ -695,7 +697,6 @@ main > .home {
   --glow-border: rgb(24 24 27 / 12%);
   --glow-shadow: rgb(24 24 27 / 4%) 0 1px 2px, rgb(24 24 27 / 5%) 0 8px 24px;
   --glow-blend: normal;
-  --glow-fill-blend: normal;
 
   position: relative;
   border-radius: var(--border-radius);
@@ -708,25 +709,24 @@ main > .home {
   box-shadow: var(--glow-shadow);
 }
 :root[data-theme="dark"] .border-glow-card {
+  --card-bg: color-mix(in srgb, var(--uv) 18%, var(--bg));
   --glow-border: rgb(255 255 255 / 15%);
   --glow-shadow:
     rgb(0 0 0 / 10%) 0 1px 2px, rgb(0 0 0 / 10%) 0 2px 4px, rgb(0 0 0 / 10%) 0 4px 8px,
     rgb(0 0 0 / 10%) 0 8px 16px, rgb(0 0 0 / 10%) 0 16px 32px, rgb(0 0 0 / 10%) 0 32px 64px;
   --glow-blend: plus-lighter;
-  --glow-fill-blend: soft-light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .border-glow-card {
+    --card-bg: color-mix(in srgb, var(--uv) 18%, var(--bg));
     --glow-border: rgb(255 255 255 / 15%);
     --glow-shadow:
       rgb(0 0 0 / 10%) 0 1px 2px, rgb(0 0 0 / 10%) 0 2px 4px, rgb(0 0 0 / 10%) 0 4px 8px,
       rgb(0 0 0 / 10%) 0 8px 16px, rgb(0 0 0 / 10%) 0 16px 32px, rgb(0 0 0 / 10%) 0 32px 64px;
     --glow-blend: plus-lighter;
-    --glow-fill-blend: soft-light;
   }
 }
 .border-glow-card::before,
-.border-glow-card::after,
 .border-glow-card > .edge-light {
   content: "";
   position: absolute;
@@ -736,8 +736,9 @@ main > .home {
   z-index: -1;
 }
 .border-glow-card:not(:hover):not(.sweep-active)::before,
-.border-glow-card:not(:hover):not(.sweep-active)::after,
-.border-glow-card:not(:hover):not(.sweep-active) > .edge-light {
+.border-glow-card:not(:hover):not(.sweep-active) > .edge-light,
+:root:not(.has-hover) .border-glow-card:not(.sweep-active)::before,
+:root:not(.has-hover) .border-glow-card:not(.sweep-active) > .edge-light {
   opacity: 0;
   transition: opacity 0.75s ease-in-out;
 }
@@ -763,30 +764,6 @@ main > .home {
     transparent calc((100 - var(--cone-spread) - 15) * 1%),
     black calc((100 - var(--cone-spread)) * 1%)
   );
-}
-/* colored mesh-gradient background fill near edges */
-.border-glow-card::after {
-  border: 1px solid transparent;
-  background:
-    var(--gradient-one) padding-box,
-    var(--gradient-two) padding-box,
-    var(--gradient-three) padding-box,
-    var(--gradient-four) padding-box,
-    var(--gradient-five) padding-box,
-    var(--gradient-six) padding-box,
-    var(--gradient-seven) padding-box,
-    var(--gradient-base) padding-box;
-  mask-image:
-    linear-gradient(to bottom, black, black),
-    radial-gradient(ellipse at 50% 50%, black 40%, transparent 65%),
-    radial-gradient(ellipse at 66% 66%, black 5%, transparent 40%),
-    radial-gradient(ellipse at 33% 33%, black 5%, transparent 40%),
-    radial-gradient(ellipse at 66% 33%, black 5%, transparent 40%),
-    radial-gradient(ellipse at 33% 66%, black 5%, transparent 40%),
-    conic-gradient(from var(--cursor-angle) at center, transparent 5%, black 15%, black 85%, transparent 95%);
-  mask-composite: subtract, add, add, add, add, add;
-  opacity: calc(var(--fill-opacity) * (var(--edge-proximity) - var(--color-sensitivity)) / (100 - var(--color-sensitivity)));
-  mix-blend-mode: var(--glow-fill-blend);
 }
 /* outer glow layer */
 .border-glow-card > .edge-light {
