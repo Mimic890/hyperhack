@@ -610,7 +610,7 @@ main > .home {
   overflow: hidden;
   border-radius: 20px;
   border: 1px solid var(--line);
-  background: var(--raise);
+  background: var(--uv-soft);
   position: relative;
 }
 /* The cover fills the right side of the card from edge to edge. The picture is not a
@@ -678,7 +678,7 @@ main > .home {
   --border-radius: 28px;
   --glow-padding: 40px;
   --cone-spread: 25;
-  --card-bg: var(--raise);
+  --card-bg: color-mix(in srgb, var(--uv) 10%, var(--bg));
   --glow-color: hsl(40deg 80% 80% / 100%);
   --glow-color-60: hsl(40deg 80% 80% / 60%);
   --glow-color-50: hsl(40deg 80% 80% / 50%);
@@ -709,6 +709,7 @@ main > .home {
   box-shadow: var(--glow-shadow);
 }
 :root[data-theme="dark"] .border-glow-card {
+  --card-bg: color-mix(in srgb, var(--uv) 18%, var(--bg));
   --glow-border: rgb(255 255 255 / 15%);
   --glow-shadow:
     rgb(0 0 0 / 10%) 0 1px 2px, rgb(0 0 0 / 10%) 0 2px 4px, rgb(0 0 0 / 10%) 0 4px 8px,
@@ -717,6 +718,7 @@ main > .home {
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .border-glow-card {
+    --card-bg: color-mix(in srgb, var(--uv) 18%, var(--bg));
     --glow-border: rgb(255 255 255 / 15%);
     --glow-shadow:
       rgb(0 0 0 / 10%) 0 1px 2px, rgb(0 0 0 / 10%) 0 2px 4px, rgb(0 0 0 / 10%) 0 4px 8px,

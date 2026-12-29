@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-// TestGlowScript runs static/glow.js in node with a fake clock: on touch the border
-// pulse fades to zero and sweep-active comes off within a second, touch pointermove
-// leaves the glow alone, and a mouse still drives the border with pointermove.
+// TestGlowScript runs static/glow.js in node with a fake clock: the intro sweep runs on
+// every device, a mouse drives the border with pointermove, and a finger lights the
+// border where it rests and the glow fades to zero within a second after it lifts.
 func TestGlowScript(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -74,19 +74,22 @@ global.document = { querySelector: () => card, documentElement: html };
 eval(src);
 const state = () => ({ sweep: card.classList.contains("sweep-active"), prox: card.props["--edge-proximity"] ?? "", angle: card.props["--cursor-angle"] ?? "" });
 const out = { atLoad: state() };
-advance(mode === "hover" ? 6000 : 1200);
+advance(6000);
 out.afterSweep = state();
 if (mode === "touch") {
-  card.fire("pointermove", { pointerType: "touch", clientX: 195, clientY: 50 });
+  card.fire("pointermove", { pointerType: "touch", pointerId: 7, clientX: 195, clientY: 50 });
   out.afterTouchMove = state();
-  card.fire("pointerdown", { pointerType: "touch", clientX: 195, clientY: 50 });
+  card.fire("pointerdown", { pointerType: "touch", pointerId: 7, clientX: 195, clientY: 50 });
   out.atTap = state();
+  card.fire("pointermove", { pointerType: "touch", pointerId: 7, clientX: 5, clientY: 50 });
+  out.atDrag = state();
+  card.fire("pointerup", { pointerType: "touch", pointerId: 7, clientX: 5, clientY: 50 });
   advance(1200);
-  out.afterTap = state();
+  out.afterRelease = state();
 } else {
-  card.fire("pointermove", { pointerType: "touch", clientX: 10, clientY: 10 });
+  card.fire("pointermove", { pointerType: "touch", pointerId: 7, clientX: 10, clientY: 10 });
   out.afterTouchMove = state();
-  card.fire("pointermove", { pointerType: "mouse", clientX: 195, clientY: 50 });
+  card.fire("pointermove", { pointerType: "mouse", pointerId: 1, clientX: 195, clientY: 50 });
   out.afterMouse = state();
 }
 console.log(JSON.stringify(out));
@@ -101,7 +104,8 @@ console.log(JSON.stringify(out));
 		AfterSweep     glowState `json:"afterSweep"`
 		AfterTouchMove glowState `json:"afterTouchMove"`
 		AtTap          glowState `json:"atTap"`
-		AfterTap       glowState `json:"afterTap"`
+		AtDrag         glowState `json:"atDrag"`
+		AfterRelease   glowState `json:"afterRelease"`
 		AfterMouse     glowState `json:"afterMouse"`
 	}
 	run := func(mode string) glowOut {
@@ -119,19 +123,25 @@ console.log(JSON.stringify(out));
 
 	touch := run("touch")
 	if !touch.AtLoad.Sweep {
-		t.Error("touch: pulse is not active at load")
+		t.Error("touch: intro sweep is not active at load")
 	}
 	if touch.AfterSweep.Sweep || touch.AfterSweep.Prox != "0.000" {
-		t.Errorf("touch: after the pulse = %+v, want sweep off and proximity 0", touch.AfterSweep)
+		t.Errorf("touch: after the intro = %+v, want sweep off and proximity 0", touch.AfterSweep)
 	}
 	if touch.AfterTouchMove.Prox != touch.AfterSweep.Prox || touch.AfterTouchMove.Angle != touch.AfterSweep.Angle {
-		t.Errorf("touch: pointermove changed the glow: %+v -> %+v", touch.AfterSweep, touch.AfterTouchMove)
+		t.Errorf("touch: a passing finger changed the glow: %+v -> %+v", touch.AfterSweep, touch.AfterTouchMove)
 	}
 	if !touch.AtTap.Sweep {
-		t.Error("touch: pointerdown did not start a pulse")
+		t.Error("touch: pointerdown did not light the border")
 	}
-	if touch.AfterTap.Sweep || touch.AfterTap.Prox != "0.000" {
-		t.Errorf("touch: after the tap pulse = %+v, want sweep off and proximity 0", touch.AfterTap)
+	if touch.AtTap.Prox != "95.000" || touch.AtDrag.Prox != "95.000" {
+		t.Errorf("touch: touch did not follow the finger: tap %+v, drag %+v", touch.AtTap, touch.AtDrag)
+	}
+	if touch.AtDrag.Angle == touch.AtTap.Angle {
+		t.Errorf("touch: angle did not move with the finger: tap %+v, drag %+v", touch.AtTap, touch.AtDrag)
+	}
+	if touch.AfterRelease.Sweep || touch.AfterRelease.Prox != "0.000" {
+		t.Errorf("touch: after release = %+v, want sweep off and proximity 0 within a second", touch.AfterRelease)
 	}
 
 	hover := run("hover")
@@ -141,7 +151,7 @@ console.log(JSON.stringify(out));
 	if hover.AfterTouchMove.Prox != hover.AfterSweep.Prox || hover.AfterTouchMove.Angle != hover.AfterSweep.Angle {
 		t.Errorf("hover: touch pointermove changed the glow: %+v -> %+v", hover.AfterSweep, hover.AfterTouchMove)
 	}
-	if hover.AfterMouse.Prox == "" || hover.AfterMouse.Prox == "0.000" {
+	if hover.AfterMouse.Prox != "95.000" {
 		t.Errorf("hover: mouse pointermove did not set the edge proximity: %+v", hover.AfterMouse)
 	}
 
@@ -152,9 +162,13 @@ console.log(JSON.stringify(out));
 	for _, want := range []string{
 		":root:not(.has-hover) .border-glow-card:not(.sweep-active)::before",
 		":root:not(.has-hover) .border-glow-card:not(.sweep-active) > .edge-light",
+		/* card background stays the blue tint on every screen and inside the ring */
+		".featured {\n  display: flex;\n  align-items: stretch;\n  overflow: hidden;\n  border-radius: 20px;\n  border: 1px solid var(--line);\n  background: var(--uv-soft);",
+		"--card-bg: color-mix(in srgb, var(--uv) 10%, var(--bg));",
+		"--card-bg: color-mix(in srgb, var(--uv) 18%, var(--bg));",
 	} {
 		if !strings.Contains(string(css), want) {
-			t.Errorf("style.css: missing touch rule %q", want)
+			t.Errorf("style.css: missing %q", want)
 		}
 	}
 }

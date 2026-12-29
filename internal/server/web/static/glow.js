@@ -3,7 +3,6 @@
 (() => {
   const card = document.querySelector(".featured.border-glow-card");
   if (!card) return;
-  const hasHover = document.documentElement.classList.contains("has-hover");
 
   const center = () => {
     const { width, height } = card.getBoundingClientRect();
@@ -30,19 +29,20 @@
     return degrees < 0 ? degrees + 360 : degrees;
   };
 
-  const setProximity = (v) => card.style.setProperty("--edge-proximity", v.toFixed(3));
+  let prox = 0;
+  const setProximity = (v) => {
+    prox = v;
+    card.style.setProperty("--edge-proximity", v.toFixed(3));
+  };
   const setAngle = (v) => card.style.setProperty("--cursor-angle", v.toFixed(3) + "deg");
 
-  // The border follows a mouse only: a finger scrolls the page, so tracking it would
-  // repaint the glow on every touch frame and never leave it off.
-  card.addEventListener("pointermove", (e) => {
-    if (e.pointerType !== "mouse") return;
+  const glowAt = (clientX, clientY) => {
     const rect = card.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
     setProximity(edgeProximity(x, y) * 100);
     setAngle(cursorAngle(x, y));
-  });
+  };
 
   const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
   const easeInCubic = (x) => x * x * x;
@@ -72,20 +72,17 @@
     cancels = [];
   };
 
-  // Touch: one short sweep from the finger, then the glow fades out by itself within a
-  // second so the card is back in its normal state (a phone has no hover to end it).
-  const pulse = (x, y) => {
+  // A mouse drives the border through CSS hover; a finger has no hover, so while it rests
+  // on the card the glow follows it like a mouse, and once it lifts (or the page scrolls
+  // the touch away) the glow fades back to the normal card in a second.
+  let touchId = null;
+  const release = (e) => {
+    if (e.pointerId !== touchId) return;
+    touchId = null;
     stop();
-    card.classList.add("sweep-active");
-    if (x !== undefined) {
-      const rect = card.getBoundingClientRect();
-      setAngle(cursorAngle(x - rect.left, y - rect.top));
-    }
-    run({ duration: 250, onUpdate: setProximity });
     run({
-      duration: 750,
-      delay: 250,
-      start: 100,
+      duration: 1000,
+      start: prox,
       end: 0,
       onUpdate: setProximity,
       onEnd: () => {
@@ -94,18 +91,22 @@
       },
     });
   };
-
   card.addEventListener("pointerdown", (e) => {
     if (e.pointerType === "mouse") return;
-    pulse(e.clientX, e.clientY);
+    touchId = e.pointerId;
+    stop();
+    card.classList.add("sweep-active");
+    glowAt(e.clientX, e.clientY);
   });
+  card.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse") glowAt(e.clientX, e.clientY);
+    else if (e.pointerId === touchId) glowAt(e.clientX, e.clientY);
+  });
+  card.addEventListener("pointerup", release);
+  card.addEventListener("pointercancel", release);
 
-  if (!hasHover) {
-    pulse();
-    return;
-  }
-
-  // Mouse: the glow runs around the card once on mount, then the pointer drives it.
+  // Intro sweep on every device: the glow runs around the card once, then rests until
+  // the pointer comes near.
   const angleStart = 110;
   const angleEnd = 465;
   const sweepAngle = (v) => setAngle((angleEnd - angleStart) * (v / 100) + angleStart);
