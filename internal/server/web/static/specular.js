@@ -230,6 +230,9 @@ void main() {
   const pointer = { x: 0, y: 0, known: false };
   const instances = [];
   let raf = 0;
+  // Touch has no hover: a shorter fade and a smaller backing store keep taps snappy.
+  const touch = matchMedia("(hover: none)").matches || matchMedia("(pointer: coarse)").matches;
+  const maxRatio = touch ? 1.5 : 3;
 
   const cornerRadius = (inst) => Math.min(inst.radius, inst.view.width / 2, inst.view.height / 2);
 
@@ -293,20 +296,24 @@ void main() {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
     const ctx = inst.ctx;
-    ctx.clearRect(0, 0, W, H);
     // The viewport sits in the bottom-left corner of the shared buffer; copy it over.
+    ctx.globalCompositeOperation = "copy";
     ctx.drawImage(glCanvas, 0, glCanvas.height - H, W, H, 0, 0, W, H);
   };
 
   const measure = (inst, entry) => {
     const box = entry?.borderBoxSize?.[0];
-    inst.view.width = Math.max(1, box ? box.inlineSize : inst.el.offsetWidth);
-    inst.view.height = Math.max(1, box ? box.blockSize : inst.el.offsetHeight);
-    inst.view.ratio = Math.min(window.devicePixelRatio || 1, 3);
+    const width = Math.max(1, box ? box.inlineSize : inst.el.offsetWidth);
+    const height = Math.max(1, box ? box.blockSize : inst.el.offsetHeight);
+    const ratio = Math.min(window.devicePixelRatio || 1, maxRatio);
+    if (inst.measured && width === inst.view.width && height === inst.view.height && ratio === inst.view.ratio) return;
+    inst.measured = true;
+    inst.view.width = width;
+    inst.view.height = height;
+    inst.view.ratio = ratio;
     inst.radius = parseFloat(getComputedStyle(inst.el).borderTopLeftRadius) || 12;
-    inst.canvas.width = Math.max(1, Math.round((inst.view.width + PAD * 2) * inst.view.ratio));
-    inst.canvas.height = Math.max(1, Math.round((inst.view.height + PAD * 2) * inst.view.ratio));
-    if (inst.state.ready) draw(inst);
+    inst.canvas.width = Math.max(1, Math.round((width + PAD * 2) * ratio));
+    inst.canvas.height = Math.max(1, Math.round((height + PAD * 2) * ratio));
     inst.dirty = true;
     wake();
   };
@@ -335,7 +342,7 @@ void main() {
       diff -= Math.round(diff);
       state.spot = wrap(state.spot + diff * (1 - Math.exp(-dt * 8)));
       const level = cfg.idle + (1 - cfg.idle) * (target ? target.near : 0);
-      state.level += (level - state.level) * (1 - Math.exp(-dt * 7));
+      state.level += (level - state.level) * (1 - Math.exp(-dt * (inst.quicken ? 24 : 7)));
       state.press *= Math.exp(-dt * 5);
       const settling = Math.abs(diff) > 0.0002 || Math.abs(level - state.level) > 0.001 || state.press > 0.002;
       if (settling || inst.dirty) {
@@ -343,7 +350,10 @@ void main() {
         inst.dirty = false;
       }
       if (settling) again = true;
-      else inst.last = 0;
+      else {
+        inst.last = 0;
+        inst.quicken = false;
+      }
     }
     if (again) raf = requestAnimationFrame(tick);
   };
@@ -374,6 +384,8 @@ void main() {
       last: 0,
       visible: true,
       dirty: true,
+      measured: false,
+      quicken: false,
       cfg: {
         followMouse: true,
         intensity: 1,
@@ -390,12 +402,14 @@ void main() {
       pointer.x = event.clientX;
       pointer.y = event.clientY;
       pointer.known = true;
+      for (const other of instances) other.quicken = false;
       if (!el.disabled) inst.state.press = 1;
       wake();
     });
   }
 
   window.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "touch") return;
     pointer.x = event.clientX;
     pointer.y = event.clientY;
     pointer.known = true;
@@ -404,6 +418,12 @@ void main() {
   const clearPointer = (event) => {
     if (event.pointerType === "mouse") return;
     pointer.known = false;
+    // A lifted finger should not leave the light fading for a second.
+    for (const inst of instances) {
+      inst.state.press = 0;
+      inst.quicken = true;
+      inst.dirty = true;
+    }
     wake();
   };
   window.addEventListener("pointerup", clearPointer, { passive: true });

@@ -30,6 +30,7 @@ func TestSpecularScript(t *testing.T) {
 	}
 	const script = `const fs = require("fs");
 const src = fs.readFileSync(process.argv[1], "utf8");
+const mode = process.argv[2] || "mouse";
 let glCount = 0;
 const draws = [];
 const makeGL = () => {
@@ -111,7 +112,8 @@ const doc = {
 };
 globalThis.document = doc;
 globalThis.window = globalThis;
-globalThis.window.devicePixelRatio = 2;
+globalThis.window.devicePixelRatio = mode === "touch" ? 3 : 2;
+globalThis.matchMedia = () => ({ matches: mode === "touch" });
 globalThis.getComputedStyle = (el) => {
   if (el === doc.documentElement) return { getPropertyValue: (n) => rootProps[n] || "" };
   return { borderTopWidth: el.border, borderTopStyle: el.border === "0px" ? "none" : "solid", borderTopLeftRadius: el.radius };
@@ -182,6 +184,22 @@ vote.rect.width = 100;
 for (const o of observers.ro) o.fn([{ target: vote, borderBoxSize: [{ inlineSize: 100, blockSize: 50 }] }]);
 frame(1016);
 out.resize = { canvas: [vote.canvas.width, vote.canvas.height] };
+
+if (mode === "touch") {
+  out.touchCanvases = els.map((e) => [e.canvas.width, e.canvas.height]);
+  // Touch moves do not drive a hover light.
+  for (const fn of winListeners.pointermove || []) fn({ clientX: 1010, clientY: 20, pointerType: "touch" });
+  run(3000, 5);
+  out.touchMove = drawOf(topbar, "uIntensity");
+  // A finger press lights the button, lifting it fades quickly and clears press.
+  for (const fn of topbar.listeners.pointerdown || []) fn({ clientX: 1010, clientY: 20, pointerType: "touch" });
+  run(3200, 12);
+  out.touchDown = drawOf(topbar, "uIntensity");
+  for (const fn of winListeners.pointerup || []) fn({ clientX: 1010, clientY: 20, pointerType: "touch" });
+  run(3400, 10);
+  out.touchUp = drawOf(topbar, "uIntensity");
+  out.touchUpWindow = drawOf(topbar, "uWindow");
+}
 
 process.stdout.write(JSON.stringify(out));`
 	out, err := exec.Command(node, "-e", script, scriptFile).Output()
@@ -263,5 +281,37 @@ process.stdout.write(JSON.stringify(out));`
 	}
 	if got.Resize.Canvas != [2]int{296, 196} {
 		t.Errorf("resized canvas = %v, want [296 196]", got.Resize.Canvas)
+	}
+
+	// Touch: the backing store is capped at 1.5x, touch moves do not drive the light,
+	// and lifting the finger fades the light out fast with no press tail.
+	touchOut, err := exec.Command(node, "-e", script, scriptFile, "touch").Output()
+	if err != nil {
+		t.Fatalf("node (touch): %v", err)
+	}
+	var touch struct {
+		TouchCanvases [][2]int
+		TouchMove     float64
+		TouchDown     float64
+		TouchUp       float64
+		TouchUpWindow [2]float64
+	}
+	if err := json.Unmarshal(touchOut, &touch); err != nil {
+		t.Fatalf("touch output %s: %v", touchOut, err)
+	}
+	if touch.TouchCanvases[0] != [2]int{155, 129} {
+		t.Errorf("touch topbar canvas = %v, want [155 129]", touch.TouchCanvases[0])
+	}
+	if touch.TouchMove > 0.001 {
+		t.Errorf("touch move lit the button: %v", touch.TouchMove)
+	}
+	if touch.TouchDown < 0.5 {
+		t.Errorf("touch press did not light the button: %v", touch.TouchDown)
+	}
+	if touch.TouchUp > 0.05 {
+		t.Errorf("touch release still glowing after ~160ms: %v", touch.TouchUp)
+	}
+	if touch.TouchUpWindow[0] > 10.0/360+0.001 {
+		t.Errorf("touch release kept press window: %v", touch.TouchUpWindow[0])
 	}
 }
