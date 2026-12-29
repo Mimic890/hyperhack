@@ -1,5 +1,5 @@
 # Minimal Caddyfile for hyperhack on the stock caddy image, without plugins.
-# Copy it, replace example.com and /srv/hyperhack.
+# Copy it and replace example.com.
 #
 # It has no per-client limit on pages and no CrowdSec. The service still limits
 # /search and its write endpoints. For a public site prefer Caddyfile.example.
