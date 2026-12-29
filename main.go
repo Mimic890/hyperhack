@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	_ "time/tzdata" // posts carry IANA zones like Europe/Moscow; the image has no zoneinfo
 
 	"github.com/Mimic890/hyperhack/internal/auth"
 	"github.com/Mimic890/hyperhack/internal/config"
@@ -75,7 +76,7 @@ func run() int {
 	httpLog := log.With("component", "http")
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           server.New(log, cfg, server.Deps{Ready: &ready, Sync: v.Sync, Index: v.Index, Store: st, SyncStats: v.Stats, Auth: authSvc}),
+		Handler:           server.New(log, cfg, server.Deps{Ready: &ready, Sync: v.Sync, Index: v.Index, Store: st, SyncStats: v.Stats, Auth: authSvc, Vault: v}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,

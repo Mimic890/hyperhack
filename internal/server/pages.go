@@ -91,6 +91,10 @@ type pageData struct {
 	Accounts bool
 	Acc      accountData
 
+	// Admin pages: the editor form data and the rendered preview body.
+	Ed      editorData
+	Preview template.HTML
+
 	Tag   string // tag page
 	Query string
 	Hits  []content.Hit
@@ -137,6 +141,8 @@ type pages struct {
 	store     *store.Store
 	syncStats func() vault.Stats
 	auth      *auth.Service                            // nil: accounts are off
+	vault     *vault.Vault                             // nil in tests without a vault
+	sync      func(context.Context) error              // vault rescan after editor writes
 	tmpl      map[string]map[string]*template.Template // lang → page → template
 	css       []byte
 	cssV      string
@@ -158,7 +164,7 @@ type script struct {
 	url  string // versioned
 }
 
-type limits struct{ vote, beacon, search, reindex, dav, auth *ratelimit.Limiter }
+type limits struct{ vote, beacon, search, reindex, dav, auth, admin *ratelimit.Limiter }
 
 // newPages builds the handlers. log is the base logger; components are added here.
 func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
@@ -178,12 +184,13 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	p := &pages{
 		log: log.With("component", "http"), vlog: log.With("component", "votes"), mlog: log.With("component", "metrics"),
 		cfg: cfg, index: d.Index, store: d.Store, syncStats: d.SyncStats, auth: d.Auth,
+		vault: d.Vault, sync: d.Sync,
 		tmpl: map[string]map[string]*template.Template{},
 		lim: limits{
 			vote: ratelimit.New(cfg.RateVote.N, cfg.RateVote.Per), beacon: ratelimit.New(cfg.RateBeacon.N, cfg.RateBeacon.Per),
 			search: ratelimit.New(cfg.RateSearch.N, cfg.RateSearch.Per), reindex: ratelimit.New(cfg.RateReindex.N, cfg.RateReindex.Per),
 			dav:  ratelimit.New(cfg.RateDav.N, cfg.RateDav.Per),
-			auth: ratelimit.New(cfg.RateAuth.N, cfg.RateAuth.Per),
+			auth: ratelimit.New(cfg.RateAuth.N, cfg.RateAuth.Per), admin: ratelimit.New(cfg.RateAdmin.N, cfg.RateAdmin.Per),
 		},
 		altcha:  newAltchaGuard(cfg.AltchaHMACKey, cfg.AltchaMaxNumber, cfg.AltchaExpires),
 		metrics: newRegistry(),
@@ -197,7 +204,8 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 		p.tmpl[l] = map[string]*template.Template{}
 		names := []string{"home", "post", "error", "search", "tag"}
 		if p.auth != nil {
-			names = append(names, "login", "twofa", "register", "forgot", "reset", "account", "admin", "totp", "email2fa", "recovery", "message")
+			names = append(names, "login", "twofa", "register", "forgot", "reset", "account", "admin", "totp", "email2fa", "recovery", "message",
+				"editor", "preview", "homeedit", "uploaded")
 		}
 		for _, name := range names {
 			t := template.Must(template.New("").Funcs(funcs(msgs[l], cfg.ReadingWPM, p.thumbs.URL)).
@@ -213,7 +221,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	p.css = minifyCSS(append(css, chromaCSS()...))
 	p.cssV = versioned("/static/style.css", p.css)
 	p.scripts = map[string]script{}
-	for _, name := range []string{"search.js", "altcha.js", "auth.js", "post.js", "transition.js", "nav.js", "theme.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "glow.js", "prefetch.js", "pele.js", "diagram.js", "footfx.js", "errorfx.js", "specular.js"} {
+	for _, name := range []string{"search.js", "altcha.js", "auth.js", "editor.js", "post.js", "transition.js", "nav.js", "theme.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "glow.js", "prefetch.js", "pele.js", "diagram.js", "footfx.js", "errorfx.js", "specular.js"} {
 		b, err := webFS.ReadFile("web/static/" + name)
 		if err != nil {
 			panic(err)

@@ -56,8 +56,7 @@ func (p *pages) accountRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /account/2fa/email", p.accountEmail2FA)
 	mux.HandleFunc("POST /account/2fa/email/activate", p.accountEmail2FAActivate)
 	mux.HandleFunc("POST /account/2fa/disable", p.accountDisable2FA)
-	mux.HandleFunc("GET /admin", p.admin)
-	mux.HandleFunc("GET /admin/{$}", p.admin)
+	p.editorRoutes(mux)
 }
 
 // authKey carries the signed-in state through the request context.
@@ -108,12 +107,17 @@ func (p *pages) clearCookie(w http.ResponseWriter, name string) {
 
 // formStart is the common guard of the auth forms: same-origin check, small body, parsed form.
 func (p *pages) formStart(w http.ResponseWriter, r *http.Request) bool {
+	return p.formStartLimit(w, r, formMaxBytes)
+}
+
+// formStartLimit is formStart with a body cap of maxBytes (the editor sends whole posts).
+func (p *pages) formStartLimit(w http.ResponseWriter, r *http.Request, maxBytes int64) bool {
 	if !p.sameOrigin(r) {
 		p.log.Warn("origin check failed", "endpoint", r.URL.Path)
 		p.errorPage(w, r, http.StatusForbidden)
 		return false
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, formMaxBytes)
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
 	if err := r.ParseForm(); err != nil {
 		p.errorPage(w, r, http.StatusBadRequest)
 		return false
@@ -744,20 +748,4 @@ func (p *pages) logout(w http.ResponseWriter, r *http.Request) {
 	p.clearCookie(w, cookieSession)
 	_ = a
 	http.Redirect(w, r, "/", http.StatusSeeOther)
-}
-
-func (p *pages) admin(w http.ResponseWriter, r *http.Request) {
-	a, ok := p.authOf(r)
-	if !ok {
-		http.Redirect(w, r, "/login?next=/admin", http.StatusSeeOther)
-		return
-	}
-	if a.User.Role != store.RoleAdmin {
-		d := p.data(r)
-		d.Title, d.Text = "admin_denied_title", "admin_denied_text"
-		p.accountPage(w, http.StatusForbidden, "message", d)
-		return
-	}
-	d := p.data(r)
-	p.accountPage(w, http.StatusOK, "admin", d)
 }

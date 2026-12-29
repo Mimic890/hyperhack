@@ -1,0 +1,13 @@
+{{define "title"}}{{t "preview_title"}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="preview">
+  <header class="admin-head">
+    <h1>{{if .Ed.Title}}{{.Ed.Title}}{{else}}{{t "preview_title"}}{{end}}</h1>
+    <p class="account-actions"><a class="specular-button" href="{{.Ed.Back}}">{{template "speclight"}}{{t "back_to_editor"}}</a></p>
+  </header>
+  {{- with .Ed.ErrorText}}
+  <p class="auth-error" role="alert">{{t "ed_err_save"}} <code>{{.}}</code></p>
+  {{- end}}
+  <article class="post"><div class="prose">{{.Preview}}</div></article>
+</section>
+{{end}}

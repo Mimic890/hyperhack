@@ -26,6 +26,7 @@ type Deps struct {
 	Store     *store.Store
 	SyncStats func() vault.Stats
 	Auth      *auth.Service // nil: accounts are off
+	Vault     *vault.Vault  // content folder; the editor writes it
 }
 
 // New returns the root handler. log is the base logger; components are added here.
@@ -69,7 +70,8 @@ func New(log *slog.Logger, cfg *config.Config, d Deps) http.Handler {
 	if p.auth != nil {
 		postOnly = append(postOnly, "/login/2fa/resend", "/logout", "/account/name", "/account/password",
 			"/account/logout-all", "/account/delete", "/account/2fa/totp/activate",
-			"/account/2fa/email/activate", "/account/2fa/disable")
+			"/account/2fa/email/activate", "/account/2fa/disable",
+			"/admin/save", "/admin/preview", "/admin/delete", "/admin/upload", "/admin/home/save")
 	}
 	for _, path := range postOnly {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, _ *http.Request) {

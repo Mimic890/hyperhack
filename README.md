@@ -4,7 +4,7 @@ Russian version: [README.ru.md](README.ru.md).
 
 A light, fast blog for one author. It replaces Ghost when Ghost is too heavy.
 
-You write posts in Obsidian or any Markdown editor. The blog reads them from a vault folder on disk and renders them. The whole service is one Go binary with SQLite. There is no post editor; optional accounts add PocketBase for user sign-in (see [Accounts](#accounts)).
+You write posts in Obsidian or any Markdown editor. The blog reads them from a vault folder on disk and renders them. The whole service is one Go binary with SQLite. Optional accounts add PocketBase for user sign-in and a built-in post editor at `/admin` (see [Accounts](#accounts)).
 
 - Posts are Markdown files with Obsidian properties (YAML frontmatter).
 - Optional built-in WebDAV at `/dav/`, so Obsidian can write to the vault folder.
@@ -13,7 +13,7 @@ You write posts in Obsidian or any Markdown editor. The blog reads them from a v
 - Search in English and Russian, with typo tolerance and search-as-you-type. `Ctrl K`, `Cmd K` or `/` open a palette on any page; `#tag` in a query filters by tag.
 - Tags, RSS, sitemap, Open Graph, JSON-LD, `llms.txt` and IndexNow.
 - Each post shows its reading time, view count and likes (a heart reaction). Likes are anonymous with an ALTCHA proof of work, or one per signed-in user when accounts are on.
-- Optional accounts: sign-in, registration, password reset, second factor and an account page. Auth forms need JavaScript for ALTCHA.
+- Optional accounts: sign-in, registration, password reset, second factor, an account page and the post editor at `/admin` (admin only). Auth forms need JavaScript for ALTCHA.
 - Private per-post metrics on `/metrics` (Prometheus format), with a Grafana dashboard.
 
 The design is in [SPEC.md](SPEC.md).
@@ -105,7 +105,7 @@ Every change lands in `./vault` and shows up on the site within about a second. 
 
 ## Accounts
 
-Accounts are optional and off by default: with `POCKETBASE_URL` unset or empty, the auth routes answer `404` and likes are anonymous with ALTCHA (like the demo). They add registration, sign-in, password reset, a second factor and an account page, plus the `/admin` placeholder for the `admin` role.
+Accounts are optional and off by default: with `POCKETBASE_URL` unset or empty, the auth routes answer `404` and likes are anonymous with ALTCHA (like the demo). They add registration, sign-in, password reset, a second factor, an account page and the post editor at `/admin` for the `admin` role.
 
 1. Start PocketBase from the compose file (profile `accounts`):
 
@@ -127,13 +127,24 @@ Accounts are optional and off by default: with `POCKETBASE_URL` unset or empty, 
    - `AUTH_SECRET` — at least 32 bytes, HMAC key for sessions, email links and codes.
    - `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` — transactional mail. `SMTP_FROM` is one address, a display name is allowed.
 
-   Optional: `SMTP_PORT` (default `587`; `465` is implicit TLS, any other port requires STARTTLS), `SMTP_TLS_NAME` (certificate and EHLO name when the dial host differs from the public name), `SESSION_TTL_DAYS` (`7`), `SESSION_RENEW_DAYS` (`2`), `RATE_LIMIT_AUTH` (`30/15m`).
+   Optional: `SMTP_PORT` (default `587`; `465` is implicit TLS, any other port requires STARTTLS), `SMTP_TLS_NAME` (certificate and EHLO name when the dial host differs from the public name), `SESSION_TTL_DAYS` (`7`), `SESSION_RENEW_DAYS` (`2`), `RATE_LIMIT_AUTH` (`30/15m`), `RATE_LIMIT_ADMIN` (`120/1m`).
 
 3. Restart the service with `docker compose up -d`. On startup it provisions the `users` collection in PocketBase. The browser never talks to PocketBase; only the service calls its API.
 
 4. Make yourself admin: register and confirm your email in the browser, then set `role` to `admin` on your user in the PocketBase panel. The panel is not served under the site: the site has no `/_/` route and Caddy never proxies PocketBase (its panel calls `/api` at its own origin root, which would collide with the site API). Reach the panel on its own hostname behind Authelia or another forward-auth proxy (double login: Authelia, then the PocketBase superuser), or over SSH: `ssh -L 8090:127.0.0.1:8090 host` (Compose publishes PocketBase on `127.0.0.1:8090` only). The browser never reaches PocketBase through the blog domain.
 
 Mail is sent over STARTTLS (or TLS on port 465), never plain SMTP. Details of the flows, sessions, second factor and deletion are in [SPEC.md](SPEC.md) → Accounts.
+
+### Post editor
+
+Signed in as an admin, `/admin` lists every post in the vault, including drafts and scheduled ones, with a status badge (`published`, `draft` or `scheduled`), date and slug. From there `/admin/new` opens an empty form, `/admin/edit?key=<vault key>` edits a post and `/admin/home` edits `home.md` as raw YAML. The editor reads and writes the same vault files Obsidian sees.
+
+- Fields: title, slug (the file name; a new post gets a slug from the title, editable, and changing it renames the file), description, tags (comma separated), cover (a file in `assets/`), lang, date, time, timezone, a draft checkbox and the Markdown body.
+- **Preview** renders the body with the same Markdown pipeline as the site, without saving.
+- **Image upload** stores the file in `assets/` under a safe name (clashes get `-2`, `-3`…, size limited by `MAX_ASSET_BYTES`) and, with JS, inserts `![](assets/<name>)` at the cursor; without JS a small page shows the link to copy.
+- **Delete** moves the post file to `.trash/<YYYYMMDD-HHMMSS>-<name>` in the vault. `.trash` is ignored by the site and never cleaned; assets stay where they are.
+- **Drafts** may have no date and stay hidden. A date/time in the future schedules the post: it and its assets stay hidden from the site, RSS and search until then, and the service checks every 30 seconds and publishes it without a restart. A published post with no date gets the current date and time in the chosen timezone. The timezone is an IANA zone like `Europe/Moscow` or an offset like `+03:00`; empty means UTC.
+- Saving writes the post atomically and rescans at once, so it is searchable and in RSS immediately. `home.md` is saved as is. Admin POSTs share `RATE_LIMIT_ADMIN`.
 
 ## Configuration
 
@@ -164,6 +175,7 @@ All settings come from environment variables in `.env`. [.env.example](.env.exam
 | `SMTP_PASSWORD` | required with accounts | SMTP password; must not contain `change-me`. |
 | `SMTP_FROM` | required with accounts | One From address, display name allowed, e.g. `Example Blog <no-reply@example.com>`. |
 | `RATE_LIMIT_AUTH` | `30/15m` | Per client, sign-in, registration, password reset and account forms. |
+| `RATE_LIMIT_ADMIN` | `120/1m` | Per client, admin POSTs: save, preview, upload, delete and `home.md`. |
 | `ALTCHA_EXPIRES` | `5m` | Challenge lifetime, 10s to 1h. |
 | `ALTCHA_MAX_NUMBER` | `100000` | Challenge difficulty, 1 000 to 10 000 000. |
 | `READING_WPM` | `200` | Words per minute for the reading time, 50 to 1000. |
@@ -200,6 +212,8 @@ Each `.md` file is one post, at any depth in the vault. Folders are only for you
 title: Leaving Ghost
 description: Why Ghost is heavy and what I wrote instead
 date: 2026-11-03
+time: 09:00
+timezone: Europe/Moscow
 updated: 2026-11-05
 tags:
   - go
@@ -217,8 +231,10 @@ Post text…
 |---|---|---|---|
 | `title` | string | yes | Post title. |
 | `description` | string | no | Short summary for the post list, RSS, meta tags and link previews. |
-| `date` | date | yes | Publish date. "Newest" is sorted by it. |
-| `updated` | date | no | Last update. Shown on the post and in RSS. |
+| `date` | date | yes, not for drafts | Publish date, `YYYY-MM-DD`. "Newest" is sorted by it. A draft may omit it. |
+| `time` | time | no | Time of day, `HH:MM` or `HH:MM:SS`. Empty means `00:00`. |
+| `timezone` | string | no | IANA zone like `Europe/Moscow` or offset `±HH:MM`. Empty means UTC. |
+| `updated` | date | no | Last update. Shown on the post and in RSS; uses `time` and `timezone` too. |
 | `tags` | list | no | Tags. A single string also works. |
 | `cover` | string | no | Cover image, a file inside `assets/`. Shown as a full-width banner above the title, cropped to a wide strip around the center: keep the subject in the upper middle, the lower part fades into the page and the title sits on it. |
 | `slug` | string | no | URL part. Default: made from the file name. |
@@ -228,8 +244,8 @@ Post text…
 
 Rules:
 
-- Dates: `2026-11-03` or `2026-11-03T20:59`, as Obsidian writes them. A time without a zone is UTC.
-- Without `title` or `date`, or with invalid YAML, the post is skipped and a WARN is logged. An invalid `date`, `updated`, `slug`, `lang`, `cover` or `draft` also skips the post.
+- Dates: `date: 2026-11-03`, `time: 20:59` (`HH:MM` or `HH:MM:SS`, empty = `00:00`), `timezone: Europe/Moscow` or `+03:00` (empty = UTC). Legacy `2026-11-03T20:59` and RFC3339 still parse; an inline time without a timezone is UTC and logs a WARN. A draft may have no date at all; a published post with a future date stays hidden, and the service checks every 30 seconds to publish it. The editor never writes `slug`: the file name is the slug.
+- Without `title`, a published post without `date`, or with invalid YAML, the post is skipped and a WARN is logged. An invalid `date`, `time`, `timezone`, `updated`, `slug`, `lang`, `cover` or `draft` also skips the post.
 - Slug from the file name: lower case, Russian letters transliterated (`ж` → `zh`, `х` → `kh`, `щ` → `shch`, `ъ` and `ь` dropped), and any other run of characters becomes `-`. A slug in frontmatter must match `^[a-z0-9-]{1,100}$`.
 - Tags are lower-cased and duplicates merged. A tag is 1 to 50 letters, digits, `-`, `_` or `/`. At most 20 tags per post.
 - If two posts have the same slug, the first by file path wins. The second is skipped and an ERROR is logged.
@@ -345,10 +361,11 @@ telegram: https://t.me/example
 
 Use a separate Obsidian vault for the blog, so personal notes never reach `./vault`.
 
-Write to the blog in one of two ways:
+Write to the blog in one of three ways:
 
 - Edit the folder directly: the compose file mounts `./vault:/vault`.
 - Or sync over WebDAV to `/dav/`, see [WebDAV: writing from Obsidian](#webdav-writing-from-obsidian).
+- Or use the built-in post editor at `/admin` when accounts are on, see [Post editor](#post-editor).
 
 Obsidian settings, **Files and links**:
 

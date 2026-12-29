@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	_ "time/tzdata" // IANA zones in the distroless image
 
 	"go.yaml.in/yaml/v3"
 	"golang.org/x/net/html"
@@ -61,6 +62,8 @@ type frontmatter struct {
 	Title       string     `yaml:"title"`
 	Description string     `yaml:"description"`
 	Date        string     `yaml:"date"`
+	Time        string     `yaml:"time"`
+	Timezone    string     `yaml:"timezone"`
 	Updated     string     `yaml:"updated"`
 	Tags        stringList `yaml:"tags"`
 	Cover       string     `yaml:"cover"`
@@ -107,13 +110,20 @@ func (r *Renderer) Parse(key string, src []byte) (*Post, error) {
 		return nil, errors.New("missing title")
 	}
 	if f.Date == "" {
-		return nil, errors.New("missing date")
-	}
-	if p.Date, err = parseDate(f.Date); err != nil {
-		return nil, fmt.Errorf("date: %w", err)
+		if !p.Draft {
+			return nil, errors.New("missing date")
+		}
+	} else {
+		var warn string
+		if p.Date, warn, err = resolveDate(f.Date, f.Time, f.Timezone); err != nil {
+			return nil, fmt.Errorf("date: %w", err)
+		}
+		if warn != "" {
+			p.Warnings = append(p.Warnings, warn)
+		}
 	}
 	if f.Updated != "" {
-		if p.Updated, err = parseDate(f.Updated); err != nil {
+		if p.Updated, _, err = resolveDate(f.Updated, f.Time, f.Timezone); err != nil {
 			return nil, fmt.Errorf("updated: %w", err)
 		}
 	}
@@ -149,7 +159,9 @@ func (r *Renderer) Parse(key string, src []byte) (*Post, error) {
 		}
 	}
 	if f.Theme.Kind != 0 {
-		p.Theme, p.Warnings = parseTheme(&f.Theme)
+		var w []string
+		p.Theme, w = parseTheme(&f.Theme)
+		p.Warnings = append(p.Warnings, w...)
 	}
 	p.Words = len(bytes.Fields(body))
 	if p.HTML, err = r.render(body, p.Lang); err != nil {
@@ -310,14 +322,67 @@ func splitFrontmatter(src []byte) (fm, body []byte, err error) {
 
 func isFence(line []byte) bool { return string(bytes.TrimRight(line, " \t\r")) == "---" }
 
-// parseDate accepts Obsidian "date" and "date & time" values. No zone means UTC.
-func parseDate(s string) (time.Time, error) {
-	for _, layout := range []string{"2006-01-02", "2006-01-02T15:04", "2006-01-02T15:04:05", time.RFC3339} {
-		if t, err := time.Parse(layout, s); err == nil {
-			return t, nil
+// resolveDate parses date with optional time and timezone fields. A legacy
+// inline time without timezone is UTC and returns a warning.
+func resolveDate(date, clock, tz string) (time.Time, string, error) {
+	if strings.Contains(date, "T") {
+		if clock != "" {
+			return time.Time{}, "", errors.New("date has an inline time and time is set")
+		}
+		if t, err := time.Parse(time.RFC3339, date); err == nil {
+			return t, "", nil
+		}
+		loc, err := loadLocation(tz)
+		if err != nil {
+			return time.Time{}, "", err
+		}
+		for _, layout := range []string{"2006-01-02T15:04", "2006-01-02T15:04:05"} {
+			if t, err := time.ParseInLocation(layout, date, loc); err == nil {
+				warn := ""
+				if tz == "" {
+					warn = "date has an inline time without timezone, treated as UTC"
+				}
+				return t, warn, nil
+			}
+		}
+		return time.Time{}, "", fmt.Errorf("bad date %q: want YYYY-MM-DDTHH:MM or RFC3339", date)
+	}
+	day, err := time.Parse("2006-01-02", date)
+	if err != nil {
+		return time.Time{}, "", fmt.Errorf("bad date %q: want YYYY-MM-DD", date)
+	}
+	hour, min, sec := 0, 0, 0
+	if clock != "" {
+		for _, layout := range []string{"15:04", "15:04:05"} {
+			if t, err := time.Parse(layout, clock); err == nil {
+				hour, min, sec = t.Hour(), t.Minute(), t.Second()
+				clock = ""
+				break
+			}
+		}
+		if clock != "" {
+			return time.Time{}, "", fmt.Errorf("bad time %q: want HH:MM or HH:MM:SS", clock)
 		}
 	}
-	return time.Time{}, errors.New("want YYYY-MM-DD or YYYY-MM-DDTHH:MM")
+	loc, err := loadLocation(tz)
+	if err != nil {
+		return time.Time{}, "", err
+	}
+	return time.Date(day.Year(), day.Month(), day.Day(), hour, min, sec, 0, loc), "", nil
+}
+
+func loadLocation(tz string) (*time.Location, error) {
+	if tz == "" {
+		return time.UTC, nil
+	}
+	if t, err := time.Parse("-07:00", tz); err == nil {
+		_, off := t.Zone()
+		return time.FixedZone(tz, off), nil
+	}
+	if loc, err := time.LoadLocation(tz); err == nil {
+		return loc, nil
+	}
+	return nil, fmt.Errorf("unknown timezone %q", tz)
 }
 
 // translit maps Russian letters to Latin. An empty value drops the letter.

@@ -1,0 +1,251 @@
+/* Admin post list, the post editor, the preview and the home.md editor.
+   Forms reuse the .field inputs of the auth pages; this file adds the wider
+   layout, the post list, status badges and the textarea. */
+
+.admin {
+  width: min(100% - 2 * var(--gutter), 54rem);
+  margin: clamp(2rem, 6vw, 4.5rem) auto;
+}
+
+.editor {
+  width: min(100% - 2 * var(--gutter), 60rem);
+  margin: clamp(2rem, 6vw, 4.5rem) auto;
+}
+
+.preview {
+  width: min(100% - 2 * var(--gutter), 74rem);
+  margin: clamp(2rem, 6vw, 4.5rem) auto;
+}
+
+.admin-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.2rem;
+  margin-bottom: 1.1rem;
+}
+
+.admin-head h1 {
+  font-size: clamp(1.55rem, 4vw, 2.05rem);
+  line-height: 1.15;
+  margin: 0;
+}
+
+.admin-head .account-actions {
+  margin: 0;
+}
+
+.admin-list {
+  list-style: none;
+  margin: 1.1rem 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.admin-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 0.1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-title {
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.admin-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.admin-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.admin-meta code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.82rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.08rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.78rem;
+}
+
+.badge-status_published {
+  color: #15803d;
+  border-color: color-mix(in srgb, #16a34a 45%, var(--line));
+}
+
+.badge-status_draft {
+  color: var(--muted);
+}
+
+.badge-status_scheduled {
+  color: #b45309;
+  border-color: color-mix(in srgb, #d97706 45%, var(--line));
+}
+
+:root[data-theme="dark"] .badge-status_published {
+  color: #4ade80;
+}
+
+:root[data-theme="dark"] .badge-status_scheduled {
+  color: #fbbf24;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .badge-status_published {
+    color: #4ade80;
+  }
+
+  :root:not([data-theme="light"]) .badge-status_scheduled {
+    color: #fbbf24;
+  }
+}
+
+.editor-form {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 1rem;
+}
+
+.editor-grid {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.editor-grid .editor-wide {
+  grid-column: span 2;
+}
+
+.editor-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 0.4rem;
+}
+
+.editor-label {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.editor-body {
+  width: 100%;
+  min-height: 55vh;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.8rem 0.9rem;
+  resize: vertical;
+  tab-size: 4;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.editor-body:focus-visible {
+  outline: 2px solid var(--uv);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+.editor-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.editor-upload {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1.3rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+
+.editor-upload-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.editor-delete {
+  margin-top: 1.1rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+
+.editor-form .specular-button,
+.editor-upload .specular-button,
+.editor-delete .specular-button,
+.admin .specular-button,
+.preview .specular-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--bg);
+  background: var(--text);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 0.55rem 0.95rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.specular-button.danger {
+  background: #b91c1c;
+  color: #fff;
+}
+
+.upload-markdown {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.92rem;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.8rem 1rem;
+  overflow-x: auto;
+}
+
+.preview .post {
+  margin: 0;
+  padding: 0;
+}
+
+@media (max-width: 720px) {
+  .editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .editor-grid .editor-wide {
+    grid-column: auto;
+  }
+}

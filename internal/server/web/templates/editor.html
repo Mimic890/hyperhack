@@ -1,0 +1,63 @@
+{{define "title"}}{{if .Ed.Key}}{{t "edit_post"}}{{else}}{{t "new_post"}}{{end}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="editor">
+  <header class="admin-head">
+    <h1>{{if .Ed.Key}}{{t "edit_post"}}{{else}}{{t "new_post"}}{{end}}</h1>
+    <p class="account-actions"><a class="specular-button" href="/admin">{{template "speclight"}}{{t "back_to_admin"}}</a></p>
+  </header>
+  {{- with .Ed.Notice}}
+  <p class="auth-status" role="status">{{t .}}</p>
+  {{- end}}
+  {{- with .Ed.ErrorKey}}
+  <p class="auth-error" role="alert">{{t .}}{{with $.Ed.ErrorText}} <code>{{.}}</code>{{end}}</p>
+  {{- end}}
+  <form class="editor-form" id="post-form" method="post" action="/admin/save">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="orig" value="{{.Ed.Key}}">
+    <div class="editor-grid">
+      <label class="field editor-wide"><span>{{t "field_title"}}</span><input type="text" name="title" value="{{.Ed.Title}}" required maxlength="300" autocomplete="off"></label>
+      <label class="field"><span>{{t "field_slug"}}</span><input type="text" name="slug" value="{{.Ed.Slug}}" required maxlength="100" autocomplete="off" pattern="[a-z0-9-]+"{{if not .Ed.Key}} data-auto="1"{{end}}></label>
+    </div>
+    <p class="auth-hint">{{t "slug_hint"}}</p>
+    <div class="editor-grid">
+      <label class="field"><span>{{t "field_date"}}</span><input type="date" name="date" value="{{.Ed.Date}}"></label>
+      <label class="field"><span>{{t "field_time"}}</span><input type="time" name="time" value="{{.Ed.Time}}"></label>
+      <label class="field"><span>{{t "field_timezone"}}</span><input type="text" name="timezone" value="{{.Ed.Timezone}}" placeholder="Europe/Moscow, +03:00" maxlength="64"></label>
+    </div>
+    <p class="auth-hint">{{t "date_hint"}}</p>
+    <div class="editor-grid">
+      <label class="field"><span>{{t "field_tags"}}</span><input type="text" name="tags" value="{{.Ed.Tags}}" maxlength="600"></label>
+      <label class="field"><span>{{t "field_cover"}}</span><input type="text" name="cover" value="{{.Ed.Cover}}" maxlength="300"></label>
+      <label class="field"><span>{{t "field_lang"}}</span><input type="text" name="lang" value="{{.Ed.Lang}}" maxlength="2" placeholder="ru"></label>
+    </div>
+    <p class="auth-hint">{{t "tags_hint"}}</p>
+    <label class="field"><span>{{t "field_description"}}</span><input type="text" name="description" value="{{.Ed.Description}}" maxlength="500"></label>
+    <div class="editor-bar">
+      <span class="editor-label">{{t "field_body"}}</span>
+      <button class="specular-button" type="submit" formaction="/admin/preview">{{template "speclight"}}{{t "preview"}}</button>
+    </div>
+    <textarea class="editor-body" id="post-body" name="body" rows="24" spellcheck="false">{{.Ed.Body}}</textarea>
+    <div class="editor-actions">
+      <label class="check"><input type="checkbox" name="draft" value="1"{{if .Ed.Draft}} checked{{end}}><span>{{t "draft_label"}}</span></label>
+      <button class="specular-button" type="submit">{{template "speclight"}}{{t "save"}}</button>
+    </div>
+  </form>
+  <form class="editor-upload" id="imgform" method="post" action="/admin/upload" enctype="multipart/form-data"
+        data-done="{{t "upload_done"}}" data-missing="{{t "upload_missing"}}" data-error="{{t "upload_error"}}">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field"><span>{{t "field_image"}}</span><input type="file" name="image" accept="image/*,video/mp4,video/webm"></label>
+    <p class="editor-upload-bar">
+      <button class="specular-button" type="submit">{{template "speclight"}}{{t "upload_image"}}</button>
+      <span class="auth-hint">{{t "upload_hint"}}</span>
+    </p>
+    <p class="auth-status" id="upload-status" role="status"></p>
+  </form>
+  {{- if .Ed.Key}}
+  <form class="editor-delete" method="post" action="/admin/delete" data-confirm="{{t "delete_confirm"}}">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="key" value="{{.Ed.Key}}">
+    <button class="specular-button danger" type="submit">{{template "speclight"}}{{t "delete"}}</button>
+  </form>
+  {{- end}}
+</section>
+{{end}}

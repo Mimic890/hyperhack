@@ -1,0 +1,9 @@
+{{define "title"}}{{t "uploaded_title"}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="notice">
+  <h1>{{t "uploaded_title"}}</h1>
+  <p>{{t "uploaded_text"}}</p>
+  <pre class="upload-markdown"><code>{{.Ed.Markdown}}</code></pre>
+  <p><a class="specular-button" href="/admin">{{template "speclight"}}{{t "back_to_admin"}}</a></p>
+</section>
+{{end}}
