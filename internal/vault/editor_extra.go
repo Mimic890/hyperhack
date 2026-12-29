@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"html/template"
 	"os"
-	"path/filepath"
 
 	"github.com/Mimic890/hyperhack/internal/content"
 )
@@ -30,7 +29,12 @@ func (v *Vault) SaveHome(ctx context.Context, src []byte) error {
 	if int64(len(src)) > v.opts.MaxPostBytes {
 		return fmt.Errorf("home.md larger than %d bytes", v.opts.MaxPostBytes)
 	}
-	if err := v.writeFileAtomic(HomeKey, src); err != nil {
+	root, err := os.OpenRoot(v.dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	if err := writeAtomic(root, HomeKey, src); err != nil {
 		return err
 	}
 	return v.Sync(ctx)
@@ -51,42 +55,14 @@ func (v *Vault) Rename(ctx context.Context, oldKey, newKey string, src []byte) e
 		return err
 	}
 	defer func() { _ = root.Close() }()
-	if _, err := root.Stat(oldKey); err != nil {
+	if _, err := root.Lstat(oldKey); err != nil {
 		return fmt.Errorf("old post: %w", err)
 	}
-	if err := v.writeFileAtomic(newKey, src); err != nil {
+	if err := writeAtomic(root, newKey, src); err != nil {
 		return err
 	}
 	if err := root.Remove(oldKey); err != nil {
 		v.log.Warn("rename: old post not removed", "key", oldKey, "err", err)
 	}
 	return v.Sync(ctx)
-}
-
-// writeFileAtomic writes key via a temp file in the same folder and a rename, so a
-// reader never sees a half-written file.
-func (v *Vault) writeFileAtomic(key string, src []byte) error {
-	full := filepath.Join(v.dir, filepath.FromSlash(key))
-	dir := filepath.Dir(full)
-	if _, err := os.Stat(dir); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, "."+filepath.Base(full)+".tmp-*")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	defer func() { _ = os.Remove(name) }() // no-op after a successful rename
-	if _, err := tmp.Write(src); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Chmod(0o644); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, full)
 }
