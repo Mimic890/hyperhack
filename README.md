@@ -4,9 +4,10 @@ Russian version: [README.ru.md](README.ru.md).
 
 A light, fast blog for one author. It replaces Ghost when Ghost is too heavy.
 
-You write posts in Obsidian or any Markdown editor. The blog reads them from an S3 bucket (Garage) or a local folder and renders them. The whole service is one Go binary with SQLite. There is no admin panel and no database server.
+You write posts in Obsidian or any Markdown editor. The blog reads them from a vault folder on disk and renders them. The whole service is one Go binary with SQLite. There is no admin panel and no database server.
 
 - Posts are Markdown files with Obsidian properties (YAML frontmatter).
+- Optional built-in WebDAV at `/dav/`, so Obsidian can write to the vault folder.
 - Pages are rendered on the server and work without JS.
 - Light and dark themes. The UI is in English and Russian.
 - Search in English and Russian, with typo tolerance and search-as-you-type. `Ctrl K`, `Cmd K` or `/` open a palette on any page; `#tag` in a query filters by tag.
@@ -28,7 +29,7 @@ docker compose -f demo/compose.yml up --build
 
 The first start builds the image and can take a few minutes. Then open <http://127.0.0.1:8080>.
 
-The pages come from the files in `demo/vault`. Edit or delete one and reload: the change appears after the next poll, within 10 seconds.
+The pages come from the files in `demo/vault`. Edit or delete one and reload: the service picks up the change within a second, with a file watcher and no polling.
 
 The demo is for your own computer. Its port is bound to loopback, its secrets are public, and its database is in memory, so views and votes reset on every start.
 
@@ -37,20 +38,17 @@ The demo is for your own computer. Its port is bound to loopback, its secrets ar
 ### How it fits together
 
 ```
-Obsidian ──Remotely Save──▶ Garage bucket ◀──poll── hyperhack ──▶ ./data (SQLite)
-                                                       │
-                                                       └──mirror──▶ ./vault
-reader ──▶ Caddy ──┬──▶ hyperhack :8080         (pages, /api/*)
-                   └──▶ ./vault/assets/         (/assets/*, served by Caddy)
+Obsidian ──WebDAV /dav/ (or edit the folder)──▶ ./vault ──file watcher──▶ hyperhack ──▶ ./data (SQLite)
+reader ──▶ Caddy ──▶ hyperhack :8080   (pages, /api/*, /assets/*, /thumb/*, /dav/*)
 VictoriaMetrics ──scrape /metrics──▶ hyperhack ;  Grafana ──▶ VictoriaMetrics
 ```
 
-The bucket is the source of truth. The service polls it and mirrors it to `./vault`. Caddy serves images straight from the mirror, so pages and images keep working while S3 is down. With a [local folder](#content-from-a-local-folder), that folder takes the place of the bucket.
+The vault folder is the source of truth. `./vault` holds the posts, `assets/` and `home.md`. The service reads it with a file watcher and writes the index, counters and thumbnails to `./data`. It serves `/assets/*` and `/thumb/*` itself instead of Caddy.
 
 ### Requirements
 
 - Docker with Docker Compose.
-- A content source, one of the two: an S3 API bucket over HTTPS (Garage is what this is built and tested for), or a local folder you keep in sync yourself.
+- A vault folder on disk, mounted at `/vault`. It holds the posts, `assets/` and `home.md`.
 - A reverse proxy for TLS. Caddy with the `caddy-ratelimit` and CrowdSec bouncer plugins is recommended for a public site. [Caddyfile.minimal.example](Caddyfile.minimal.example) runs on the stock `caddy` image. See [Caddy](#caddy).
 - Optional: VictoriaMetrics and Grafana for metrics.
 
@@ -74,9 +72,9 @@ The bucket is the source of truth. The service polls it and mirrors it to `./vau
    sudo chown 10001:10001 data vault
    ```
 
-   Caddy must be able to read `vault/assets/`. The service writes folders as `0755` and files as `0644`. The SQLite file is `0600`.
+   The service writes folders as `0755` and files as `0644`. The SQLite file is `0600`.
 
-3. Fill `.env` (see [Configuration](#configuration)). The service refuses to start while a secret or S3 key still contains the `change-me` sample. Generate each secret with:
+3. Fill `.env` (see [Configuration](#configuration)). The service refuses to start while a secret still contains the `change-me` sample (also `WEBDAV_PASSWORD` when it is set). Generate each secret with:
 
    ```sh
    openssl rand -base64 48
@@ -91,41 +89,17 @@ The bucket is the source of truth. The service polls it and mirrors it to `./vau
    docker compose logs -f
    ```
 
-   On the first start the service needs its content source. If it is unreachable and there is no mirror yet, the service exits with code 1. Later starts build the index from the mirror and do not wait for the source.
+   On the first start the service scans the vault folder. If the folder is missing or unreadable, it exits with code 1.
 
 5. Set up Caddy (see [Caddy](#caddy)) and set `TRUSTED_PROXIES`.
 
 The service listens on port `8080` inside the container. Compose publishes it on `127.0.0.1:8080` only. Do not expose it to the internet: Caddy is the only public entry.
 
-### Content from a local folder
+## WebDAV: writing from Obsidian
 
-Keep the vault in a folder with Syncthing, git, Obsidian Sync or anything else, and mount it read-only. Add one line to `volumes:` in `docker-compose.yml`:
+The service can serve the vault over WebDAV, so Obsidian can write to `./vault`. Set `WEBDAV_PASSWORD` in `.env` (at least 16 characters) and restart with `docker compose up -d`. The path `/dav/` appears only when `WEBDAV_PASSWORD` is set. In Obsidian, install **Remotely Save**, choose WebDAV, set the address to `https://example.com/dav/` and the password to `WEBDAV_PASSWORD`; any username works. Leave encryption off: the service cannot read encrypted files.
 
-```yaml
-      - ./my-vault:/source:ro
-```
-
-In `.env`, set `LOCAL_VAULT_DIR=/source` and remove the values of `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY` and `S3_SECRET_KEY`. Setting both sources stops the service at startup.
-
-- The service checks the size and modification time of each file every `POLL_INTERVAL` and copies changes to `./vault`. It never writes to your folder.
-- User `10001` needs read access to the folder.
-- Files and folders starting with `.` or `_` are skipped, so `.git` and `.obsidian` stay private. Symlinks are not followed.
-- An empty or missing folder is an error. The site keeps serving its last copy, so a failed mount cannot wipe it.
-- In this mode the service also serves `/assets/*` itself, so it works without a reverse proxy on your own computer. Caddy still serves those paths first when it is in front.
-
-## Garage: bucket and keys
-
-The blog gets its own bucket and two keys: a read-only key for the service and a read-write key for Obsidian.
-
-```sh
-garage bucket create example-blog
-garage key create hyperhack-ro
-garage bucket allow --read example-blog --key hyperhack-ro
-garage key create obsidian
-garage bucket allow --read --write example-blog --key obsidian
-```
-
-Put the `hyperhack-ro` key into `.env` as `S3_ACCESS_KEY` and `S3_SECRET_KEY`. `S3_ENDPOINT` must be `https://`. The service uses path-style addressing.
+Every change lands in `./vault` and shows up on the site within about a second. Use HTTPS only: the password travels in the Basic auth header. Requests are rate limited (`RATE_LIMIT_DAV`), and one upload is capped at `MAX_ASSET_BYTES`. You can also edit `./vault` directly.
 
 ## Configuration
 
@@ -138,16 +112,11 @@ All settings come from environment variables in `.env`. [.env.example](.env.exam
 | `AUTHOR_NAME` | `SITE_NAME` | Author in JSON-LD and RSS. |
 | `DEFAULT_LANG` | `en` | UI language and default post language: `en` or `ru`. |
 | `GITHUB_URL` | empty | GitHub link in the top bar when `home.md` sets no social links. See [Social links](#social-links). |
-| `LOCAL_VAULT_DIR` | empty | Folder to use instead of S3. See [Content from a local folder](#content-from-a-local-folder). |
 | `DEV_MODE` | `false` | Dev site only: allows an `http` `SITE_URL`. Without it an `http` `SITE_URL` is a startup error. |
-| `S3_ENDPOINT` | required with S3 | Garage S3 API URL, `https://` only. |
-| `S3_REGION` | `garage` | S3 region. |
-| `S3_BUCKET` | required with S3 | Bucket name. |
-| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | required with S3 | The read-only key. |
-| `POLL_INTERVAL` | `60s` | Bucket polling interval, 10s to 24h. |
 | `REINDEX_TOKEN` | required | Bearer token for `POST /reindex`. At least 32 bytes. |
 | `ALTCHA_HMAC_KEY` | required | Signs ALTCHA challenges. At least 32 bytes. |
 | `VISITOR_SECRET` | required | Key for the daily visitor hash. At least 32 bytes. |
+| `WEBDAV_PASSWORD` | empty | Password for WebDAV at `/dav/`, any username. Empty turns it off; at least 16 characters. |
 | `ALTCHA_EXPIRES` | `5m` | Challenge lifetime, 10s to 1h. |
 | `ALTCHA_MAX_NUMBER` | `100000` | Challenge difficulty, 1 000 to 10 000 000. |
 | `READING_WPM` | `200` | Words per minute for the reading time, 50 to 1000. |
@@ -160,17 +129,18 @@ All settings come from environment variables in `.env`. [.env.example](.env.exam
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
 | `LOG_FORMAT` | `json` | `json` for Docker and Loki, `text` for local runs. |
 | `DATA_DIR` | `/data` | SQLite folder (`hyperhack.db`). |
-| `VAULT_DIR` | `/vault` | Bucket mirror folder. |
+| `VAULT_DIR` | `/vault` | Vault folder: posts, assets and `home.md`. |
 | `RATE_LIMIT_VOTE` | `10/1m` | Per client, `/api/altcha` and `/api/vote` together. |
 | `RATE_LIMIT_BEACON` | `30/1m` | Per client, `/api/beacon`. |
 | `RATE_LIMIT_SEARCH` | `30/1m` | Per client, `/search`. |
 | `RATE_LIMIT_REINDEX` | `5/1m` | Per client, `/reindex`. |
+| `RATE_LIMIT_DAV` | `600/1m` | Per client, `/dav/*`. |
 | `METRICS_ALLOW` | loopback and private ranges | Comma-separated CIDRs allowed to read `/metrics`. |
 | `REINDEX_ALLOW` | loopback and private ranges | Comma-separated CIDRs allowed to call `/reindex`. |
 | `TRUSTED_PROXIES` | empty | IPs or CIDRs allowed to set `X-Forwarded-For`. See [Caddy](#caddy). |
-| `MAX_POST_BYTES` | `1048576` (1 MiB) | Larger `.md` files are skipped. |
-| `MAX_ASSET_BYTES` | `52428800` (50 MiB) | Larger assets are skipped. |
-| `MAX_OBJECTS` | `10000` | Maximum keys in the bucket, ignored keys included. |
+| `MAX_POST_BYTES` | `1048576` (1 MiB) | Vault content limit: larger `.md` files are skipped. |
+| `MAX_ASSET_BYTES` | `52428800` (50 MiB) | Vault content limit: larger assets are skipped. |
+| `MAX_OBJECTS` | `10000` | Vault content limit: maximum files read per scan. |
 
 Rates are `count/period`, for example `10/1m`. The private ranges are `127.0.0.0/8`, `::1/128`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and `fc00::/7`.
 
@@ -215,7 +185,7 @@ Rules:
 - Without `title` or `date`, or with invalid YAML, the post is skipped and a WARN is logged. An invalid `date`, `updated`, `slug`, `lang`, `cover` or `draft` also skips the post.
 - Slug from the file name: lower case, Russian letters transliterated (`ж` → `zh`, `х` → `kh`, `щ` → `shch`, `ъ` and `ь` dropped), and any other run of characters becomes `-`. A slug in frontmatter must match `^[a-z0-9-]{1,100}$`.
 - Tags are lower-cased and duplicates merged. A tag is 1 to 50 letters, digits, `-`, `_` or `/`. At most 20 tags per post.
-- If two posts have the same slug, the first by object key wins. The second is skipped and an ERROR is logged.
+- If two posts have the same slug, the first by file path wins. The second is skipped and an ERROR is logged.
 - Unknown fields are ignored, so Obsidian can add its own.
 - Images: standard Markdown, `![Alt text](assets/photo.webp)`. A path `assets/…` becomes `/assets/…` on the site. External images are blocked by the CSP.
 - Allowed asset types: `png jpg jpeg webp avif gif svg mp4 webm`.
@@ -326,13 +296,12 @@ telegram: https://t.me/example
 
 ## Publishing from Obsidian
 
-Use a separate Obsidian vault for the blog, so personal notes never reach the bucket.
+Use a separate Obsidian vault for the blog, so personal notes never reach `./vault`.
 
-1. Install the **Remotely Save** plugin and choose S3.
-2. Endpoint, region, bucket: the same as in `.env`. Keys: the `obsidian` read-write key, not the service key.
-3. Use path-style URLs.
-4. Leave the remote prefix empty. The blog has its own bucket.
-5. Leave encryption off. With encryption on, the service cannot read the files.
+Write to the blog in one of two ways:
+
+- Edit the folder directly: the compose file mounts `./vault:/vault`.
+- Or sync over WebDAV to `/dav/`, see [WebDAV: writing from Obsidian](#webdav-writing-from-obsidian).
 
 Obsidian settings, **Files and links**:
 
@@ -344,17 +313,17 @@ Obsidian settings, **Files and links**:
 
 With these settings Obsidian inserts images as standard Markdown, `![](assets/abstract-5.jpg)`. Wikilinks (`![[…]]`) are not supported.
 
-A new post appears after the next poll, within `POLL_INTERVAL`. To publish at once, call `/reindex` from the private network:
+Changes appear within about a second by themselves. `/reindex` only forces a rescan, useful after restoring files:
 
 ```sh
 curl -X POST -H "Authorization: Bearer $REINDEX_TOKEN" http://127.0.0.1:8080/reindex
 ```
 
-It waits for the sync and returns `204` when done, `401` for a bad token, `403` for an address outside `REINDEX_ALLOW`, `429` when over the rate limit and `503` when the sync failed.
+It rescans the vault and returns `204` when done, `401` for a bad token, `403` for an address outside `REINDEX_ALLOW`, `429` when over the rate limit and `503` when the scan failed.
 
 ## Caddy
 
-Caddy terminates TLS and adds the perimeter controls: per-client rate limit, CrowdSec, HSTS and the request body limit. It blocks `/metrics` and `/reindex` and serves `/assets/*` from the mirror.
+Caddy terminates TLS and adds the perimeter controls: per-client rate limit, CrowdSec, HSTS and the request body limit. It proxies everything except `/metrics` and `/reindex`, which it blocks.
 
 For a public site, build Caddy with the two plugins:
 
@@ -364,7 +333,7 @@ xcaddy build v2.11.7 \
   --with github.com/hslatman/caddy-crowdsec-bouncer/http@v0.14.1
 ```
 
-This is [Caddyfile.example](Caddyfile.example). Replace `example.com` and `/srv/hyperhack`:
+This is [Caddyfile.example](Caddyfile.example). Replace `example.com`:
 
 ```caddyfile
 {
@@ -454,7 +423,7 @@ If VictoriaMetrics runs in Docker, use an address it can reach, e.g. put it in t
 - Readers: traffic source, device, UI language, theme, outbound clicks.
 - Search: queries and zero-result queries per hour, latency, top queries, top zero-result queries.
 - HTTP: requests per route, 5xx and 429, p95 latency.
-- Sync: bucket objects, failed syncs, failed downloads, time since the last attempt.
+- Sync: files in the vault, failed scans, time since the last attempt.
 
 The `Post` variable filters the post panels.
 
@@ -476,13 +445,15 @@ The `Post` variable filters the post panels.
 | `hyperhack_post_likes` | gauge | `slug` |
 | `hyperhack_posts` | gauge | |
 | `hyperhack_sync_last_attempt_timestamp_seconds`, `hyperhack_sync_last_success_timestamp_seconds` | gauge | |
-| `hyperhack_sync_errors_total`, `hyperhack_sync_fetch_failures_total` | counter | |
+| `hyperhack_sync_errors_total` | counter | |
 | `hyperhack_sync_objects` | gauge | |
 | `hyperhack_search_queries_total`, `hyperhack_search_zero_results_total` | counter | |
 | `hyperhack_search_duration_seconds` | histogram | |
 | `hyperhack_search_top_queries`, `hyperhack_search_top_zero_result_queries` | gauge | `query` (top 20) |
 | `hyperhack_http_requests_total` | counter | `route`, `code` |
 | `hyperhack_http_request_duration_seconds` | histogram | `route` |
+
+The `hyperhack_sync_*` metrics describe vault scans: the start of the last scan, the end of the last successful one, failed scans and the number of files in the vault.
 
 The post counters are stored in SQLite and survive restarts. The search and HTTP counters are in memory and restart from zero. `increase()` and `rate()` handle both. Average time on page is `read_seconds / read_views`.
 
@@ -494,9 +465,8 @@ JSON to stdout, one record per line, with `time`, `level`, `msg` and `component`
 
 ## Backups
 
-- `data/` holds the SQLite database: views, votes and search stats. Back it up. For a consistent copy, stop the container or copy `hyperhack.db` together with `hyperhack.db-wal` and `hyperhack.db-shm`.
-- `vault/` is a mirror of the bucket and does not need a backup. Delete it to force a full resync.
-- The bucket is the source of the posts. Back it up with Garage or keep the Obsidian vault in git.
+- `vault/` is the content: posts, `assets/` and `home.md`. Back it up; it is your Obsidian vault, or keep it in git.
+- `data/` holds the SQLite counters (views, votes, search stats) and the thumbnail cache. Back up the database. For a consistent copy, stop the container or copy `hyperhack.db` together with `hyperhack.db-wal` and `hyperhack.db-shm`.
 
 ## Rotating secrets
 
@@ -505,7 +475,7 @@ Change the value in `.env`, then `docker compose up -d` to restart.
 - `REINDEX_TOKEN`: update every caller of `/reindex` at the same time.
 - `ALTCHA_HMAC_KEY`: challenges issued before the restart fail, and readers click again. Votes are kept.
 - `VISITOR_SECRET`: only affects view dedup, which is in memory and resets on restart anyway. A reader counted earlier that day can be counted once more.
-- S3 keys: create a new read-only key in Garage, put it into `.env`, restart, check the logs for a successful sync, then delete the old key.
+- `WEBDAV_PASSWORD`: change it in `.env`, restart and update the password in the Obsidian plugin.
 
 Vote cookies (`vid`) are random and do not depend on any secret.
 
@@ -513,7 +483,7 @@ Vote cookies (`vid`) are random and do not depend on any secret.
 
 Versions are listed under [tags](https://github.com/Mimic890/hyperhack/tags). Release `v0.4.13` is image `ghcr.io/mimic890/hyperhack:0.4.13`.
 
-1. Back up `data/` (see [Backups](#backups)).
+1. Back up `data/` and `vault/` (see [Backups](#backups)).
 2. In `docker-compose.yml`, set the new tag in `image:`. If you have not changed the file, you can download it again from `main` instead: it pins the latest release.
 3. Verify the new image, pull it and restart:
 
