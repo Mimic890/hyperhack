@@ -26,13 +26,14 @@ The author writes in Obsidian and publishes by syncing the vault over WebDAV or 
 - RSS feed.
 - UI in English and Russian. Default language from `.env`, visitor switch in the top bar.
 - `/metrics` endpoint and a Grafana dashboard.
+- Analytics: permanent daily per-post stats and site-wide unique visitors in SQLite, browser timings (RUM), server latency history and the admin page `/admin/stats`.
 - Structured logging with levels.
 
 ### Out of scope
 
 - More roles than `user` and `admin`, and a multi-author workflow.
 - A rich-text (WYSIWYG) editor; the editor works on Markdown source.
-- Site-wide traffic analytics. Reverse proxy logs and Grafana cover it.
+- Traffic analytics beyond the daily aggregates in Analytics (per-request logs, referrer analytics). Reverse proxy logs and Grafana cover them.
 - Migration of old Ghost posts.
 
 ## Decisions
@@ -49,6 +50,7 @@ The author writes in Obsidian and publishes by syncing the vault over WebDAV or 
 | Storage | Vault folder on disk (`VAULT_DIR`, default `/vault`), bind-mounted read-write. WebDAV writes it. |
 | Post format | One `.md` = one post. Metadata: Obsidian properties (YAML frontmatter). |
 | Metrics | Prometheus text format on `/metrics`, scraped by VictoriaMetrics, Grafana dashboard. |
+| Analytics | Daily aggregates in SQLite: per-post `daily_stats` and site-wide `daily_uniques` are permanent; browser timings (RUM) and server latency keep `ANALYTICS_RETENTION_DAYS`; searches keep `SEARCH_RETENTION_DAYS`. `/admin/stats` (admin only) shows 7/30/90-day windows. |
 | Logs | `log/slog`, levels DEBUG / INFO / WARN / ERROR. |
 | Deployment | Docker + Docker Compose. Image built by GitHub Actions. |
 | Repository | Public, GitHub. License AGPL-3.0 (the author adds it when creating the repo). |
@@ -268,9 +270,11 @@ Proposed variables (final names set during implementation):
 | `LOG_LEVEL`, `LOG_FORMAT` | Log level and format (`json` / `text`). Defaults: `info`, `json`. |
 | `DATA_DIR` | Directory for SQLite (`hyperhack.db`). Default: `/data`. |
 | `VAULT_DIR` | Vault folder: posts, assets and `home.md`. Default: `/vault`. |
-| `RATE_LIMIT_VOTE`, `RATE_LIMIT_BEACON`, `RATE_LIMIT_REINDEX` | Per-client limits on write endpoints. Defaults: `10/1m`, `30/1m`, `5/1m`. |
+| `RATE_LIMIT_VOTE`, `RATE_LIMIT_BEACON`, `RATE_LIMIT_REINDEX` | Per-client limits on write endpoints. Defaults: `10/1m`, `30/1m`, `5/1m`. `/api/rum` shares `RATE_LIMIT_BEACON`. |
 | `RATE_LIMIT_DAV` | Per-client limit on `/dav/`. Default: `600/1m`. |
 | `POPULAR_DAYS` | "Popular" window. Default: `30`. The list size is the `limit` of the `popular` block. |
+| `ANALYTICS_RETENTION_DAYS` | Days kept for browser timings (`rum`) and server latency (`http_daily`). Default: `90`, 1–3650. |
+| `SEARCH_RETENTION_DAYS` | Days kept for stored search queries. Default: `90`, 1–3650. At most 10 000 rows. |
 | `PAGE_SIZE` | Posts per page in the `posts` block (unless its `limit` is set) and tag pages. Default: `10`. |
 | `RSS_LIMIT` | Posts in the RSS feed. Default: `20`. |
 | `DEFAULT_OG_IMAGE` | Optional. Preview image for pages and posts without `cover`: a file inside `assets/`, same rules as `cover`. |
@@ -467,7 +471,7 @@ Accounts are optional. When `POCKETBASE_URL` is empty or unset they are off: eve
 
 ### Pages, safety and deletion
 
-- Auth pages are `noindex` and `Cache-Control: no-store`. Forms render without JS, but the hidden ALTCHA field is filled by `auth.js`; without JS the POST answers `400`. CSP is not changed. `auth.js` also opens the login window from the guest like button and provides the copy/download helpers for the second factor setup; `auth.css` styles these pages and the login window. Admin pages are also `noindex` and `no-store`; `admin.css` styles the post list, editor, preview and `home.md` pages, and `editor.js` adds the slug helper, the upload insert and the delete confirmation.
+- Auth pages are `noindex` and `Cache-Control: no-store`. Forms render without JS, but the hidden ALTCHA field is filled by `auth.js`; without JS the POST answers `400`. CSP is not changed. `auth.js` also opens the login window from the guest like button and provides the copy/download helpers for the second factor setup; `auth.css` styles these pages and the login window. Admin pages are also `noindex` and `no-store`; `admin.css` styles the post list, editor, preview and `home.md` pages, `stats.css` the analytics page, and `editor.js` adds the slug helper, the upload insert and the delete confirmation.
 - Likes with accounts on: only a signed-in user can like, one like per user per post, clicking the pressed heart removes it. A guest sees the like button in a form that opens `/login` (a `<dialog>` login window with JS); `POST /api/vote` without a session answers `401` JSON; ALTCHA is not used for votes in this mode. With accounts off the anonymous ALTCHA and `vid` cookie path stays (see Likes).
 - Deleting an account removes the PocketBase user and the local rows (sessions, tokens, second-factor settings, view marks, like rows); like counters and view counters stay, so a deleted account's likes remain in the counter.
 - Second factor recovery codes are never logged or shown twice; the account page shows how many are left.
@@ -478,7 +482,7 @@ The post editor lives at `/admin`; it is available only when accounts are on and
 
 ### Post list
 
-- `/admin` and `/admin/` list every post from the vault, including drafts and scheduled posts: title with an edit link (`/admin/edit?key=<vault key>`), status badge (`published` / `draft` / `scheduled`), date and time when set, and the slug. Header links go to `/admin/new` and `/admin/home`.
+- `/admin` and `/admin/` list every post from the vault, including drafts and scheduled posts: title with an edit link (`/admin/edit?key=<vault key>`), status badge (`published` / `draft` / `scheduled`), date and time when set, and the slug. Header links go to `/admin/stats`, `/admin/new` and `/admin/home`.
 - Status: `draft` for a draft, `scheduled` for a non-draft whose date is in the future, `published` otherwise.
 - Posts are listed newest first, posts without a date last.
 
@@ -518,14 +522,18 @@ The post editor lives at `/admin`; it is available only when accounts are on and
 
 ## SQLite schema
 
-`DATA_DIR/hyperhack.db` (`0600`, WAL, `busy_timeout`) holds these tables (`PRAGMA user_version = 2`):
+`DATA_DIR/hyperhack.db` (`0600`, WAL, `busy_timeout`) holds these tables (`PRAGMA user_version = 3`):
 
 | Table | Key | Holds |
 |---|---|---|
 | `counters` | `(slug, metric, label)` | all-time counters per post; metric `vote` with label `like` is the current like count |
 | `daily_views` | `(day, slug)` | daily views for "Popular", pruned after `POPULAR_DAYS` |
+| `daily_stats` | `(day, slug)` | permanent daily per-post aggregates: `views`, `likes` (net like casts), `reads` (views reporting reading time), `read_s` (reading seconds), `finished` (depth-100 reached) |
+| `daily_uniques` | `day` | permanent site-wide unique visitors per day (first beacon of a visitor) |
+| `rum` | `(day, slug, metric)` | browser timings `ttfb` / `lcp` / `load`: `n`, `sum`, histogram bucket counts; pruned after `ANALYTICS_RETENTION_DAYS` |
+| `http_daily` | `(day, route)` | server latency per route pattern: `n`, `sum`, histogram bucket counts; pruned after `ANALYTICS_RETENTION_DAYS` |
 | `votes` | `(user_id, slug)` | likes, one per user per post; with accounts off `user_id` is the SHA-256 of the `vid` cookie |
-| `searches` | `query` | search counts with TTL and cap |
+| `searches` | `query` | search counts with TTL (`SEARCH_RETENTION_DAYS`) and cap |
 | `users` | `id` | mirror of the PocketBase user: `email`, `name`, `role`, `created` |
 | `sessions` | `token_hash` | `user_id`, `csrf`, `created`, `expires`, `remember`; `token_hash` is the HMAC of the cookie value |
 | `user_tokens` | `token_hash` | email links: `user_id`, `kind` (`verify` / `reset`), `expires` |
@@ -533,7 +541,7 @@ The post editor lives at `/admin`; it is available only when accounts are on and
 | `mfa_challenges` | `token_hash` | pending second-factor sign-ins: `method`, code hash, attempts, remember flag, `next`, `expires` |
 | `user_views` | `(user_id, slug)` | posts a signed-in reader has already viewed |
 
-- A new database gets `user_version = 2`. Opening an older database: the anonymous `votes` table (with the `vid` column) is dropped and recreated for `(user_id, slug)`; like counters stay; `vote` counter labels other than `like` are deleted. Missing new tables are created by `CREATE TABLE IF NOT EXISTS`.
+- A new database gets `user_version = 3`. Opening an older database: the anonymous `votes` table (with the `vid` column) is dropped and recreated for `(user_id, slug)`; like counters stay; `vote` counter labels other than `like` are deleted. Missing new tables are created by `CREATE TABLE IF NOT EXISTS`. Opening a database older than version 3 seeds `daily_stats.views` once from `daily_views`.
 - `users` is only a mirror so pages know the signed-in user without asking PocketBase on every request; PocketBase stays the source of truth.
 
 ## Assets
@@ -547,8 +555,7 @@ The post editor lives at `/admin`; it is available only when accounts are on and
 
 ## Post metrics
 
-Site-wide traffic is already in reverse proxy logs and Grafana. The service does not duplicate it.
-The service stores per-post metrics only. Storage: SQLite.
+Site-wide traffic is in reverse proxy logs and Grafana; the service keeps only the daily aggregates described in Analytics. Storage: SQLite.
 
 ### View count
 
@@ -582,6 +589,33 @@ The service stores per-post metrics only. Storage: SQLite.
 - Votes are stored as `(user_id, slug)` rows in SQLite (`user_id` = PocketBase id when accounts are on, the SHA-256 of the `vid` cookie when off). Older databases keep their like counters while the anonymous vote rows are dropped at startup (`PRAGMA user_version = 2`, see SQLite schema).
 - Older databases also lose their dislike rows and dislike vote counters on open (`vote` counter labels other than `like` are deleted); `/metrics` exports likes (`hyperhack_post_likes`) but no dislikes gauge.
 
+## Analytics
+
+Daily aggregates in SQLite and the admin page on top of them. Views keep their meaning (see View count): one per visitor per post per day, one per signed-in reader per post ever.
+
+### Tables and retention
+
+- `daily_stats` `(day, slug)`: permanent per-post daily aggregates — `views`, `likes` (net like casts), `reads` (views reporting reading time), `read_s` (reading seconds), `finished` (depth-100 reached). They are fed by the same `Add()` increments as the counters: a view adds to `views`, a like adds one and an unlike takes one off, time-on-page deltas add to `read_s` and `reads`, and a first depth-100 hit adds to `finished`.
+- `daily_uniques` `(day)`: permanent site-wide unique visitors per day. The first beacon of a visitor per UTC day adds one. Uniqueness uses the same in-memory daily visitor hash as view dedup (HMAC of the IP prefix and User-Agent, daily key, raw IP never stored, maps capped, dropped at midnight). It is not a per-post metric and is not exported on `/metrics`.
+- `rum` `(day, slug, metric)`: browser timings for `ttfb`, `lcp` and `load`: `n`, `sum` and histogram bucket counts (bounds 100, 200, 300, 500, 800, 1200, 2000, 3000, 5000, 8000, 15000 ms; the last bucket holds the overflow).
+- `http_daily` `(day, route)`: server latency per route pattern: `n`, `sum` (seconds) and bucket counts with the same bounds as `/metrics` (5 ms to 10 s).
+- `daily_stats` and `daily_uniques` are never pruned. `daily_views` is still pruned after `POPULAR_DAYS`; searches after `SEARCH_RETENTION_DAYS` (default 90, at most 10 000 rows); `rum` and `http_daily` after `ANALYTICS_RETENTION_DAYS` (default 90). Both limits accept 1–3650 days and are listed in `.env.example`.
+
+### RUM
+
+- `POST /api/rum` takes a JSON body `{"slug":"…","ttfb":ms,"lcp":ms,"load":ms}`: same-origin check, JSON content type, body ≤ 4 KiB, unknown fields rejected; the slug must be a published post (`404` otherwise); `ttfb` and `lcp` 0–60000, `load` 1–60000, `0` meaning not reported; same rate limiter as the metrics beacon (`RATE_LIMIT_BEACON`); `204` on success; `GET` → `405`.
+- `post.js` sends one report per page load, 1.5 s after the load event or on `pagehide`; prerendered pages are skipped. TTFB comes from the navigation entry, LCP from a `PerformanceObserver` on `largest-contentful-paint` (buffered) and full load from `loadEventEnd`. Only post pages send RUM.
+
+### Server latency
+
+- The in-memory per-route histograms behind `/metrics` stay as they are. Every minute (`server.Deps.FlushEvery`, a minute in `main.go`) the accumulated deltas are drained and merged into `http_daily` under the current day, so p95/p99 by route can be charted across restarts; a crash loses at most one minute.
+
+### /admin/stats
+
+- `GET /admin/stats`, admin only like the rest of `/admin`: guest → `303 /login?next=/admin`, non-admin `403`, `noindex`, `Cache-Control: no-store`, `404` when accounts are off. `?days=7|30|90`, default `30`; unknown values fall back to `30`. The admin post list at `/admin` links to it.
+- Summary cards: views in the window, unique visitors summed per day, finished reads, current likes and average reading time. Inline SVG bar chart of views and unique visitors per day, server-rendered, no JS or external libraries.
+- Per-post table: title link, views in the window, current likes, finished %, average reading time and RUM full-load p95. Top 5 by views, top 10 zero-result search queries, all-time traffic source and device shares (from the counters table), RUM summary (TTFB, LCP, full load: N, avg, p95, p99), server latency per route (top 12 by requests: N, avg, p95, p99; percentiles estimated from buckets). Everything except the source and device shares is windowed from the daily tables.
+
 ## Content features
 
 ### Markdown
@@ -592,7 +626,7 @@ The service stores per-post metrics only. Storage: SQLite.
 ### Code highlighting
 
 - Server-side at render time: `github.com/yuin/goldmark` + `github.com/yuin/goldmark-highlighting/v2` (chroma v2). No JS.
-- CSS classes, not inline styles (`chromahtml.WithClasses`). The light (`github`) and dark (`github-dark`) palettes are merged into one rule set with `light-dark()`, which follows the `color-scheme` that style.css sets for each theme; font-style/weight differences stay as tiny theme-scoped rules. The served stylesheet is minified in memory at startup (comments and layout whitespace dropped), while the source files in `web/static/css/` stay readable. The stylesheet is split by feature into 17 files (100–400 lines each: theme, base, topbar, select, home, lists, palette, post, toc, prose, widgets, auth, admin, mobile, interactions, specular, motion); `styleCSS()` concatenates them in `cssSources` order before `minifyCSS`, and shared control resets use `:where()` to keep specificity at zero.
+- CSS classes, not inline styles (`chromahtml.WithClasses`). The light (`github`) and dark (`github-dark`) palettes are merged into one rule set with `light-dark()`, which follows the `color-scheme` that style.css sets for each theme; font-style/weight differences stay as tiny theme-scoped rules. The served stylesheet is minified in memory at startup (comments and layout whitespace dropped), while the source files in `web/static/css/` stay readable. The stylesheet is split by feature into 18 files (100–400 lines each: theme, base, topbar, select, home, lists, palette, post, toc, prose, widgets, auth, admin, stats, mobile, interactions, specular, motion); `styleCSS()` concatenates them in `cssSources` order before `minifyCSS`, and shared control resets use `:where()` to keep specificity at zero.
 - Header 44px above each block, indented ones too: language on the left in `--muted` (empty if not set), "Copy" button on the right. After a click: a check mark and "Copied" for 1.5 s. The button appears only with JS. The language is an attribute shown by CSS, so it stays out of search text and RSS.
 
 ### Callouts
@@ -686,6 +720,7 @@ All private: metrics only, not shown on the site. Collected by the same client s
 | Metric | Source | Purpose |
 |---|---|---|
 | Views per day per post | script | Trends; base for "Popular". |
+| Browser timings per post page: TTFB, LCP, full load (RUM) | script (`performance` navigation entry, `PerformanceObserver`) | Real reader experience. |
 | Read depth: share of readers who reach 25 / 50 / 75 / 100 % of the text | script (`IntersectionObserver` on markers) | Do readers finish the post? |
 | Traffic source per post: `telegram`, `google`, `yandex`, `bing`, `github`, `direct`, `internal` (from this site), `other` | script (`document.referrer` domain, mapped to a fixed list) | Where readers come from. |
 | Outbound link clicks per post (target domain) | script | Which links readers use. |
@@ -698,7 +733,8 @@ All private: metrics only, not shown on the site. Collected by the same client s
 Rules:
 
 - Prometheus labels must have bounded values: post slug, fixed source list, fixed device list. Never raw URLs, referrers or queries as labels.
-- Search queries are stored in SQLite (normalized, lower case). `/metrics` exposes only the top `N` as a gauge, refreshed periodically.
+- Search queries are stored in SQLite (normalized, lower case), kept `SEARCH_RETENTION_DAYS` days (default 90) and capped at 10 000 rows. `/metrics` exposes only the top `N` as a gauge, refreshed periodically.
+- RUM reports go to `POST /api/rum` and are stored in `rum` (see Analytics).
 - The script sends one beacon request per hide (`visibilitychange` / `pagehide`) with what changed since its last send, tagged with the page-view id. The view is counted once. Rate-limited by `RATE_LIMIT_BEACON`. Signed-in views count once per post ever in `user_views`; guests keep the daily visitor rule.
 - In-memory state is capped: open page views at 100 000 (when full, the oldest view is dropped, so new views still count) and daily visitor hashes at 200 000 (past it new visitors are not counted).
 
@@ -709,6 +745,7 @@ Rules:
 - VictoriaMetrics scrapes the service directly, not through the proxy. No Prometheus server.
 - A Grafana dashboard (JSON) is in the repo: `grafana/hyperhack.json`.
 - Metrics: all post metrics (see Post metrics); vault scan status (`hyperhack_sync_last_attempt_timestamp_seconds`, `hyperhack_sync_last_success_timestamp_seconds`, `hyperhack_sync_errors_total`, `hyperhack_sync_objects` = files in the vault); search latency; HTTP requests, errors, latency.
+- `/metrics` stays in memory and unchanged; the HTTP latency histograms are also drained to `http_daily` every minute for `/admin/stats` (see Analytics).
 
 ## Logging
 
@@ -764,6 +801,7 @@ Trust boundaries: internet → Caddy → service; vault → service (semi-truste
 | `/api/altcha` | GET | public | `RATE_LIMIT_VOTE`; challenges for anonymous votes (accounts off) and auth forms (accounts on) |
 | `/api/vote` | POST | public | accounts off: ALTCHA, `vid` cookie, `RATE_LIMIT_VOTE`, Origin check; accounts on: signed-in session only (`401` otherwise), `RATE_LIMIT_VOTE`, Origin check |
 | `/api/beacon` | POST | public | `RATE_LIMIT_BEACON`, Origin check, strict schema |
+| `/api/rum` | POST | public | `RATE_LIMIT_BEACON`, same-origin `Origin` / `Sec-Fetch-Site`, JSON body ≤ 4 KiB, strict schema (`slug`, `ttfb`, `lcp`, `load`), slug must be a published post else `404`; `204` on success; `GET` → `405` |
 | `/reindex` | POST | private network | Caddy block, `REINDEX_ALLOW`, `REINDEX_TOKEN` |
 | `/metrics` | GET | private network | Caddy block, `METRICS_ALLOW` |
 | `/healthz` | GET | public | constant body, no data |
@@ -775,6 +813,7 @@ Trust boundaries: internet → Caddy → service; vault → service (semi-truste
 | `/account/2fa/totp`, `/account/2fa/email` | GET | signed-in | guest → `/login?next=/account`; setup pending 10 minutes; second factor must be off |
 | `/logout`, `/account/name`, `/account/password`, `/account/logout-all`, `/account/delete`, `/account/2fa/totp/activate`, `/account/2fa/email/activate`, `/account/2fa/disable` | POST | signed-in | per-session CSRF token, same-origin check, form body ≤ 8 KiB, `RATE_LIMIT_AUTH`; current password on password change, deletion and 2FA disable; guest → `/login?next=/account` |
 | `/admin`, `/admin/` | GET | admin | guest → `/login?next=/admin`, non-admin `403`, post list (published, draft and scheduled posts); `noindex`, `Cache-Control: no-store`; `404` when accounts off |
+| `/admin/stats` | GET | admin | guest → `/login?next=/admin`, non-admin `403`; analytics for `?days=7\|30\|90` (default `30`, unknown values fall back); `noindex`, `Cache-Control: no-store`; `404` when accounts off |
 | `/admin/new`, `/admin/edit`, `/admin/home` | GET | admin | guest → `/login?next=/admin`, non-admin `403`; post editor, preview or raw `home.md` editor; `noindex`, `Cache-Control: no-store`; `404` when accounts off |
 | `/admin/save`, `/admin/preview`, `/admin/delete`, `/admin/upload`, `/admin/home/save` | POST | admin | `RATE_LIMIT_ADMIN`, same-origin `Origin` / `Sec-Fetch-Site`, session CSRF token, `noindex`, `Cache-Control: no-store`; body ≤ `MAX_POST_BYTES` + 64 KiB (editor), `MAX_ASSET_BYTES` + 64 KiB (upload), 16 KiB (delete); `404` when accounts off; `GET` → `405` |
 | `/favicon.ico` | GET | public | built-in SVG mark, or `302` to the favicon from `home.md` / `/assets/logo.svg`; never `404` |
@@ -785,7 +824,7 @@ Trust boundaries: internet → Caddy → service; vault → service (semi-truste
 | `/speculation-rules.json` | GET | public | static JSON with the prefetch rules that the `Speculation-Rules` header points to; unknown paths still `404` |
 | `/thumb/{s\|m\|h\|b\|l}/{path}` | GET | public | WebP copy of an `assets/` image from `DATA_DIR/thumbs`, made on demand; the same published-content allowlist as `/assets/*`, `assets/` only, image extensions only, 40 MP source cap, 2 encodes at once; failures `302` to the original, bad or unreferenced paths `404` |
 
-Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth or admin route answers `405`; all auth and admin routes answer `404` when accounts are off.
+Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth, admin or API route answers `405`; all auth and admin routes answer `404` when accounts are off.
 
 ### Input validation
 
@@ -794,7 +833,7 @@ Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth or adm
 - Editor forms: `slug` `^[a-z0-9-]{1,100}$`, `title` required, tags comma-separated (lower case, 1–50 letters/digits/`-`/`_`/`/`, at most 20), `lang` two letters or empty, `cover` inside `assets/`, `date` `YYYY-MM-DD`, `time` `HH:MM` / `HH:MM:SS`, `timezone` an IANA zone or `±HH:MM` offset; uploads keep the asset allowlist.
 - JSON: `Content-Type: application/json` required, `DisallowUnknownFields`, one object only.
 - Slug must exist in the current index. Unknown slug → `404`, nothing stored. This also bounds metric labels.
-- Numbers are clamped: time on page 0–4 h; read depth only 0 / 25 / 50 / 75 / 100.
+- Numbers are clamped: time on page 0–4 h; read depth only 0 / 25 / 50 / 75 / 100; RUM `ttfb` and `lcp` 0–60000 ms (0 = not reported), `load` 1–60000 ms.
 - Enums only: vote (`like` / `none`), source, device, theme, lang. Other values (including `dislike`) → `400`.
 - Search query: max 200 chars, max 10 terms, `#tag` tokens included. The query is built in code (match + fuzzy + prefix), never from Bleve query-string syntax: this blocks regex and wildcard DoS. Fuzziness ≤ 2, prefix min 2 chars. Page number bounded.
 - Cookies `lang`, `theme` and `accent`: enum check; invalid → default. A `theme` cookie is only `light` or `dark`; absent = system.
@@ -833,6 +872,7 @@ Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth or adm
 - With accounts off: vote identity is an anonymous random cookie `vid` (128 bit, `HttpOnly; Secure; SameSite=Lax; Max-Age=1 year`). No personal data in it. One vote per `vid` per post. Clearing the cookie allows a new vote, but each vote costs an ALTCHA solution and hits `RATE_LIMIT_VOTE`. Why not an IP hash: many readers share one IP (mobile CGNAT), and a daily hash would allow one vote per day.
 - With accounts on: vote identity is the signed-in `user_id`; one like per user per post. No `vid` cookie is set and no ALTCHA is needed; a request without a session answers `401`.
 - View dedup: `HMAC-SHA256(daily_key, ip_prefix + user_agent)`, `daily_key = HMAC(VISITOR_SECRET, date)`. `ip_prefix`: the IPv4 address or the IPv6 `/64`. Today's hashes live in memory only; old daily keys are not stored, so days cannot be linked. Raw IPs are never stored or logged. Signed-in views are marked once per post ever in `user_views` instead (the id is stored, never an IP).
+- Daily unique visitors use the same hash with no cookie: the first beacon of a visitor per UTC day adds one to `daily_uniques` (site-wide, not per post, never exported on `/metrics`).
 
 ### ALTCHA
 
@@ -876,7 +916,7 @@ Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth or adm
 ### Data
 
 - SQLite: parameterized queries only; WAL; `busy_timeout`.
-- Bounded growth: per-day aggregates, not raw events; search query table capped, with TTL.
+- Bounded growth: per-day aggregates, not raw events; `daily_stats` and `daily_uniques` are permanent, `daily_views`, `rum` and `http_daily` are pruned, and the search query table is capped with a TTL.
 - `data/` is backed up by the host (outside the service); with accounts on this includes `data/pb` (PocketBase).
 
 ### Container
@@ -1105,3 +1145,4 @@ Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth or adm
 - 2026-12-29 — `/assets/*` and `/thumb/*` are served by the service and expose only files referenced by published posts (cover, image `src`/`srcset`, links in rendered HTML), `home.md` logo keys (including the `assets/logo.svg` fallback) and `DEFAULT_OG_IMAGE`; draft-only and unreferenced files answer `404`. Caddy no longer serves `/assets` (Caddyfile examples drop their `/assets/*` handlers, so assets go through `reverse_proxy`); the service sets the sandbox CSP and `Cache-Control: public, max-age=300`, enforces the extension allowlist and serves through `http.ServeContent` and `os.OpenRoot`.
 - 2026-12-29 — Accounts (optional): PocketBase (`ghcr.io/muchobien/pocketbase:0.44.0`, Compose profile `accounts`, data `./data/pb`) holds users; the service calls its API server-side only and provisions the `users` auth collection (`role` select `user`/`admin`, all record rules `null`, `authRule` empty). `POCKETBASE_URL` empty turns accounts off: all auth routes `404`, likes stay anonymous with ALTCHA; with accounts on only a signed-in user likes, one per user per post, and ALTCHA is used only on register/login/forgot. Sessions are random 256-bit cookies; only the HMAC-SHA256 with `AUTH_SECRET` is stored in SQLite `sessions`; sliding renewal, per-session CSRF token, 8 KiB form cap, same-origin check. Second factor: TOTP (±1 30 s step, 8 hashed single-use recovery codes) or a 6-digit email code (10 min, resend 1 min); 5 wrong codes drop the 10-minute challenge; setup pending 10 min; disable and delete need the current password. Mail goes over STARTTLS on any port except 465 (implicit TLS), `SMTP_TLS_NAME` sets the certificate/EHLO name, plain SMTP is refused. A minute sweeper deletes expired sessions/tokens/challenges, pending 2FA setup and unverified accounts whose 15-minute link expired; registering an existing unverified email replaces it. `/admin` is a placeholder (guest → `/login?next=/admin`, non-admin `403` message page, admin sees a page with a link back to `/account` only); an admin is a normal user with `role = admin` set in the PocketBase panel. The site has no `/_/` route and never proxies PocketBase; the panel is reached on its own hostname behind forward auth (e.g. Authelia, double login) or over an SSH tunnel to `127.0.0.1:8090`. Vote counters mean the current like count (new like +1, unlike −1); `votes` is keyed `(user_id, slug)`, older databases drop anonymous vote rows and keep like counters (`PRAGMA user_version = 2`); signed-in views count once per post ever in `user_views`, guests keep the daily hash; deleting an account removes its rows but leaves like and view counters. New SQLite tables: `users`, `sessions`, `user_tokens`, `user_2fa`, `mfa_challenges`, `user_views`; new packages `internal/auth`, `internal/mail`, `internal/pocketbase`; new files `auth.css` and `auth.js`. Auth pages are `noindex` and `no-store`; CSP unchanged.
 - 2026-12-29 — Post editor (stage 3, accounts on, admin only): `/admin` becomes the post list (published, draft and scheduled badges; date, slug; links to `/admin/new`, `/admin/home`, `/admin/edit?key=<vault key>`). Form fields: title, slug (the file name; new posts get `^[a-z0-9-]{1,100}$` from the title via client-side transliteration, editable), description, comma-separated tags (lower case, letters/digits/`-`/`_`/`/`, max 20), cover (inside `assets/`, a bare name gets `assets/` prefixed), lang (two letters, empty = default), date (`YYYY-MM-DD`), time (`HH:MM` / `HH:MM:SS`), timezone (IANA or `±HH:MM`, empty = UTC), draft, Markdown body. The editor never writes a `slug` frontmatter field: the file name is the slug; changing the slug writes the new file and removes the old one, refused when the target name or slug already exists among any posts, drafts included; empty frontmatter fields are omitted and `draft` is written only when true. Frontmatter is written in the order `title, description, date, time, timezone, tags, cover, lang, draft` plus a blank line and the body verbatim. Saving validates with the site parser first, caps at `MAX_POST_BYTES`, writes atomically (temp file in the same folder, rename, `0644`) and rescans at once so search, RSS and feeds see the post immediately; the file is the same one Obsidian sees. Preview renders the body through the same goldmark + bluemonday pipeline without saving. Images upload to `assets/` with a slugified base name (transliterated, empty → `image`) and the lower-case extension, allowlisted types only, `-2`, `-3`… on a clash, capped by `MAX_ASSET_BYTES` and `MAX_OBJECTS`; with JS the Markdown link is inserted at the cursor, without JS a page shows it; `?json=1` answers `{markdown, key}`. Delete moves the file to `.trash/<YYYYMMDD-HHMMSS>-<name>` (`-2`… on a clash); `.trash` is never scanned or cleaned, assets stay and stop being public once nothing published references them. `home.md` is edited raw at `/admin/home` and saved as is under `MAX_POST_BYTES`, atomic, rescan; no preview. Dates split into `date`/`time`/`timezone`; `time`/`timezone` also apply to `updated`; a draft may omit the date; publishing a draft or saving a non-draft with an empty date fills the current moment in the chosen timezone; a future date hides the post and its assets from the site, RSS and search until then and the vault checks due posts every 30 seconds without a restart; legacy inline `date: …T…` and RFC3339 still parse, an inline time without a timezone is UTC and logs a WARN on index, old posts are not rewritten. New endpoints (accounts on, signed-in admin; guest → `303 /login?next=/admin`, non-admin `403`; POSTs also need same-origin and the session CSRF token; `noindex`, `Cache-Control: no-store`): GET `/admin`, `/admin/`, `/admin/new`, `/admin/edit`, `/admin/home`; POST `/admin/save`, `/admin/preview`, `/admin/delete` (16 KiB), `/admin/upload` (multipart field `image`, `?json=1`, `MAX_ASSET_BYTES` + 64 KiB), `/admin/home/save`; editor POSTs `MAX_POST_BYTES` + 64 KiB; GET on POST-only paths `405`; `404` when accounts are off. New `RATE_LIMIT_ADMIN` (default `120/1m`) on admin POSTs. `time/tzdata` is embedded in `main.go` for the distroless image. New files: `internal/server/editor.go` (+ `editor_test.go`), templates `editor.html`, `preview.html`, `homeedit.html`, `uploaded.html` (`admin.html` is the list), `static/editor.js`, `css/admin.css` (between `auth.css` and `mobile.css`), `internal/content/compose.go`, `internal/content/editor.go`, `internal/vault/write.go`, `internal/vault/editor_extra.go`, `internal/content/date_test.go` and vault tests; CSS split now 17 files.
+- 2026-12-29 — Analytics (stage 4): analytics in SQLite. New tables (`PRAGMA user_version = 3`): `daily_stats` `(day, slug)` with views, net like casts, views reporting reading time, reading seconds and depth-100 reads — permanent, fed by the same `Add()` increments as the counters and seeded once from `daily_views` when opening an older database; `daily_uniques` `(day)` — permanent site-wide unique visitors, one per visitor per UTC day from the first beacon, same in-memory daily HMAC of IP prefix and User-Agent, no cookie, not on `/metrics`; `rum` `(day, slug, metric)` for ttfb/lcp/load with bucket counts (100, 200, 300, 500, 800, 1200, 2000, 3000, 5000, 8000, 15000 ms) and `http_daily` `(day, route)` for server latency with the `/metrics` buckets (5 ms to 10 s), both kept `ANALYTICS_RETENTION_DAYS` (default 90, 1–3650). `daily_views` is still pruned after `POPULAR_DAYS`; searches keep `SEARCH_RETENTION_DAYS` (default 90, 1–3650, was hardcoded 90; cap 10 000 rows unchanged). Views unchanged (one per visitor per post per day, one per signed-in reader per post ever). New `POST /api/rum`: JSON `{slug, ttfb, lcp, load}`, same-origin, JSON type, ≤ 4 KiB, unknown fields rejected, slug must be a published post else `404`, ttfb/lcp 0–60000, load 1–60000, `RATE_LIMIT_BEACON`, `204`, `GET` → `405`; `post.js` sends one report per page load 1.5 s after load or on `pagehide` (prerendered pages are skipped), TTFB from the navigation entry, LCP via `PerformanceObserver` (buffered), load from `loadEventEnd`; only post pages. The in-memory per-route histograms behind `/metrics` stay; every minute (`server.Deps.FlushEvery`, a minute in `main.go`) the deltas are drained and merged into `http_daily` for the current day, so a crash loses at most a minute. New `GET /admin/stats` (admin only like `/admin`: guest → `303 /login?next=/admin`, non-admin `403`, `noindex`, `Cache-Control: no-store`, `404` with accounts off), linked from `/admin`, `?days=7|30|90` (default and fallback 30): summary cards, server-rendered inline SVG bar chart of views and unique visitors per day (no JS or external libraries), per-post table, top 5 by views, top 10 zero-result search queries, all-time source and device shares from the counters, RUM summary, server latency per route (top 12 by requests, percentiles from buckets). New `ANALYTICS_RETENTION_DAYS` and `SEARCH_RETENTION_DAYS`; `main.go` prune takes both. New files: `internal/store/analytics.go` (+ `analytics_test.go`), `internal/server/stats.go` (+ `stats_test.go`), templates `stats.html`, `css/stats.css` (after `admin.css`), RUM block in `static/post.js`; CSS split now 18 files.
