@@ -128,7 +128,7 @@ func TestHome(t *testing.T) {
 		t.Fatalf("home = %d %s", rec.Code, rec.Header().Get("Content-Type"))
 	}
 	mustContain(t, body, `<html lang="en">`, "Test &lt;Blog&gt;", `<h1 class="sr">Test &lt;Blog&gt;</h1>`,
-		`<article class="featured">`, `<h2><a href="/posts/post-d">Post D</a></h2>`, `<time datetime="2026-11-04">November 4, 2026</time>`,
+		`<article class="featured border-glow-card">`, `<h2><a href="/posts/post-d">Post D</a></h2>`, `<time datetime="2026-11-04">November 4, 2026</time>`,
 		`<h3><a href="/posts/post-c">Post C</a></h3>`, `<time datetime="2026-11-03">November 3</time>`, `<h2 class="year">2026 <span class="n">4 posts</span></h2>`,
 		"3 min read", "Page 1 of 2", `href="/?page=2"`,
 		`<svg class="logo"`, `name="back" value="/"`, `popovertarget="lang-menu"`, `aria-current="true">English`)
@@ -192,7 +192,7 @@ func TestHomeBlocks(t *testing.T) {
 	t.Run("order and intro", func(t *testing.T) {
 		s := homeSite(t, "  - {type: tags, limit: 2}\n  - {type: intro, title: {ru: Привет, en: <b>Hi</b>}, text: Sub}\n  - {type: intro, title: Two}\n  - {type: featured}\n", tagged())
 		body := s.get("/").Body.String()
-		inOrder(t, body, `<nav class="top-tags"`, "<h1>&lt;b&gt;Hi&lt;/b&gt;</h1>", "<p>Sub</p>", "<h2>Two</h2>", `<article class="featured">`)
+		inOrder(t, body, `<nav class="top-tags"`, "<h1>&lt;b&gt;Hi&lt;/b&gt;</h1>", "<p>Sub</p>", "<h2>Two</h2>", `<article class="featured border-glow-card">`)
 		if strings.Contains(body, `<h1 class="sr"`) {
 			t.Error("a second h1 for the site name")
 		}
@@ -218,7 +218,8 @@ func TestHomeBlocks(t *testing.T) {
 		body := homeSite(t, "  - {type: featured}\n", tagged()).get("/").Body.String()
 		mustContain(t, body, `<picture>`,
 			`<img src="/assets/c.png" srcset="/assets/c.png 480w, /assets/c.png 720w, /assets/c.png 1080w, /assets/c.png 1200w, /assets/c.png 1600w" sizes="(max-width: 640px) 140px, 45vw" alt="" width="800" height="600" fetchpriority="high" decoding="async">`,
-			`</picture>`, `<span>1 min read</span>`, "New post")
+			`</picture>`, `<span>1 min read</span>`, "New post", `<span class="edge-light" aria-hidden="true"></span>`, `<div class="border-glow-inner">`, `<div class="featured-body">`)
+		mustContain(t, body, `src="/static/glow.js?v=`)
 		if strings.Contains(body, "featured-head") || strings.Contains(body, "data:image/gif") {
 			t.Error("featured card still has the head grid or the hidden cover placeholder")
 		}
@@ -240,7 +241,7 @@ func TestHomeBlocks(t *testing.T) {
 	t.Run("side column", func(t *testing.T) {
 		s := homeSite(t, "  - {type: featured, area: side}\n  - {type: posts}\n", tagged())
 		body := s.get("/").Body.String()
-		inOrder(t, body, `class="home has-side"`, `class="post-list"`, `<aside class="home-side">`, `class="featured"`)
+		inOrder(t, body, `class="home has-side"`, `class="post-list"`, `<aside class="home-side">`, `class="featured border-glow-card"`)
 		if b := s.get("/?page=2"); b.Code == 200 && strings.Contains(b.Body.String(), "<aside") {
 			t.Error("side column on page 2")
 		}
