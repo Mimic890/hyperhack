@@ -74,7 +74,9 @@ global.document = { querySelector: () => card, documentElement: html };
 eval(src);
 const state = () => ({ sweep: card.classList.contains("sweep-active"), prox: card.props["--edge-proximity"] ?? "", angle: card.props["--cursor-angle"] ?? "" });
 const out = { atLoad: state() };
-advance(6000);
+advance(1000);
+out.midIntro = state();
+advance(5000);
 out.afterSweep = state();
 if (mode === "touch") {
   card.fire("pointermove", { pointerType: "touch", pointerId: 7, clientX: 195, clientY: 50 });
@@ -101,6 +103,7 @@ console.log(JSON.stringify(out));
 	}
 	type glowOut struct {
 		AtLoad         glowState `json:"atLoad"`
+		MidIntro       glowState `json:"midIntro"`
 		AfterSweep     glowState `json:"afterSweep"`
 		AfterTouchMove glowState `json:"afterTouchMove"`
 		AtTap          glowState `json:"atTap"`
@@ -125,6 +128,9 @@ console.log(JSON.stringify(out));
 	if !touch.AtLoad.Sweep {
 		t.Error("touch: intro sweep is not active at load")
 	}
+	if !touch.MidIntro.Sweep || touch.MidIntro.Prox != "100.000" {
+		t.Errorf("touch: the intro sweep is not running at 1s (a phone must get the full intro): %+v", touch.MidIntro)
+	}
 	if touch.AfterSweep.Sweep || touch.AfterSweep.Prox != "0.000" {
 		t.Errorf("touch: after the intro = %+v, want sweep off and proximity 0", touch.AfterSweep)
 	}
@@ -145,6 +151,9 @@ console.log(JSON.stringify(out));
 	}
 
 	hover := run("hover")
+	if !hover.MidIntro.Sweep || hover.MidIntro.Prox != "100.000" {
+		t.Errorf("hover: the intro sweep is not running at 1s: %+v", hover.MidIntro)
+	}
 	if !hover.AtLoad.Sweep || hover.AfterSweep.Sweep {
 		t.Errorf("hover: intro sweep at load = %+v, after 6s = %+v, want on then off", hover.AtLoad, hover.AfterSweep)
 	}
