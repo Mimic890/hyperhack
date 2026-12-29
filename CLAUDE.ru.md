@@ -38,6 +38,7 @@
   - `prose.css` — Markdown-текст, callout, блоки кода, математика, диаграммы.
   - `widgets.css` — кнопка лайка, карточки постов, popular, страница ошибки.
   - `auth.css` — страницы входа, аккаунта и второго фактора, окно входа.
+  - `admin.css` — список постов админки, редактор, превью и страница `home.md`.
   - `mobile.css` — узкие экраны (`@media (max-width: …)`).
   - `interactions.css` — десктопная раскладка и hover/press-отклик.
   - `specular.css` — canvas/клипы SpecularButton и блок переходов `/* Interactions: … */`.
