@@ -19,6 +19,14 @@ example.com {
 		respond 404
 	}
 
+	# PocketBase admin panel (accounts only). Closed by default: to open the panel
+	# in a browser, put this path behind Authelia or another forward-auth proxy
+	# and reverse_proxy 127.0.0.1:8090.
+	@pbadmin path /_/ /_/*
+	handle @pbadmin {
+		respond 404
+	}
+
 	handle {
 		request_body /api/* {
 			max_size 16KB

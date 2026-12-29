@@ -1,0 +1,323 @@
+/* Sign-in forms, the account page, the login window behind the guest like button
+   and the second factor setup. One column of narrow cards; forms are plain
+   labels over inputs so the browser autofill and keyboard navigation work. */
+
+.auth,
+.notice,
+.admin {
+  width: min(100% - 2 * var(--gutter), 30rem);
+  margin: clamp(2rem, 6vw, 4.5rem) auto;
+}
+
+.auth h1,
+.notice h1,
+.admin h1 {
+  font-size: clamp(1.55rem, 4vw, 2.05rem);
+  line-height: 1.15;
+  margin: 0 0 0.35em;
+}
+
+.auth > p,
+.notice > p,
+.admin > p {
+  color: var(--muted);
+  margin: 0 0 1rem;
+}
+
+.auth-form {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 1.25rem;
+}
+
+.auth-form h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.25rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.92rem;
+  min-width: 0;
+}
+
+.field > span {
+  color: var(--muted);
+}
+
+.field input {
+  font: inherit;
+  font-size: 1rem;
+  color: var(--text);
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.62rem 0.75rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.field input:focus-visible {
+  outline: 2px solid var(--uv);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+.field input:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  box-shadow: 0 0 0 1000px var(--raise) inset;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.check input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--uv);
+}
+
+.auth-links {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.auth-links a,
+.auth-alt a,
+.link-button {
+  color: var(--uv);
+}
+
+.auth-alt {
+  margin: 1.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.auth-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.auth-status,
+.auth-error {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  font-size: 0.93rem;
+  border: 1px solid var(--line);
+  background: var(--raise);
+}
+
+.auth-error {
+  border-color: color-mix(in srgb, #dc2626 45%, var(--line));
+  color: #b91c1c;
+}
+
+:root[data-theme="dark"] .auth-error {
+  color: #fca5a5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .auth-error {
+    color: #fca5a5;
+  }
+}
+
+.auth-inline {
+  margin: 0.75rem 0 0;
+}
+
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+/* Buttons drawn as flat pills inside the auth pages; the specular rim stays on top. */
+.auth-form > .specular-button,
+.auth-inline .specular-button,
+.account-actions .specular-button,
+.account-card .specular-button,
+.notice .specular-button,
+.admin .specular-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--bg);
+  background: var(--text);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 0.6rem 1rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.auth-form > .specular-button {
+  justify-self: start;
+}
+
+.account-card .specular-button.danger {
+  background: #b91c1c;
+  color: #fff;
+}
+
+.account {
+  width: min(100% - 2 * var(--gutter), 54rem);
+  margin: clamp(2rem, 6vw, 4.5rem) auto;
+}
+
+.account h1 {
+  font-size: clamp(1.55rem, 4vw, 2.05rem);
+  line-height: 1.15;
+  margin: 0 0 0.2em;
+}
+
+.account-id {
+  margin: 0 0 1rem;
+  color: var(--muted);
+}
+
+.account-id .email {
+  color: var(--text);
+  margin-left: 0.35rem;
+}
+
+.account-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  margin-top: 1.5rem;
+}
+
+.account-card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--raise);
+  padding: 1.1rem 1.15rem 1.25rem;
+  min-width: 0;
+}
+
+.account-card h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.35rem;
+}
+
+.account-card .auth-form {
+  margin-top: 0.5rem;
+}
+
+.account-card.danger {
+  border-color: color-mix(in srgb, #dc2626 40%, var(--line));
+}
+
+.totp-qr {
+  display: flex;
+  justify-content: center;
+  margin: 1rem 0;
+}
+
+.totp-qr img {
+  border-radius: 12px;
+  background: #fff;
+  padding: 10px;
+  width: 232px;
+  height: 232px;
+  max-width: 100%;
+}
+
+.totp-secret {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.9rem;
+}
+
+.totp-secret code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.4rem 0.55rem;
+  word-break: break-all;
+}
+
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem 0.9rem;
+  margin: 1rem 0;
+  padding: 0.9rem 1rem 0.9rem 2.2rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raise);
+  font-family: "JetBrains Mono", monospace;
+}
+
+.recovery-codes li {
+  padding: 0.15rem 0;
+  letter-spacing: 0.05em;
+}
+
+.login-modal {
+  width: min(100% - 2rem, 24rem);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bg);
+  color: var(--text);
+  padding: 1.25rem 1.2rem 1.4rem;
+}
+
+.login-modal::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.login-modal .auth-form {
+  margin-top: 0.4rem;
+}
+
+.vote-login {
+  display: inline-flex;
+  margin: 0;
+}
+
+.topbar .account-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
+  max-width: 11rem;
+}
+
+.topbar .account-link .account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .topbar .account-link .account-name {
+    display: none;
+  }
+}

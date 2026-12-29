@@ -8,11 +8,14 @@
   const post = (url, body, keepalive) =>
     fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive });
 
-  // Like: click -> challenge -> solve -> vote. Clicking the pressed heart removes the like.
+  // Like: signed-in readers post directly; with accounts off the old ALTCHA path stays.
+  // Clicking the pressed heart removes the like.
   const votes = article.querySelector(".votes");
   const status = votes?.querySelector("[role=status]");
-  // The solver needs crypto.subtle (secure contexts only); without it the button stays disabled.
-  if (votes && globalThis.hyperhackAltcha && globalThis.crypto?.subtle) {
+  const authed = votes?.dataset.auth === "1";
+  // With accounts the signed-in button needs no solver; with ALTCHA the solver needs crypto.subtle.
+  const canVote = authed || (globalThis.hyperhackAltcha && globalThis.crypto?.subtle);
+  if (votes && canVote) {
     const buttons = votes.querySelectorAll("button[data-vote]");
     const busy = (on) => {
       votes.setAttribute("aria-busy", String(on));
@@ -25,10 +28,17 @@
         busy(true);
         status.textContent = "";
         try {
-          const r1 = await fetch("/api/altcha");
-          if (!r1.ok) throw new Error(String(r1.status));
-          const altcha = await globalThis.hyperhackAltcha.solve(await r1.json());
-          const r2 = await post("/api/vote", { slug, vote, altcha }, false);
+          const body = { slug, vote };
+          if (!authed) {
+            const r1 = await fetch("/api/altcha");
+            if (!r1.ok) throw new Error(String(r1.status));
+            body.altcha = await globalThis.hyperhackAltcha.solve(await r1.json());
+          }
+          const r2 = await post("/api/vote", body, false);
+          if (r2.status === 401) {
+            location.href = "/login?next=" + encodeURIComponent(location.pathname);
+            return;
+          }
           if (!r2.ok) throw new Error(String(r2.status));
           const res = await r2.json();
           buttons.forEach((b) => {

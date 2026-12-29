@@ -171,7 +171,7 @@ func TestVote(t *testing.T) {
 		t.Errorf("no altcha = %d", rec.Code)
 	}
 	metrics := s.get("/metrics").Body.String()
-	mustContain(t, metrics, `hyperhack_post_votes_total{slug="zametka",vote="like"} 1`, `hyperhack_post_likes{slug="zametka"} 0`)
+	mustContain(t, metrics, `hyperhack_post_votes_total{slug="zametka",vote="like"} 0`, `hyperhack_post_likes{slug="zametka"} 0`)
 	if strings.Contains(metrics, "dislikes") {
 		t.Error("dislikes metric is still exported")
 	}

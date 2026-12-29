@@ -1,0 +1,21 @@
+{{define "title"}}{{t "forgot_password"}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="auth">
+  <h1>{{t "forgot_password"}}</h1>
+  {{- if .Acc.Notice}}
+  <p class="auth-status" role="status">{{t .Acc.Notice "email" .Acc.Email}}</p>
+  {{- else}}
+  <p>{{t "forgot_hint"}}</p>
+  {{- with .Acc.Error}}
+  <p class="auth-error" role="alert">{{t .}}</p>
+  {{- end}}
+  <form class="auth-form" method="post" action="/forgot" data-altcha data-altcha-error="{{t "err_altcha"}}">
+    <input type="hidden" name="altcha" value="">
+    <label class="field"><span>{{t "email"}}</span><input type="email" name="email" value="{{.Acc.Email}}" required maxlength="254" autocomplete="email" inputmode="email"></label>
+    <button class="specular-button" type="submit">{{template "speclight"}}{{t "send_link"}}</button>
+    <p class="auth-status" role="status"></p>
+  </form>
+  {{- end}}
+  <p class="auth-alt"><a href="/login">{{t "back_to_sign_in"}}</a></p>
+</section>
+{{end}}

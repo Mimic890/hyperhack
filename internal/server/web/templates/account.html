@@ -1,0 +1,83 @@
+{{define "title"}}{{t "account"}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="account">
+  <h1>{{t "account"}}</h1>
+  <p class="account-id">{{.User.Name}} <span class="email">{{.User.Email}}</span></p>
+  {{- with .Acc.Notice}}
+  <p class="auth-status" role="status">{{t .}}</p>
+  {{- end}}
+  {{- with .Acc.Error}}
+  <p class="auth-error" role="alert">{{t .}}</p>
+  {{- end}}
+  {{- if .Acc.Admin}}
+  <p class="account-actions"><a class="specular-button" href="/admin">{{template "speclight"}}{{t "admin_panel"}}</a></p>
+  {{- end}}
+
+  <div class="account-grid">
+    <section class="account-card">
+      <h2>{{t "profile"}}</h2>
+      <form class="auth-form" method="post" action="/account/name">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <label class="field"><span>{{t "nickname"}}</span><input type="text" name="name" value="{{.User.Name}}" required maxlength="40" autocomplete="nickname"></label>
+        <button class="specular-button" type="submit">{{template "speclight"}}{{t "save"}}</button>
+      </form>
+    </section>
+
+    <section class="account-card">
+      <h2>{{t "change_password"}}</h2>
+      <form class="auth-form" method="post" action="/account/password">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <label class="field"><span>{{t "current_password"}}</span><input type="password" name="current" required maxlength="128" autocomplete="current-password"></label>
+        <label class="field"><span>{{t "new_password"}}</span><input type="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+        <label class="field"><span>{{t "password_again"}}</span><input type="password" name="password2" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+        <button class="specular-button" type="submit">{{template "speclight"}}{{t "change_password"}}</button>
+      </form>
+    </section>
+
+    <section class="account-card">
+      <h2>{{t "two_factor"}}</h2>
+      {{- if eq .Acc.TwoFA "totp"}}
+      <p class="auth-status">{{t "twofa_on_totp"}}</p>
+      <p class="auth-hint">{{t "recovery_left" "n" .Acc.RecoveryLeft}}</p>
+      {{- else if eq .Acc.TwoFA "email"}}
+      <p class="auth-status">{{t "twofa_on_email"}}</p>
+      {{- else}}
+      <p class="auth-hint">{{t "twofa_off_hint"}}</p>
+      <p class="account-actions">
+        <a class="specular-button" href="/account/2fa/totp">{{template "speclight"}}{{t "twofa_enable_totp"}}</a>
+        <a class="specular-button" href="/account/2fa/email">{{template "speclight"}}{{t "twofa_enable_email"}}</a>
+      </p>
+      {{- end}}
+      {{- if .Acc.TwoFA}}
+      <form class="auth-form" method="post" action="/account/2fa/disable">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <label class="field"><span>{{t "current_password"}}</span><input type="password" name="password" required maxlength="128" autocomplete="current-password"></label>
+        <button class="specular-button" type="submit">{{template "speclight"}}{{t "twofa_disable"}}</button>
+      </form>
+      {{- end}}
+    </section>
+
+    <section class="account-card">
+      <h2>{{t "sessions"}}</h2>
+      <form class="auth-form" method="post" action="/account/logout-all">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button class="specular-button" type="submit">{{template "speclight"}}{{t "logout_all"}}</button>
+      </form>
+      <form class="auth-form" method="post" action="/logout">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button class="specular-button" type="submit">{{template "speclight"}}{{t "sign_out"}}</button>
+      </form>
+    </section>
+
+    <section class="account-card danger">
+      <h2>{{t "delete_account"}}</h2>
+      <p class="auth-hint">{{t "delete_account_hint"}}</p>
+      <form class="auth-form" method="post" action="/account/delete">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <label class="field"><span>{{t "current_password"}}</span><input type="password" name="password" required maxlength="128" autocomplete="current-password"></label>
+        <button class="specular-button danger" type="submit">{{template "speclight"}}{{t "delete_account"}}</button>
+      </form>
+    </section>
+  </div>
+</section>
+{{end}}

@@ -1,0 +1,12 @@
+{{define "title"}}{{t "admin_panel"}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="admin">
+  <h1>{{t "admin_panel"}}</h1>
+  <p>{{t "admin_hello" "name" .User.Name}}</p>
+  <p class="auth-hint">{{t "admin_soon"}}</p>
+  <p class="account-actions">
+    <a class="specular-button" href="/_/">{{template "speclight"}}{{t "admin_pocketbase"}}</a>
+    <a class="specular-button" href="/account">{{template "speclight"}}{{t "account"}}</a>
+  </p>
+</section>
+{{end}}

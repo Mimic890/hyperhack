@@ -161,7 +161,8 @@ func (v *visitors) warnFull(what string) {
 }
 
 // apply returns the counter increments for one validated beacon on post p.
-func (v *visitors) apply(b *beacon, p *content.Post, ip netip.Addr, ua string) (day string, incs []store.Inc) {
+// countView false skips the view and its first-hit stats (signed-in views are counted by the caller).
+func (v *visitors) apply(b *beacon, p *content.Post, ip netip.Addr, ua string, countView bool) (day string, incs []store.Inc) {
 	now := v.now()
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -206,7 +207,7 @@ func (v *visitors) apply(b *beacon, p *content.Post, ip netip.Addr, ua string) (
 	if !known && len(v.seen) >= maxSeen {
 		v.warnFull("visitors")
 	} else {
-		if b.First && mask&1 == 0 {
+		if countView && b.First && mask&1 == 0 {
 			mask |= 1
 			inc(store.View, "", 1)
 			inc(store.Source, b.Source, 1)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/mail"
 	"net/netip"
 	"net/url"
 	"regexp"
@@ -37,6 +38,23 @@ type Config struct {
 	AltchaHMACKey  string
 	VisitorSecret  string
 	WebDAVPassword string // empty turns /dav/ off
+
+	// Accounts: PocketBase stores users; the service reaches its API server-side only.
+	PocketBaseURL     string // empty turns accounts off
+	PocketBaseSUEmail string
+	PocketBaseSUPass  string
+	AuthSecret        string // HMAC key for session tokens, codes and links
+	SessionTTL        time.Duration
+	SessionRenew      time.Duration
+	RateAuth          Rate
+
+	// Outgoing transactional mail.
+	SMTPHost     string
+	SMTPPort     int
+	SMTPTLSName  string // certificate name; empty means SMTPHost
+	SMTPUser     string
+	SMTPPassword string
+	SMTPFrom     string
 
 	AltchaExpires   time.Duration
 	AltchaMaxNumber int64
@@ -102,6 +120,13 @@ func Load(getenv func(string) string) (*Config, error) {
 		VisitorSecret:  l.secret("VISITOR_SECRET"),
 		WebDAVPassword: l.optionalSecret("WEBDAV_PASSWORD", 16),
 
+		PocketBaseURL: l.optionalURL("POCKETBASE_URL", "http", "https"),
+		SMTPPort:      l.int("SMTP_PORT", 587, 1, 65535),
+		SMTPTLSName:   l.str("SMTP_TLS_NAME", ""),
+		SessionTTL:    time.Duration(l.int("SESSION_TTL_DAYS", 7, 1, 365)) * 24 * time.Hour,
+		SessionRenew:  time.Duration(l.int("SESSION_RENEW_DAYS", 2, 1, 364)) * 24 * time.Hour,
+		RateAuth:      l.rate("RATE_LIMIT_AUTH", "30/15m"),
+
 		AltchaExpires:   l.duration("ALTCHA_EXPIRES", "5m", 10*time.Second, time.Hour),
 		AltchaMaxNumber: int64(l.int("ALTCHA_MAX_NUMBER", 100000, 1000, 10_000_000)),
 
@@ -138,11 +163,31 @@ func Load(getenv func(string) string) (*Config, error) {
 	if !c.DevMode && c.SiteURL != nil && c.SiteURL.Scheme != "https" {
 		l.fail("SITE_URL", "must use https; set DEV_MODE=true for a local or VPN dev site")
 	}
+	if c.SessionRenew >= c.SessionTTL {
+		l.fail("SESSION_RENEW_DAYS", "must be smaller than SESSION_TTL_DAYS")
+	}
+	if c.PocketBaseURL != "" {
+		c.PocketBaseSUEmail = l.required("POCKETBASE_SUPERUSER_EMAIL")
+		c.PocketBaseSUPass = l.password("POCKETBASE_SUPERUSER_PASSWORD")
+		c.AuthSecret = l.secret("AUTH_SECRET")
+		c.SMTPHost = l.required("SMTP_HOST")
+		c.SMTPUser = l.required("SMTP_USER")
+		c.SMTPPassword = l.password("SMTP_PASSWORD")
+		c.SMTPFrom = l.str("SMTP_FROM", "")
+		if c.SMTPFrom == "" {
+			l.fail("SMTP_FROM", "required when POCKETBASE_URL is set")
+		} else if addrs, err := mail.ParseAddressList(c.SMTPFrom); err != nil || len(addrs) != 1 {
+			l.fail("SMTP_FROM", "must be one email address, optionally with a display name")
+		}
+	}
 	if err := errors.Join(l.errs...); err != nil {
 		return nil, err
 	}
 	return c, nil
 }
+
+// AccountsEnabled reports whether user accounts are configured (PocketBase + mail).
+func (c *Config) AccountsEnabled() bool { return c.PocketBaseURL != "" }
 
 // Summary returns non-secret settings for the startup log.
 func (c *Config) Summary() []any {
@@ -156,6 +201,8 @@ func (c *Config) Summary() []any {
 		"vault_dir", c.VaultDir,
 		"indexnow", c.IndexNowKey != "",
 		"trusted_proxies", len(c.TrustedProxies),
+		"accounts", c.PocketBaseURL != "",
+		"smtp_host", c.SMTPHost,
 	}
 }
 
@@ -309,11 +356,21 @@ func (l *loader) match(name string, re *regexp.Regexp, rule string) string {
 	return v
 }
 
-func (l *loader) optionalURL(name string) string {
-	if u := l.url(name, false, "https"); u != nil {
+func (l *loader) optionalURL(name string, schemes ...string) string {
+	if len(schemes) == 0 {
+		schemes = []string{"https"}
+	}
+	if u := l.url(name, false, schemes...); u != nil {
 		return u.String()
 	}
 	return ""
+}
+
+// password reads a required non-secret-shaped value that must not keep the sample placeholder.
+func (l *loader) password(name string) string {
+	v := l.required(name)
+	l.rejectPlaceholder(name, v)
+	return v
 }
 
 func (l *loader) rate(name, def string) Rate {

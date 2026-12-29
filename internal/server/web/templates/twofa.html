@@ -1,0 +1,27 @@
+{{define "title"}}{{t "two_factor"}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="auth">
+  <h1>{{t "two_factor"}}</h1>
+  {{- if eq .Acc.Method "email"}}
+  <p>{{t "twofa_email_hint"}}</p>
+  {{- else}}
+  <p>{{t "twofa_totp_hint"}}</p>
+  {{- end}}
+  {{- with .Acc.Notice}}
+  <p class="auth-status" role="status">{{t .}}</p>
+  {{- end}}
+  {{- with .Acc.Error}}
+  <p class="auth-error" role="alert">{{t .}}</p>
+  {{- end}}
+  <form class="auth-form" method="post" action="/login/2fa">
+    <label class="field"><span>{{t "code"}}</span><input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="40" autofocus></label>
+    <button class="specular-button" type="submit">{{template "speclight"}}{{t "continue"}}</button>
+  </form>
+  {{- if eq .Acc.Method "email"}}
+  <form class="auth-inline" method="post" action="/login/2fa/resend">
+    <button class="link-button" type="submit">{{t "resend_code"}}</button>
+  </form>
+  {{- end}}
+  <p class="auth-alt"><a href="/login">{{t "back_to_sign_in"}}</a></p>
+</section>
+{{end}}

@@ -1,0 +1,23 @@
+{{define "title"}}{{t "sign_in"}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="auth">
+  <h1>{{t "sign_in"}}</h1>
+  {{- with .Acc.Notice}}
+  <p class="auth-status" role="status">{{t .}}</p>
+  {{- end}}
+  {{- with .Acc.Error}}
+  <p class="auth-error" role="alert">{{t .}}</p>
+  {{- end}}
+  <form class="auth-form" method="post" action="/login" data-altcha data-altcha-error="{{t "err_altcha"}}">
+    <input type="hidden" name="next" value="{{.Acc.Next}}">
+    <input type="hidden" name="altcha" value="">
+    <label class="field"><span>{{t "email"}}</span><input type="email" name="email" value="{{.Acc.Email}}" required maxlength="254" autocomplete="username" inputmode="email"></label>
+    <label class="field"><span>{{t "password"}}</span><input type="password" name="password" required maxlength="128" autocomplete="current-password"></label>
+    <label class="check"><input type="checkbox" name="remember" value="1"{{if .Acc.Remember}} checked{{end}}><span>{{t "remember_me"}}</span></label>
+    <p class="auth-links"><a href="/forgot">{{t "forgot_password"}}</a></p>
+    <button class="specular-button" type="submit">{{template "speclight"}}{{t "sign_in"}}</button>
+    <p class="auth-status" role="status"></p>
+  </form>
+  <p class="auth-alt">{{t "no_account"}} <a href="/register">{{t "register"}}</a></p>
+</section>
+{{end}}
