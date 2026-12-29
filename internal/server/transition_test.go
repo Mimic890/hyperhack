@@ -5,13 +5,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
 // TestRevealScript runs static/transition.js in node: blocks already on screen at
 // load enter together as the opening wave with no stagger, blocks below the fold are
 // observed and revealed in waves with a 50ms stagger; each new wave settles the
-// previous one.
+// previous one. A page opened from another page adds vt-nav and marks its first screen
+// settled (the view transition is its entrance), and a prerendered page waits for
+// pagereveal.
 func TestRevealScript(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -47,18 +50,22 @@ globalThis.IntersectionObserver = class {
 };
 globalThis.innerHeight = 800;
 const root = { set: new Set() };
-root.classList = { add(c) { root.set.add(c); } };
+root.classList = { add(c) { root.set.add(c); }, remove(c) { root.set.delete(c); } };
+globalThis.location = { href: "https://example.com/posts/x", origin: "https://example.com" };
+globalThis.sessionStorage = { getItem: () => "", removeItem() {}, setItem() {} };
+globalThis.setTimeout = () => 0;
 globalThis.document = {
   documentElement: root,
   readyState: "complete",
   prerendering: mode === "pre",
+  referrer: mode === "nav" ? "https://example.com/" : "",
   querySelectorAll: () => els,
 };
 const listeners = {};
 globalThis.addEventListener = (t, fn) => (listeners[t] ||= []).push(fn);
 (0, eval)(src);
 const before = { shown: els.map((e) => e.set.has("in")), observed: observed.length };
-if (mode === "pre") for (const fn of listeners.pagereveal || []) fn();
+if (mode === "pre") for (const fn of listeners.pagereveal || []) fn({});
 const initialObserved = observed.map((e) => els.indexOf(e));
 const initialShown = els.map((e) => e.set.has("in"));
 const initialSettled = els.map((e) => e.set.has("settled"));
@@ -154,7 +161,26 @@ process.stdout.write(JSON.stringify({
 			t.Errorf("pre: block %d was shown before pagereveal", i)
 		}
 	}
-	if got.Root[0] != "rv" || len(got.Delays) != 5 || got.Delays[4] != "50ms" {
+	if !slices.Contains(got.Root, "rv") || len(got.Delays) != 5 || got.Delays[4] != "50ms" {
 		t.Errorf("pre: after pagereveal root = %v, delays = %v", got.Root, got.Delays)
+	}
+
+	// A same-site navigation: vt-nav is set before the first frame and the first
+	// screen is settled at once, so the view transition snapshot has its content.
+	if err := json.Unmarshal(run("nav"), &got); err != nil {
+		t.Fatalf("nav output: %v", err)
+	}
+	if !slices.Contains(got.Root, "rv") || !slices.Contains(got.Root, "vt-nav") {
+		t.Errorf("nav: root classes = %v, want rv and vt-nav", got.Root)
+	}
+	for i, want := range []bool{true, true, false, false, false} {
+		if got.InitialShown[i] != want {
+			t.Errorf("nav: initially shown[%d] = %v, want %v", i, got.InitialShown[i], want)
+		}
+	}
+	for i, want := range []bool{true, true, false, false, false} {
+		if got.InitialSettled[i] != want {
+			t.Errorf("nav: initially settled[%d] = %v, want %v", i, got.InitialSettled[i], want)
+		}
 	}
 }

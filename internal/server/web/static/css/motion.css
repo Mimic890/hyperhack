@@ -193,6 +193,25 @@
   }
 }
 
+/* Page motion: cross-page transitions and content reveal run even when the system
+   asks for less motion, like the theme wave. */
+@view-transition { navigation: auto; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 280ms; }
+::view-transition-old(.cover), ::view-transition-new(.cover) { height: 100%; object-fit: cover; overflow: clip; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(topbar), ::view-transition-new(topbar), ::view-transition-group(topbar) { animation: none; mix-blend-mode: normal; }
+/* Every navigation: the old page is wiped away top to bottom in chunky steps, and
+   beneath it the new page brightens out of dark blur. */
+:root.vt-nav::view-transition-old(root) { z-index: 2; animation: page-wipe 420ms steps(14, end) both; }
+@keyframes page-wipe {
+  from { clip-path: inset(0 0 0 0); }
+  to { clip-path: inset(100% 0 0 0); }
+}
+:root.vt-nav::view-transition-new(root) { z-index: 1; animation: page-glow 520ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+@keyframes page-glow {
+  from { filter: brightness(0.25) blur(6px); }
+  to { filter: none; }
+}
 /* Page motion: content enters as the page opens and as it is scrolled, even when the
    system asks for less motion, like the theme wave and the hover feedback. A block
    starts 100px lower and fades in over 500ms (power3.out); the blocks of the first
