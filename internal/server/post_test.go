@@ -222,3 +222,23 @@ func TestThemeStylesheet(t *testing.T) {
 		t.Error("theme stylesheet without a theme")
 	}
 }
+
+func TestPostTime(t *testing.T) {
+	r := content.NewRenderer("en")
+	timed, err := r.Parse("timed.md", []byte("---\ntitle: Timed\ndate: 2026-11-03\ntime: \"20:59\"\ntimezone: Europe/Moscow\n---\nBody.\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dated, err := r.Parse("dated.md", []byte("---\ntitle: Dated\ndate: 2026-11-02\n---\nBody.\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := newSite(t, testConfig(), content.NewIndex([]*content.Post{timed, dated}, slog.New(slog.DiscardHandler)))
+	// A post with a time carries the moment with its offset; the script localizes it.
+	body := s.get("/posts/timed").Body.String()
+	mustContain(t, body,
+		`<time datetime="2026-11-03T20:59:00&#43;03:00">November 3, 2026, 20:59</time>`,
+		`src="/static/post.js?v=`)
+	// A date-only post keeps the plain date element.
+	mustContain(t, s.get("/posts/dated").Body.String(), `<time datetime="2026-11-02">November 2, 2026</time>`)
+}
