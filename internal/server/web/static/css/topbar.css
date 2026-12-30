@@ -367,6 +367,13 @@ body:has(.palette[open]) .search-field {
   color: var(--muted);
   font-size: 0.9375rem;
   font-weight: 600;
+  text-decoration: none;
+}
+.foot-name:hover,
+.foot-name:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
 .foot-links {
   display: flex;

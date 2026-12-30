@@ -137,7 +137,7 @@
 </main>
 <footer class="foot" lang="{{.Lang}}">
   <canvas class="foot-fx" aria-hidden="true"></canvas>
-  <span class="foot-name">{{.Site.Name}}</span>
+  <a class="foot-name" href="https://github.com/Mimic890/hyperhack" rel="noopener noreferrer">{{.Site.Name}}</a>
   <nav class="foot-links" aria-label="{{t "links"}}">
     {{- with .Site.Links.Telegram}}<a class="specular-button" href="{{.}}" rel="noopener noreferrer me" title="{{t "telegram"}}" aria-label="{{t "telegram"}}">{{template "speclight"}}{{template "icon-telegram"}}</a>{{end}}
     {{- with .Site.Links.X}}<a class="specular-button" href="{{.}}" rel="noopener noreferrer me" title="{{t "x"}}" aria-label="{{t "x"}}">{{template "speclight"}}{{template "icon-x"}}</a>{{end}}

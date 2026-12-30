@@ -67,3 +67,8 @@ func sget(t *testing.T, name string) string {
 	}
 	return string(b)
 }
+func TestFooterRepoLink(t *testing.T) {
+	s, _, _ := accountsSite(t)
+	mustContain(t, s.get("/").Body.String(),
+		`<a class="foot-name" href="https://github.com/Mimic890/hyperhack" rel="noopener noreferrer">`)
+}
