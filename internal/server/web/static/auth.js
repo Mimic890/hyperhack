@@ -55,6 +55,18 @@
     });
   });
 
+  // The admin back arrow returns to the previous page when it came from this site.
+  document.querySelectorAll(".admin-back").forEach((a) => {
+    a.addEventListener("click", (e) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const ref = document.referrer ? new URL(document.referrer) : null;
+      if (ref && ref.origin === location.origin && history.length > 1) {
+        e.preventDefault();
+        history.back();
+      }
+    });
+  });
+
   // A menu link to the page already open only closes the menu, no reload.
   document.querySelectorAll(".user-menu-pop a[href]").forEach((a) => {
     a.addEventListener("click", (e) => {

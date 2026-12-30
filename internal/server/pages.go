@@ -222,7 +222,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	p.css = minifyCSS(append(css, chromaCSS()...))
 	p.cssV = versioned("/static/style.css", p.css)
 	p.scripts = map[string]script{}
-	for _, name := range []string{"search.js", "altcha.js", "auth.js", "editor.js", "post.js", "transition.js", "nav.js", "theme.js", "glide.js", "prefs.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "glow.js", "prefetch.js", "pele.js", "diagram.js", "footfx.js", "errorfx.js", "specular.js"} {
+	for _, name := range []string{"search.js", "altcha.js", "auth.js", "editor.js", "post.js", "transition.js", "nav.js", "theme.js", "glide.js", "prefs.js", "stats.js", "media.js", "press.js", "hover.js", "topbar.js", "featured.js", "glow.js", "prefetch.js", "pele.js", "diagram.js", "footfx.js", "errorfx.js", "specular.js"} {
 		b, err := webFS.ReadFile("web/static/" + name)
 		if err != nil {
 			panic(err)

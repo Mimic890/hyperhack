@@ -2,8 +2,8 @@
    progress-bar lists for shares, sources and devices. */
 
 .analytics {
-  width: min(100% - 2 * var(--gutter), 66rem);
-  margin: clamp(2rem, 6vw, 4.5rem) auto;
+  width: min(100%, 66rem);
+  margin: 0 auto;
 }
 
 .analytics h2 {
@@ -46,6 +46,7 @@
 }
 
 .stats-chart {
+  position: relative;
   margin-bottom: 1.1rem;
 }
 
@@ -232,4 +233,69 @@
   .chart {
     height: 140px;
   }
+}
+/* The chart is interactive: hovering, focusing or tapping a day highlights its column
+   and shows a tooltip with the day, views and unique visitors. */
+.chart .chart-bar {
+  cursor: pointer;
+  outline: none;
+}
+
+.chart .bar-hit {
+  fill: transparent;
+  pointer-events: all;
+}
+
+.chart .chart-bar rect {
+  opacity: 0.85;
+}
+
+.chart .chart-bar.is-hot rect,
+.chart .chart-bar:hover rect {
+  opacity: 1;
+}
+
+.chart.has-hot .chart-bar:not(.is-hot) rect {
+  opacity: 0.35;
+}
+
+.chart .chart-bar:focus-visible rect {
+  stroke: var(--uv);
+  stroke-width: 0.4;
+}
+
+.chart-tip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 0.82rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.2);
+}
+
+.chart-tip.on {
+  opacity: 1;
+}
+
+/* Tables scroll inside their own box on phones instead of pushing the page sideways. */
+.stats-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.stats-scroll .stats-table {
+  min-width: 34rem;
+}
+
+.stats-two > * {
+  min-width: 0;
 }
