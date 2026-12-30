@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"crypto/subtle"
 	"errors"
 	"io"
 	"net/http"
@@ -19,24 +18,18 @@ const davTimeout = 10 * time.Minute
 
 // dav serves the vault over WebDAV with RATE_LIMIT_DAV, Basic auth and MAX_ASSET_BYTES.
 func (p *pages) dav() http.Handler {
-	want := []byte(p.cfg.WebDAVPassword)
 	locks := webdav.NewMemLS()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if p.limit(p.lim.dav, "dav")(w, r) {
 			return
 		}
-		// Off until a password exists: the shared env one or an admin's personal one.
-		if len(want) == 0 && (p.auth == nil || !p.auth.WebDAVConfigured(r.Context())) {
+		// Off until the admin has created a personal WebDAV password on /account.
+		if p.auth == nil || !p.auth.WebDAVConfigured(r.Context()) {
 			http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
 			return
 		}
 		_, pass, ok := r.BasicAuth()
-		// ConstantTimeCompare is constant-time on equal lengths only; the password length is not a secret.
-		allowed := ok && len(want) > 0 && subtle.ConstantTimeCompare([]byte(pass), want) == 1
-		if !allowed && ok && p.auth != nil {
-			allowed = p.auth.CheckWebDAVPassword(r.Context(), pass)
-		}
-		if !allowed {
+		if !ok || !p.auth.CheckWebDAVPassword(r.Context(), pass) {
 			w.Header().Set("WWW-Authenticate", `Basic realm="vault", charset="UTF-8"`)
 			http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
 			return

@@ -206,6 +206,55 @@ svg.logo path {
 .tools .lang-menu button[aria-current="true"]:not(:hover) {
   color: var(--uv);
 }
+/* User menu: the account button opens a small popover with settings, admin and sign-out. */
+.topbar .account-link {
+  anchor-name: --user-menu;
+}
+.user-menu {
+  display: inline-flex;
+}
+.user-menu-pop {
+  position-anchor: --user-menu;
+  inset: auto;
+  top: anchor(bottom);
+  right: anchor(right);
+  position-try-fallbacks: flip-inline;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem;
+  min-width: 10rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raise);
+  color: var(--text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.user-menu-pop form {
+  margin: 0;
+}
+.user-menu-pop a,
+.user-menu-pop button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.user-menu-pop a:hover,
+.user-menu-pop button:hover {
+  background: color-mix(in srgb, var(--text) 9%, var(--raise));
+}
 
 /* Footer: the site name and the links that used to sit in the top bar. The bottom padding
    lifts the row off the bottom edge and leaves the room for the backlight; it shrinks

@@ -257,7 +257,6 @@ Proposed variables (final names set during implementation):
 | `DEV_MODE` | Optional, `true` / `false`, default `false`. Dev site only: allows an `http` `SITE_URL` and drops `upgrade-insecure-requests` from the CSP there. Without it an `http` `SITE_URL` is a startup error, so production is always https. |
 | `REINDEX_TOKEN` | Token for `POST /reindex`. |
 | `ALTCHA_HMAC_KEY` | ALTCHA secret. |
-| `WEBDAV_PASSWORD` | Optional. Shared password for WebDAV at `/dav/`; at least 16 bytes, the placeholder `change-me` is rejected. With accounts on, an admin can also create a personal WebDAV password on `/account`. |
 | `POCKETBASE_URL` | Optional. Enables accounts: URL of the PocketBase service, e.g. `http://pocketbase:8090`. Empty or unset turns accounts off. When set, the variables below are required. |
 | `POCKETBASE_SUPERUSER_EMAIL`, `POCKETBASE_SUPERUSER_PASSWORD` | PocketBase superuser; required with accounts. The password must not contain `change-me`. |
 | `AUTH_SECRET` | HMAC key for session tokens, email links and codes; required with accounts, at least 32 bytes, the placeholder is rejected. |
@@ -331,7 +330,7 @@ Proposed variables (final names set during implementation):
   └── vault/   # VAULT_DIR: content, owned by 10001:10001, writable
   ```
 - `/assets/*` is served by the service itself and only for files referenced by published content (see Assets); Caddy does not serve assets, `.md` files or other vault paths.
-- WebDAV at `/dav/` exposes the whole vault when `WEBDAV_PASSWORD` is set or an admin has created a personal WebDAV password on `/account` (see WebDAV).
+- WebDAV at `/dav/` exposes the whole vault when accounts are on and the admin has created a personal WebDAV password on `/account` (see WebDAV).
 - A missing or unreadable vault folder fails the first scan: `ERROR` log and exit code 1. An empty vault serves an empty site.
 
 Rejected: Redis. One instance, few posts: in-memory index, Go maps for rate limits, SQLite for counters, disk + OS page cache for files are enough.
@@ -393,7 +392,7 @@ Rules:
 ## Publishing from Obsidian
 
 - The blog has its own Obsidian vault. Personal notes never reach the blog vault.
-- Obsidian syncs the vault over WebDAV with the Remotely Save plugin (WebDAV target: URL `https://<site>/dav/`, any username, password = `WEBDAV_PASSWORD` or the personal one from `/account`), or the author edits the vault folder directly.
+- Obsidian syncs the vault over WebDAV with the Remotely Save plugin (WebDAV target: URL `https://<site>/dav/`, any username, password = the personal WebDAV password from `/account`), or the author edits the vault folder directly.
 - The Remotely Save remote prefix stays empty: `/dav/` is the vault root.
 - Remotely Save encryption is off for this vault. Otherwise the service cannot read the files.
 - Remotely Save does not sync files and folders whose name starts with `.` or `_`.
@@ -430,10 +429,9 @@ The vault folder is the single content source.
 
 ## WebDAV
 
-- `golang.org/x/net/webdav` serves the whole vault at `/dav/` (subtree). The route is mounted when `WEBDAV_PASSWORD` is set or accounts are on; while no password exists (neither the shared env one nor an admin's personal one) it answers `404`.
-- `WEBDAV_PASSWORD` is an optional secret, at least 16 bytes; the placeholder `change-me` is rejected.
-- With accounts on, an admin manages a personal WebDAV password on `/account` (`POST /account/webdav/new`, `POST /account/webdav/clear`): the server generates 32 random bytes (43-char base64url token), shows it once, and stores only HMAC-SHA256(AUTH_SECRET, `webdav` + password) in SQLite `webdav_passwords`; deleting the account drops it. A reader gets `403` and never sees the section.
-- Basic auth: the username is ignored; the password is accepted if it matches the shared `WEBDAV_PASSWORD` or any stored admin WebDAV password, compared in constant time. Failure → `401` with `WWW-Authenticate: Basic realm="vault", charset="UTF-8"`.
+- `golang.org/x/net/webdav` serves the whole vault at `/dav/` (subtree). The route is mounted only when accounts are on; while the admin has no personal WebDAV password it answers `404` (with accounts off `/dav/` is `404` too). There is no shared password in the environment.
+- The admin manages the personal WebDAV password on `/account` (`POST /account/webdav/new`, `POST /account/webdav/clear`): the server generates 32 random bytes (43-char base64url token), shows it once, and stores only HMAC-SHA256(AUTH_SECRET, `webdav` + password) in SQLite `webdav_passwords`; deleting the account drops it. A reader gets `403` and never sees the section.
+- Basic auth: the username is ignored; the password is accepted if it matches a stored admin WebDAV password, compared in constant time. Failure → `401` with `WWW-Authenticate: Basic realm="vault", charset="UTF-8"`.
 - Every `/dav/` request is rate limited with `RATE_LIMIT_DAV` (default `600/1m`): over limit → `429` + `Retry-After`.
 - Request bodies are capped at `MAX_ASSET_BYTES`: over limit → `413`. A chunked over-limit upload also answers `413`, and its partial file is removed.
 - Read and write deadlines for `/dav/` requests are raised to 10 minutes (the server timeouts are 10 s / 30 s).
@@ -473,6 +471,7 @@ Accounts are optional. When `POCKETBASE_URL` is empty or unset they are off: eve
 
 ### Pages, safety and deletion
 
+- Signed in, the top-bar name opens a popover menu (like the theme menu) with Settings, Admin (admins only) and Sign out (a POST `/logout` form with the session CSRF token); the account page has no admin shortcut and no plain sign-out form, only sign out of all devices. Success notices on account, login and editor pages render in the markup for no-JS and `auth.js` turns them into a short green toast in the bottom-right corner (hidden inline once shown).
 - Auth pages are `noindex` and `Cache-Control: no-store`. Forms render without JS, but the hidden ALTCHA field is filled by `auth.js`; without JS the POST answers `400`. CSP is not changed. `auth.js` also opens the login window from the guest like button and provides the copy/download helpers for the second factor setup; `auth.css` styles these pages and the login window. Auth, account, notice and login-window boxes set `user-select: none` and allow selection only inside inputs, textareas and `code` (recovery codes, TOTP secret, WebDAV password); empty status and error boxes are hidden (`:empty`). A verification mail that cannot be delivered (for example `550 mailbox does not exist` for a local address) answers `503` with its own message instead of the generic unavailable one; the pending account can be registered again. Admin pages are also `noindex` and `no-store`; `admin.css` styles the post list, editor, preview and `home.md` pages, `stats.css` the analytics page (its container is `.analytics`; the home popular block already uses `.stats`), and `editor.js` adds the slug helper, the upload insert and the delete confirmation.
 - Likes with accounts on: only a signed-in user can like, one like per user per post, clicking the pressed heart removes it. A guest sees the like button in a form that opens `/login` (a `<dialog>` login window with JS); `POST /api/vote` without a session answers `401` JSON; ALTCHA is not used for votes in this mode. With accounts off the anonymous ALTCHA and `vid` cookie path stays (see Likes).
 - Deleting an account removes the PocketBase user and the local rows (sessions, tokens, second-factor settings, view marks, like rows); like counters and view counters stay, so a deleted account's likes remain in the counter.
@@ -765,7 +764,7 @@ Rules:
 | `WARN` | Post skipped (no `title` or `date`, invalid YAML), post date with an inline time and no timezone (treated as UTC), `file skipped: too large`, `vault has more files than MAX_OBJECTS, the rest are skipped`, `vault rescan failed`, `vault watch error`, `watch vault folder`, rate limit hit, ALTCHA failed. |
 | `ERROR` | `slug` conflict, `vault unavailable` (first scan), SQLite write error, recovered panic in a handler. |
 
-Never log: `/reindex` token, `WEBDAV_PASSWORD`, personal WebDAV passwords, `ALTCHA_HMAC_KEY`, `AUTH_SECRET`, `POCKETBASE_SUPERUSER_PASSWORD`, `SMTP_PASSWORD`, session or CSRF cookies, email links, sign-in codes and recovery codes, raw IP, visitor hash.
+Never log: `/reindex` token, personal WebDAV passwords, `ALTCHA_HMAC_KEY`, `AUTH_SECRET`, `POCKETBASE_SUPERUSER_PASSWORD`, `SMTP_PASSWORD`, session or CSRF cookies, email links, sign-in codes and recovery codes, raw IP, visitor hash.
 
 Proposed: each HTTP request on `DEBUG` only. The reverse proxy already logs requests.
 
@@ -821,7 +820,7 @@ Trust boundaries: internet → Caddy → service; vault → service (semi-truste
 | `/favicon.ico` | GET | public | built-in SVG mark, or `302` to the favicon from `home.md` / `/assets/logo.svg`; never `404` |
 | `/static/*` | GET | public | embedded CSS, JS and fonts, and `/static/theme/<hash>.css` built from validated colors (unknown hash → `404`); no directory listing |
 | `/assets/*` | GET | public | served by the service; only files referenced by a published post (cover, image `src`/`srcset`, links in rendered HTML), `home.md` logo keys or `DEFAULT_OG_IMAGE`; extension allowlist, sandbox CSP, `Cache-Control: public, max-age=300`, `os.Root`; other files → `404` |
-| `/dav/*` | `*` | Basic auth | WebDAV subtree; `WEBDAV_PASSWORD` (any username) or an admin's personal WebDAV password, `RATE_LIMIT_DAV`, body ≤ `MAX_ASSET_BYTES`, `os.Root`; `404` when no password exists |
+| `/dav/*` | `*` | Basic auth | WebDAV subtree; an admin's personal WebDAV password (any username), `RATE_LIMIT_DAV`, body ≤ `MAX_ASSET_BYTES`, `os.Root`; `404` with accounts off or when no password exists |
 | `/account/webdav/new`, `/account/webdav/clear` | POST | signed-in admin | per-session CSRF token, same-origin check, form body ≤ 8 KiB, `RATE_LIMIT_AUTH`; reader → `403`; `new` shows the password once; `GET` → `405` |
 | `/<INDEXNOW_KEY>.txt` | GET | public | only if `INDEXNOW_KEY` is set; body is the key |
 | `/speculation-rules.json` | GET | public | static JSON with the prefetch rules that the `Speculation-Rules` header points to; unknown paths still `404` |
@@ -904,7 +903,7 @@ Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth, admin
 - Size limits: `MAX_POST_BYTES` (default 1 MiB), `MAX_ASSET_BYTES` (50 MiB), `MAX_OBJECTS` (10 000 files read per scan). Over limit → skip + WARN.
 - Paths that are absolute, contain `\` or control characters, or have an empty segment are rejected.
 - Assets: extension allowlist `png jpg jpeg webp avif gif svg mp4 webm`.
-- `.env.example` placeholders: a secret containing `change-me` (including `WEBDAV_PASSWORD`) is a config error, because the samples are public.
+- `.env.example` placeholders: a secret containing `change-me` is a config error, because the samples are public.
 - Frontmatter size is checked before YAML parsing. `cover` must resolve inside `assets/`.
 - Slug: `^[a-z0-9-]{1,100}$`. A file name with other characters (e.g. Cyrillic) is transliterated. If the result is empty and there is no `slug` → skip + WARN.
 
@@ -956,7 +955,7 @@ Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth, admin
 - Only in `.env`. `.env.example` has placeholders.
 - Startup check: required secrets present and long enough, else exit 1.
 - Never logged, never in error messages, never in the image.
-- README documents rotation: `REINDEX_TOKEN`, `ALTCHA_HMAC_KEY`, `VISITOR_SECRET`, `WEBDAV_PASSWORD`, `AUTH_SECRET`, `SMTP_PASSWORD`, `POCKETBASE_SUPERUSER_PASSWORD`.
+- README documents rotation: `REINDEX_TOKEN`, `ALTCHA_HMAC_KEY`, `VISITOR_SECRET`, `AUTH_SECRET`, `SMTP_PASSWORD`, `POCKETBASE_SUPERUSER_PASSWORD`.
 
 ### Supply chain and CI
 
@@ -1151,3 +1150,4 @@ Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth, admin
 - 2026-12-29 — Analytics (stage 4): analytics in SQLite. New tables (`PRAGMA user_version = 3`): `daily_stats` `(day, slug)` with views, net like casts, views reporting reading time, reading seconds and depth-100 reads — permanent, fed by the same `Add()` increments as the counters and seeded once from `daily_views` when opening an older database; `daily_uniques` `(day)` — permanent site-wide unique visitors, one per visitor per UTC day from the first beacon, same in-memory daily HMAC of IP prefix and User-Agent, no cookie, not on `/metrics`; `rum` `(day, slug, metric)` for ttfb/lcp/load with bucket counts (100, 200, 300, 500, 800, 1200, 2000, 3000, 5000, 8000, 15000 ms) and `http_daily` `(day, route)` for server latency with the `/metrics` buckets (5 ms to 10 s), both kept `ANALYTICS_RETENTION_DAYS` (default 90, 1–3650). `daily_views` is still pruned after `POPULAR_DAYS`; searches keep `SEARCH_RETENTION_DAYS` (default 90, 1–3650, was hardcoded 90; cap 10 000 rows unchanged). Views unchanged (one per visitor per post per day, one per signed-in reader per post ever). New `POST /api/rum`: JSON `{slug, ttfb, lcp, load}`, same-origin, JSON type, ≤ 4 KiB, unknown fields rejected, slug must be a published post else `404`, ttfb/lcp 0–60000, load 1–60000, `RATE_LIMIT_BEACON`, `204`, `GET` → `405`; `post.js` sends one report per page load 1.5 s after load or on `pagehide` (prerendered pages are skipped), TTFB from the navigation entry, LCP via `PerformanceObserver` (buffered), load from `loadEventEnd`; only post pages. The in-memory per-route histograms behind `/metrics` stay; every minute (`server.Deps.FlushEvery`, a minute in `main.go`) the deltas are drained and merged into `http_daily` for the current day, so a crash loses at most a minute. New `GET /admin/stats` (admin only like `/admin`: guest → `303 /login?next=/admin`, non-admin `403`, `noindex`, `Cache-Control: no-store`, `404` with accounts off), linked from `/admin`, `?days=7|30|90` (default and fallback 30): summary cards, server-rendered inline SVG bar chart of views and unique visitors per day (no JS or external libraries), per-post table, top 5 by views, top 10 zero-result search queries, all-time source and device shares from the counters, RUM summary, server latency per route (top 12 by requests, percentiles from buckets). New `ANALYTICS_RETENTION_DAYS` and `SEARCH_RETENTION_DAYS`; `main.go` prune takes both. New files: `internal/store/analytics.go` (+ `analytics_test.go`), `internal/server/stats.go` (+ `stats_test.go`), templates `stats.html`, `css/stats.css` (after `admin.css`), RUM block in `static/post.js`; CSS split now 18 files.
 - 2026-12-29 — Reader-facing post time: the post header renders `<time datetime="…T…±HH:MM">` with the author's date and `HH:MM` when `time` is set; `post.js` rewrites it in the reader's browser timezone (`Intl.DateTimeFormat`, the author string stays in `title`), without JS the author's time stays; date-only posts keep the plain `<time datetime="YYYY-MM-DD">`.
 - 2026-12-29 — Personal WebDAV password on `/account` for the admin: with accounts on the admin creates, regenerates or removes it (`POST /account/webdav/new`, `POST /account/webdav/clear`); the server makes a 43-char random base64url token, shows it once and stores only HMAC-SHA256(AUTH_SECRET, `webdav` + password) in the new SQLite table `webdav_passwords` (dropped with the account). `/dav/` is mounted when `WEBDAV_PASSWORD` is set or accounts are on, and answers `404` while neither the shared env password nor an admin password exists; Basic auth accepts either, any username. Readers get `403` on the POST routes.
+- 2026-12-29 — WebDAV password leaves the environment: `WEBDAV_PASSWORD` is removed; `/dav/` exists only with accounts on and answers `404` until the admin creates a personal password on `/account`. The top-bar account button opens a popover menu (Settings, Admin for admins, Sign out with a CSRF POST form) styled like the language menu; the account page drops its Admin button and plain Sign out form (sign out of all devices stays). Saved notices become a bottom-right green toast via `auth.js` (still inline without JS).

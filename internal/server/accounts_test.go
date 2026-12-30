@@ -201,7 +201,7 @@ func linkToken(t *testing.T, body, kind string) string {
 }
 
 // accountsSite is a site with accounts on, an in-memory PocketBase and a mail spy.
-func accountsSite(t *testing.T) (*testSite, *fakePB, *mailSpy) {
+func accountsSite(t *testing.T, mods ...func(*config.Config)) (*testSite, *fakePB, *mailSpy) {
 	t.Helper()
 	cfg := testConfig()
 	cfg.PocketBaseURL = "http://pb.test"
@@ -225,6 +225,9 @@ func accountsSite(t *testing.T) (*testSite, *fakePB, *mailSpy) {
 		"zametka.md": "---\ntitle: Note\ndate: 2026-11-01\n---\nText.\n",
 	})
 	cfg.VaultDir, cfg.DataDir = dir, t.TempDir()
+	for _, m := range mods {
+		m(cfg)
+	}
 	s := &testSite{}
 	s.cfg = cfg
 	s.idx.Store(v.Index())

@@ -55,6 +55,23 @@
     });
   });
 
+  // "Saved" notices from account, editor and login forms show as a short green toast.
+  const noticeEls = [...document.querySelectorAll(".toast-src")];
+  const notices = noticeEls.map((el) => el.textContent.trim()).filter(Boolean);
+  if (notices.length) {
+    noticeEls.forEach((el) => (el.hidden = true));
+    const toast = document.createElement("div");
+    toast.className = "toast";
+    toast.setAttribute("role", "status");
+    toast.textContent = notices.join(" ");
+    document.body.append(toast);
+    requestAnimationFrame(() => toast.classList.add("on"));
+    setTimeout(() => {
+      toast.classList.remove("on");
+      setTimeout(() => toast.remove(), 400);
+    }, 4000);
+  }
+
   // Recovery codes download as a plain text file.
   const download = document.querySelector("[data-download-codes]");
   if (download) {
