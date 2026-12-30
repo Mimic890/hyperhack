@@ -277,5 +277,7 @@
   "vote_unavailable": "Voting is unavailable in this browser.",
   "twofa_enabled": "On",
   "twofa_method_totp": "code from an app",
-  "twofa_method_email": "code by email"
+  "twofa_method_email": "code by email",
+  "twofa_disable_hint": "Enter your current password to turn off two-factor authentication.",
+  "cancel": "Cancel"
 }

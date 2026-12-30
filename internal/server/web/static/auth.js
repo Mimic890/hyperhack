@@ -28,6 +28,17 @@
     });
   });
 
+  // Buttons with data-dialog-open open a native dialog by id (2FA disable asks for the password there).
+  document.querySelectorAll("[data-dialog-open]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const dialog = document.getElementById(btn.dataset.dialogOpen);
+      if (dialog?.showModal && !dialog.open) {
+        dialog.showModal();
+        dialog.querySelector("input[type=password], input[type=text]")?.focus();
+      }
+    });
+  });
+
   // The guest like button opens the login window; without a dialog it goes to /login.
   const dialog = document.getElementById("login-modal");
   const likeForm = document.querySelector("form.vote-login");
