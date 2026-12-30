@@ -57,6 +57,36 @@
       {{- end}}
     </section>
 
+    {{- if .Acc.Admin}}
+    <section class="account-card">
+      <h2>{{t "acc_webdav_title"}}</h2>
+      <p class="auth-hint">{{t "acc_webdav_hint"}}</p>
+      {{- with .Acc.WebDAVShown}}
+      <p class="auth-status" role="status">{{t "acc_webdav_shown"}}</p>
+      <p><code class="webdav-pass">{{.}}</code></p>
+      {{- end}}
+      {{- if .Acc.WebDAVSet}}
+      <p class="auth-hint">{{t "acc_webdav_set" "date" .Acc.WebDAVCreated}}</p>
+      <form class="auth-form" method="post" action="/account/webdav/new">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button class="specular-button" type="submit">{{template "speclight"}}{{t "acc_webdav_regen"}}</button>
+      </form>
+      <form class="auth-form" method="post" action="/account/webdav/clear">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button class="specular-button danger" type="submit">{{template "speclight"}}{{t "acc_webdav_clear"}}</button>
+      </form>
+      {{- else}}
+      <form class="auth-form" method="post" action="/account/webdav/new">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button class="specular-button" type="submit">{{template "speclight"}}{{t "acc_webdav_gen"}}</button>
+      </form>
+      {{- end}}
+      {{- if .Acc.WebDAVEnv}}
+      <p class="auth-hint">{{t "acc_webdav_env"}}</p>
+      {{- end}}
+    </section>
+    {{- end}}
+
     <section class="account-card">
       <h2>{{t "sessions"}}</h2>
       <form class="auth-form" method="post" action="/account/logout-all">

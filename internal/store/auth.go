@@ -57,6 +57,7 @@ func (s *Store) DeleteUser(ctx context.Context, id string) error {
 			`DELETE FROM mfa_challenges WHERE user_id = ?`,
 			`DELETE FROM user_views WHERE user_id = ?`,
 			`DELETE FROM votes WHERE user_id = ?`,
+			`DELETE FROM webdav_passwords WHERE user_id = ?`,
 		} {
 			if _, err := tx.ExecContext(ctx, q, id); err != nil {
 				return err
@@ -347,4 +348,49 @@ func b2i(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// SetWebDAVPassword stores the hash of a user's WebDAV password, replacing an old one.
+func (s *Store) SetWebDAVPassword(ctx context.Context, userID, hash string, created time.Time) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO webdav_passwords (user_id, hash, created) VALUES (?, ?, ?)
+		ON CONFLICT (user_id) DO UPDATE SET hash = excluded.hash, created = excluded.created`, userID, hash, created.Unix())
+	return s.fail("set webdav password", err)
+}
+
+// WebDAVPassword returns the hash and creation time of a user's WebDAV password.
+func (s *Store) WebDAVPassword(ctx context.Context, userID string) (hash string, created time.Time, ok bool, err error) {
+	var unix int64
+	err = s.db.QueryRowContext(ctx, `SELECT hash, created FROM webdav_passwords WHERE user_id = ?`, userID).Scan(&hash, &unix)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", time.Time{}, false, nil
+	}
+	if err != nil {
+		return "", time.Time{}, false, s.fail("read webdav password", err)
+	}
+	return hash, time.Unix(unix, 0), true, nil
+}
+
+// ClearWebDAVPassword removes a user's WebDAV password.
+func (s *Store) ClearWebDAVPassword(ctx context.Context, userID string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM webdav_passwords WHERE user_id = ?`, userID)
+	return s.fail("clear webdav password", err)
+}
+
+// AdminWebDAVHashes returns the WebDAV password hashes of every admin, for /dav/ Basic auth.
+func (s *Store) AdminWebDAVHashes(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT w.hash FROM webdav_passwords w
+		JOIN users u ON u.id = w.user_id WHERE u.role = ?`, RoleAdmin)
+	if err != nil {
+		return nil, s.fail("read webdav passwords", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var h string
+		if err := rows.Scan(&h); err != nil {
+			return nil, s.fail("read webdav passwords", err)
+		}
+		out = append(out, h)
+	}
+	return out, s.fail("read webdav passwords", rows.Err())
 }

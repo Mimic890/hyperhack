@@ -321,3 +321,16 @@
     display: none;
   }
 }
+
+.webdav-pass {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.45rem 0.65rem;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.92rem;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
