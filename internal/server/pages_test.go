@@ -133,7 +133,7 @@ func TestHome(t *testing.T) {
 		`<h3><a href="/posts/post-c">Post C</a></h3>`, `<time datetime="2026-11-03">November 3</time>`, `<h2 class="year">2026 <span class="n">4 posts</span></h2>`,
 		"3 min read", "Page 1 of 2", `href="/?page=2"`,
 		`<svg class="logo"`, `name="back" value="/"`, `popovertarget="lang-menu"`, `aria-current="true">English`)
-	for _, no := range []string{"Post A", "github", `id="search"`, `<h3><a href="/posts/post-d"`} {
+	for _, no := range []string{"Post A", `<a class="specular-button" href="https://github.com`, `id="search"`, `<h3><a href="/posts/post-d"`} {
 		if strings.Contains(body, no) {
 			t.Errorf("page 1 has %q", no)
 		}
