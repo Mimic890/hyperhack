@@ -32,10 +32,15 @@
     }
     tip.classList.add("on");
     const cr = card.getBoundingClientRect();
+    const sr = chart.getBoundingClientRect();
     const tw = tip.offsetWidth, th = tip.offsetHeight;
     const left = Math.max(4, Math.min(cr.width - tw - 4, x - cr.left - tw / 2));
+    // Keep the tooltip inside the plot area, never over the card heading and legend.
+    const minTop = sr.top - cr.top + 4;
+    const maxTop = Math.max(minTop, sr.bottom - cr.top - th - 4);
     let top = y - cr.top - th - 10;
-    if (top < 4) top = y - cr.top + 14;
+    if (top < minTop) top = y - cr.top + 16;
+    top = Math.max(minTop, Math.min(maxTop, top));
     tip.style.left = Math.round(left) + "px";
     tip.style.top = Math.round(top) + "px";
   };
