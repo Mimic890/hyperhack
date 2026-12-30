@@ -100,7 +100,7 @@ The service listens on port `8080` inside the container. Compose publishes it on
 
 ## WebDAV: writing from Obsidian
 
-The service can serve the vault over WebDAV, so Obsidian can write to `./vault`. Set `WEBDAV_PASSWORD` in `.env` (at least 16 characters) and restart with `docker compose up -d`. The path `/dav/` appears only when `WEBDAV_PASSWORD` is set. In Obsidian, install **Remotely Save**, choose WebDAV, set the address to `https://example.com/dav/` and the password to `WEBDAV_PASSWORD`; any username works. Leave encryption off: the service cannot read encrypted files.
+The service can serve the vault over WebDAV, so Obsidian can write to `./vault`. Either set `WEBDAV_PASSWORD` in `.env` (at least 16 characters) and restart with `docker compose up -d`, or, with accounts on, sign in as the admin and create a personal WebDAV password on `/account` (shown once; regenerate or remove it there). Without either, `/dav/` answers `404`. In Obsidian, install **Remotely Save**, choose WebDAV, set the address to `https://example.com/dav/` and the password; any username works. Leave encryption off: the service cannot read encrypted files.
 
 Every change lands in `./vault` and shows up on the site within about a second. Use HTTPS only: the password travels in the Basic auth header. Requests are rate limited (`RATE_LIMIT_DAV`), and one upload is capped at `MAX_ASSET_BYTES`. You can also edit `./vault` directly.
 
@@ -172,7 +172,7 @@ All settings come from environment variables in `.env`. [.env.example](.env.exam
 | `REINDEX_TOKEN` | required | Bearer token for `POST /reindex`. At least 32 bytes. |
 | `ALTCHA_HMAC_KEY` | required | Signs ALTCHA challenges. At least 32 bytes. |
 | `VISITOR_SECRET` | required | Key for the daily visitor hash. At least 32 bytes. |
-| `WEBDAV_PASSWORD` | empty | Password for WebDAV at `/dav/`, any username. Empty turns it off; at least 16 characters. |
+| `WEBDAV_PASSWORD` | empty | Shared password for WebDAV at `/dav/`, any username; at least 16 characters. With accounts on the admin can also set a personal one on `/account`. |
 | `POCKETBASE_URL` | empty | Enables accounts: PocketBase URL, e.g. `http://pocketbase:8090`. Empty turns accounts off. When set, the variables below marked required with accounts are required. |
 | `POCKETBASE_SUPERUSER_EMAIL` | required with accounts | PocketBase superuser email. Compose passes it to PocketBase as `PB_ADMIN_EMAIL`. |
 | `POCKETBASE_SUPERUSER_PASSWORD` | required with accounts | PocketBase superuser password; must not contain `change-me`. Compose passes it as `PB_ADMIN_PASSWORD`. |
@@ -557,7 +557,7 @@ Change the value in `.env`, then `docker compose up -d` to restart.
 - `REINDEX_TOKEN`: update every caller of `/reindex` at the same time.
 - `ALTCHA_HMAC_KEY`: challenges issued before the restart fail, and readers click again. Votes are kept.
 - `VISITOR_SECRET`: only affects view dedup, which is in memory and resets on restart anyway. A reader counted earlier that day can be counted once more.
-- `WEBDAV_PASSWORD`: change it in `.env`, restart and update the password in the Obsidian plugin.
+- `WEBDAV_PASSWORD`: change it in `.env`, restart and update the password in the Obsidian plugin. A personal password from `/account` is regenerated there and replaces the old one at once.
 - `AUTH_SECRET`: signs session cookies, email links and codes (accounts on). A change signs out every user and makes outstanding links and codes invalid.
 - `SMTP_PASSWORD`: change it in `.env` and restart.
 - `POCKETBASE_SUPERUSER_PASSWORD`: change it in the PocketBase panel and in `.env` (Compose passes it as `PB_ADMIN_PASSWORD`), then restart both services.
