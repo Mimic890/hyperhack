@@ -43,7 +43,8 @@ func (p *pages) accountRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /login/2fa/resend", p.twofaResend)
 	mux.HandleFunc("GET /register", p.registerForm)
 	mux.HandleFunc("POST /register", p.register)
-	mux.HandleFunc("GET /verify", p.verify)
+	mux.HandleFunc("GET /verify", p.verifyForm)
+	mux.HandleFunc("POST /verify", p.verify)
 	mux.HandleFunc("GET /forgot", p.forgotForm)
 	mux.HandleFunc("POST /forgot", p.forgot)
 	mux.HandleFunc("GET /reset", p.resetForm)
@@ -206,6 +207,9 @@ func (p *pages) login(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := p.auth.Login(r.Context(), email, r.PostFormValue("password"), remember, next)
 	switch {
+	case errors.Is(err, auth.ErrThrottled):
+		renderErr(http.StatusTooManyRequests, "err_throttled")
+		return
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		renderErr(http.StatusUnauthorized, "err_login")
 		return
@@ -257,6 +261,9 @@ func (p *pages) twofaVerify(w http.ResponseWriter, r *http.Request) {
 	}
 	in, next, err := p.auth.VerifyMFA(r.Context(), token, r.PostFormValue("code"))
 	switch {
+	case errors.Is(err, auth.ErrThrottled):
+		p.twofaForm(w, r, http.StatusTooManyRequests, "", "err_throttled")
+		return
 	case errors.Is(err, auth.ErrMFA):
 		p.twofaForm(w, r, http.StatusUnauthorized, "", "err_code")
 		return
@@ -356,18 +363,49 @@ func (p *pages) register(w http.ResponseWriter, r *http.Request) {
 	p.accountPage(w, http.StatusOK, "message", d)
 }
 
-func (p *pages) verify(w http.ResponseWriter, r *http.Request) {
-	u, err := p.auth.Verify(r.Context(), r.URL.Query().Get("token"))
-	if err != nil {
-		if !errors.Is(err, auth.ErrToken) {
-			p.log.Error("verify", "err", err)
-		}
-		d := p.data(r)
-		d.Title, d.Text = "verify_failed_title", "verify_failed_text"
-		p.accountPage(w, http.StatusBadRequest, "message", d)
+// verifyFailed shows the shared "link did not work" page.
+func (p *pages) verifyFailed(w http.ResponseWriter, r *http.Request, status int) {
+	d := p.data(r)
+	d.Title, d.Text = "verify_failed_title", "verify_failed_text"
+	p.accountPage(w, status, "message", d)
+}
+
+// verifyForm shows the confirm form for a verification link; it never consumes
+// the token, so a mail scanner prefetching the link changes nothing.
+func (p *pages) verifyForm(w http.ResponseWriter, r *http.Request) {
+	token := r.URL.Query().Get("token")
+	if !p.auth.CheckVerifyToken(r.Context(), token) {
+		p.verifyFailed(w, r, http.StatusBadRequest)
 		return
 	}
-	_ = u
+	d := p.data(r)
+	d.Acc.Token = token
+	p.accountPage(w, http.StatusOK, "verifyform", d)
+}
+
+func (p *pages) verify(w http.ResponseWriter, r *http.Request) {
+	if p.limit(p.lim.auth, "verify")(w, r) {
+		return
+	}
+	if !p.formStart(w, r) {
+		return
+	}
+	token, password := r.PostFormValue("token"), r.PostFormValue("password")
+	_, err := p.auth.Verify(r.Context(), token, password)
+	switch {
+	case errors.Is(err, auth.ErrInvalidCredentials):
+		d := p.data(r)
+		d.Acc.Token, d.Acc.Error = token, "acc_err_password"
+		p.accountPage(w, http.StatusUnauthorized, "verifyform", d)
+		return
+	case errors.Is(err, auth.ErrToken):
+		p.verifyFailed(w, r, http.StatusBadRequest)
+		return
+	case err != nil:
+		p.log.Error("verify", "err", err)
+		p.errorPage(w, r, http.StatusServiceUnavailable)
+		return
+	}
 	http.Redirect(w, r, "/login?ok=verified", http.StatusSeeOther)
 }
 

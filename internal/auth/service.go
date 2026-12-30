@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Mimic890/hyperhack/internal/pocketbase"
@@ -83,14 +84,28 @@ type Options struct {
 	Log     *slog.Logger
 }
 
+// Per-account throttle: distributed password or code guessing must not ride on a
+// botnet of IPs, while the owner is blocked for a short window after 10 misses.
+const (
+	maxAccountFailures = 10
+	failureWindow      = 15 * time.Minute
+)
+
+type failureEntry struct {
+	n     int
+	since time.Time
+}
+
 // Service runs the account flows: registration, sign-in, sessions and the second factor.
 type Service struct {
-	st   *store.Store
-	id   Identity
-	mail Mailer
-	opts Options
-	log  *slog.Logger
-	now  func() time.Time
+	st     *store.Store
+	id     Identity
+	mail   Mailer
+	opts   Options
+	log    *slog.Logger
+	now    func() time.Time
+	failMu sync.Mutex
+	fails  map[string]failureEntry
 }
 
 // New returns a Service.
@@ -98,7 +113,51 @@ func New(st *store.Store, id Identity, m Mailer, o Options) *Service {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Service{st: st, id: id, mail: m, opts: o, log: o.Log.With("component", "auth"), now: time.Now}
+	return &Service{st: st, id: id, mail: m, opts: o, log: o.Log.With("component", "auth"), now: time.Now, fails: map[string]failureEntry{}}
+}
+
+// failureBlocked reports whether a kind+key is over the failure limit in the window.
+func (s *Service) failureBlocked(kind, key string) bool {
+	s.failMu.Lock()
+	defer s.failMu.Unlock()
+	k := kind + ":" + key
+	e, ok := s.fails[k]
+	if !ok {
+		return false
+	}
+	if s.now().Sub(e.since) > failureWindow {
+		delete(s.fails, k)
+		return false
+	}
+	return e.n >= maxAccountFailures
+}
+
+// addFailure counts one wrong attempt and keeps the map bounded.
+func (s *Service) addFailure(kind, key string) {
+	s.failMu.Lock()
+	defer s.failMu.Unlock()
+	if len(s.fails) > 10_000 {
+		now := s.now()
+		for k, e := range s.fails {
+			if now.Sub(e.since) > failureWindow {
+				delete(s.fails, k)
+			}
+		}
+	}
+	k := kind + ":" + key
+	e, ok := s.fails[k]
+	if !ok || s.now().Sub(e.since) > failureWindow {
+		e = failureEntry{since: s.now()}
+	}
+	e.n++
+	s.fails[k] = e
+}
+
+// clearFailures forgets the counter after a successful check.
+func (s *Service) clearFailures(kind, key string) {
+	s.failMu.Lock()
+	delete(s.fails, kind+":"+key)
+	s.failMu.Unlock()
 }
 
 // SignIn is a ready browser session: the cookie value, its Max-Age (0 = until the
@@ -142,16 +201,17 @@ func (s *Service) Register(ctx context.Context, name, email, password string) er
 	}
 	u, err := s.id.CreateUser(ctx, email, password, name)
 	if errors.Is(err, pocketbase.ErrEmailExists) {
+		// Never delete or overwrite an existing account (a verified one must not be
+		// touched, and a pending one cannot be hijacked by re-registering it). The
+		// answer is the same as for a new address; only the address owner gets post.
 		old, ferr := s.id.FindUserByEmail(ctx, email)
 		if ferr != nil || old.Verified {
-			return ErrEmailExists
+			return nil
 		}
-		// Registering again replaces a pending, unconfirmed account.
-		_ = s.st.DeleteTokens(ctx, old.ID, store.TokenVerify)
-		if derr := s.id.DeleteUser(ctx, old.ID); derr != nil {
-			return ErrEmailExists
+		if err := s.sendVerify(ctx, old); err != nil {
+			return errors.Join(ErrMailDelivery, err)
 		}
-		u, err = s.id.CreateUser(ctx, email, password, name)
+		return nil
 	}
 	if err != nil {
 		return err
@@ -165,17 +225,40 @@ func (s *Service) Register(ctx context.Context, name, email, password string) er
 	return nil
 }
 
-// Verify confirms the email with the link token and returns the verified user.
-func (s *Service) Verify(ctx context.Context, token string) (store.User, error) {
+// CheckVerifyToken reports whether a verify link token is still valid, without
+// consuming it (the GET page only shows the password form).
+func (s *Service) CheckVerifyToken(ctx context.Context, token string) bool {
 	if token == "" {
+		return false
+	}
+	_, ok, err := s.st.PeekToken(ctx, TokenHash(s.opts.Secret, purposeVerify, token), store.TokenVerify, s.now())
+	return err == nil && ok
+}
+
+// Verify confirms the email with the link token once the reader proves the
+// password chosen at registration: a registration made by someone else for
+// this address cannot be confirmed without the password, and email scanners
+// clicking the link do not burn the token.
+func (s *Service) Verify(ctx context.Context, token, password string) (store.User, error) {
+	if token == "" || password == "" {
 		return store.User{}, ErrToken
 	}
-	uid, ok, err := s.st.TakeToken(ctx, TokenHash(s.opts.Secret, purposeVerify, token), store.TokenVerify, s.now())
+	hash := TokenHash(s.opts.Secret, purposeVerify, token)
+	uid, ok, err := s.st.PeekToken(ctx, hash, store.TokenVerify, s.now())
 	if err != nil || !ok {
 		return store.User{}, ErrToken
 	}
 	u, err := s.id.GetUser(ctx, uid)
 	if err != nil {
+		return store.User{}, ErrToken
+	}
+	if _, err := s.id.AuthWithPassword(ctx, u.Email, password); errors.Is(err, pocketbase.ErrInvalidCredentials) {
+		return store.User{}, ErrInvalidCredentials
+	} else if err != nil {
+		return store.User{}, err
+	}
+	taken, ok, err := s.st.TakeToken(ctx, hash, store.TokenVerify, s.now())
+	if err != nil || !ok || taken != uid {
 		return store.User{}, ErrToken
 	}
 	if !u.Verified {
@@ -198,13 +281,18 @@ func (s *Service) Login(ctx context.Context, email, password string, remember bo
 	if email == "" || password == "" {
 		return LoginResult{}, ErrInvalidCredentials
 	}
+	if s.failureBlocked("login", email) {
+		return LoginResult{}, ErrThrottled
+	}
 	pu, err := s.id.AuthWithPassword(ctx, email, password)
 	if errors.Is(err, pocketbase.ErrInvalidCredentials) {
+		s.addFailure("login", email)
 		return LoginResult{}, ErrInvalidCredentials
 	}
 	if err != nil {
 		return LoginResult{}, err
 	}
+	s.clearFailures("login", email)
 	if !pu.Verified {
 		return LoginResult{}, ErrUnverified
 	}
@@ -255,6 +343,9 @@ func (s *Service) VerifyMFA(ctx context.Context, mfaToken, code string) (in Sign
 	if !ok || mfaToken == "" {
 		return SignIn{}, "", ErrMFA
 	}
+	if s.failureBlocked("mfa", ch.UserID) {
+		return SignIn{}, "", ErrThrottled
+	}
 	now := s.now()
 	if !now.Before(ch.Expires) {
 		_ = s.st.DeleteChallenge(ctx, hash)
@@ -264,6 +355,7 @@ func (s *Service) VerifyMFA(ctx context.Context, mfaToken, code string) (in Sign
 	valid := false
 	var tf store.TwoFA
 	var oldRecovery, newRecovery string
+	var totpStep int64
 	usedRecovery := false
 	switch ch.Method {
 	case TwoFactorTOTP:
@@ -272,8 +364,10 @@ func (s *Service) VerifyMFA(ctx context.Context, mfaToken, code string) (in Sign
 		if err != nil {
 			return SignIn{}, ch.Next, err
 		}
-		if has && len(code) == 6 && ValidTOTP(tf.TOTPSecret, code, now) {
-			valid = true
+		if has && len(code) == 6 {
+			if step, ok := ValidTOTPStep(tf.TOTPSecret, code, now); ok && step > tf.TOTPLastStep {
+				totpStep, valid = step, true
+			}
 		} else if has && len(code) > 6 {
 			if rest, used := matchRecovery(s.opts.Secret, tf.Recovery, code); used {
 				old, _ := json.Marshal(tf.Recovery)
@@ -287,6 +381,7 @@ func (s *Service) VerifyMFA(ctx context.Context, mfaToken, code string) (in Sign
 			subtle.ConstantTimeCompare([]byte(want), []byte(ch.CodeHash)) == 1
 	}
 	if !valid {
+		s.addFailure("mfa", ch.UserID)
 		if err := s.st.BumpChallenge(ctx, ch.TokenHash, maxAttempts); err != nil {
 			s.log.Warn("bump challenge", "err", err)
 		}
@@ -301,6 +396,15 @@ func (s *Service) VerifyMFA(ctx context.Context, mfaToken, code string) (in Sign
 	if !claimed {
 		return SignIn{}, ch.Next, ErrMFA
 	}
+	if totpStep != 0 {
+		ok, err := s.st.ClaimTOTPStep(ctx, ch.UserID, totpStep)
+		if err != nil {
+			return SignIn{}, ch.Next, err
+		}
+		if !ok {
+			return SignIn{}, ch.Next, ErrMFA
+		}
+	}
 	if usedRecovery {
 		ok, err := s.st.TakeRecovery(ctx, ch.UserID, oldRecovery, newRecovery)
 		if err != nil {
@@ -310,6 +414,7 @@ func (s *Service) VerifyMFA(ctx context.Context, mfaToken, code string) (in Sign
 			return SignIn{}, ch.Next, ErrMFA
 		}
 	}
+	s.clearFailures("mfa", ch.UserID)
 	in, err = s.newSession(ctx, ch.UserID, ch.Remember)
 	return in, ch.Next, err
 }
@@ -497,6 +602,14 @@ func (s *Service) ResetPassword(ctx context.Context, token, newPassword string) 
 	if err := s.id.SetPassword(ctx, uid, newPassword); err != nil {
 		return err
 	}
+	// The reset link proved control of the address, so an unverified account is
+	// confirmed at the same time (a pending registration from someone else cannot
+	// block the real owner).
+	if u, err := s.id.GetUser(ctx, uid); err == nil && !u.Verified {
+		if err := s.id.SetVerified(ctx, uid, true); err == nil {
+			_ = s.st.UpsertUser(ctx, mirrorUser(pocketbase.User{ID: u.ID, Email: u.Email, Name: u.Name, Role: u.Role, Verified: true, Created: u.Created}))
+		}
+	}
 	_ = s.st.DeleteTokens(ctx, uid, store.TokenReset)
 	_ = s.st.DeleteSessionsOf(ctx, uid)
 	return nil
@@ -583,12 +696,14 @@ func (s *Service) ActivateTOTP(ctx context.Context, userID, code string) ([]stri
 	if !ok || tf.Method != "" || tf.PendingSecret == "" || s.now().Unix() > tf.PendingExpires {
 		return nil, ErrToken
 	}
-	if !ValidTOTP(tf.PendingSecret, code, s.now()) {
+	step, ok := ValidTOTPStep(tf.PendingSecret, code, s.now())
+	if !ok || step <= tf.TOTPLastStep {
 		return nil, ErrMFA
 	}
 	plain, hashes := NewRecoveryCodes(s.opts.Secret, recoveryCount)
 	tf.Method = TwoFactorTOTP
 	tf.TOTPSecret = tf.PendingSecret
+	tf.TOTPLastStep = step
 	tf.Recovery = hashes
 	tf.PendingSecret, tf.PendingHash, tf.PendingExpires, tf.PendingSent = "", "", 0, 0
 	if err := s.st.SaveTwoFA(ctx, tf); err != nil {

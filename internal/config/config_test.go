@@ -224,6 +224,15 @@ func TestAccountsConfig(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 	env = accountsEnv()
+	env["POCKETBASE_URL"] = "http://pb.example.com:8090"
+	if _, err := load(env); err == nil || !strings.Contains(err.Error(), "POCKETBASE_URL") {
+		t.Errorf("plain http public PocketBase: err = %v", err)
+	}
+	env["DEV_MODE"] = "true"
+	if _, err := load(env); err != nil {
+		t.Errorf("DEV_MODE plain http PocketBase: %v", err)
+	}
+	env = accountsEnv()
 	env["SMTP_FROM"] = "not-an-address"
 	if _, err := load(env); err == nil || !strings.Contains(err.Error(), "SMTP_FROM") {
 		t.Errorf("bad SMTP_FROM: err = %v", err)

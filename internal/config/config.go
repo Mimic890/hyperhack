@@ -169,6 +169,9 @@ func Load(getenv func(string) string) (*Config, error) {
 		l.fail("SESSION_RENEW_DAYS", "must be smaller than SESSION_TTL_DAYS")
 	}
 	if c.PocketBaseURL != "" {
+		if !c.DevMode && strings.HasPrefix(c.PocketBaseURL, "http://") && !privatePBHost(c.PocketBaseURL) {
+			l.fail("POCKETBASE_URL", "must use https in production; plain http is allowed for DEV_MODE, loopback or a private container network host")
+		}
 		c.PocketBaseSUEmail = l.required("POCKETBASE_SUPERUSER_EMAIL")
 		c.PocketBaseSUPass = l.password("POCKETBASE_SUPERUSER_PASSWORD")
 		c.AuthSecret = l.secret("AUTH_SECRET")
@@ -393,6 +396,23 @@ func ParseRate(s string) (Rate, error) {
 		return Rate{}, errors.New("period must be in [1s, 24h]")
 	}
 	return Rate{N: count, Per: d}, nil
+}
+
+// privatePBHost reports whether a plain-http PocketBase URL points at loopback, a
+// private network address or a single-label container name (Docker Compose network).
+func privatePBHost(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	host := u.Hostname()
+	if host == "localhost" || !strings.Contains(host, ".") {
+		return true
+	}
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return ip.IsLoopback() || ip.IsPrivate()
+	}
+	return false
 }
 
 // ParsePrefixes parses a comma-separated list of CIDRs or bare IPs. Empty input gives nil.

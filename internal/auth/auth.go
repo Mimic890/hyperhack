@@ -137,19 +137,33 @@ func TOTPCode(secret string, t time.Time) (string, error) {
 	return fmt.Sprintf("%06d", bin%1_000_000), nil
 }
 
-// ValidTOTP accepts the code for ±1 time step and compares all windows in
-// constant time.
-func ValidTOTP(secret, code string, t time.Time) bool {
+// ValidTOTPStep accepts the code for ±1 time step, compares every window in
+// constant time and returns the matched time step (counter) so the caller can
+// refuse a second use of the same code.
+func ValidTOTPStep(secret, code string, t time.Time) (int64, bool) {
 	code = NormalizeCode(code)
 	var match int
-	for step := -1; step <= 1; step++ {
-		want, err := TOTPCode(secret, t.Add(time.Duration(step)*30*time.Second))
+	var matched int64
+	base := t.Unix() / 30
+	for delta := int64(-1); delta <= 1; delta++ {
+		step := base + delta
+		want, err := TOTPCode(secret, time.Unix(step*30, 0))
 		if err != nil {
-			return false
+			return 0, false
 		}
-		match |= subtle.ConstantTimeCompare([]byte(code), []byte(want))
+		eq := subtle.ConstantTimeCompare([]byte(code), []byte(want))
+		match |= eq
+		if eq == 1 {
+			matched = step
+		}
 	}
-	return match == 1
+	return matched, match == 1
+}
+
+// ValidTOTP accepts the code for ±1 time step.
+func ValidTOTP(secret, code string, t time.Time) bool {
+	_, ok := ValidTOTPStep(secret, code, t)
+	return ok
 }
 
 // QRPng renders an otpauth:// URI as a 280 px PNG with medium error

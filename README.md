@@ -75,7 +75,7 @@ The vault folder is the source of truth. `./vault` holds the posts, `assets/` an
    sudo chown 10001:10001 data vault
    ```
 
-   The service writes folders as `0755` and files as `0644`. The SQLite file is `0600`.
+   The service writes folders as `0700` and files as `0600`. The SQLite file is `0600`.
 
 3. Fill `.env` (see [Configuration](#configuration)). The service refuses to start while a secret still contains the `change-me` sample. Generate each secret with:
 
@@ -174,7 +174,7 @@ All settings come from environment variables in `.env`. [.env.example](.env.exam
 | `REINDEX_TOKEN` | required | Bearer token for `POST /reindex`. At least 32 bytes. |
 | `ALTCHA_HMAC_KEY` | required | Signs ALTCHA challenges. At least 32 bytes. |
 | `VISITOR_SECRET` | required | Key for the daily visitor hash. At least 32 bytes. |
-| `POCKETBASE_URL` | empty | Enables accounts: PocketBase URL, e.g. `http://pocketbase:8090`. Empty turns accounts off. When set, the variables below marked required with accounts are required. |
+| `POCKETBASE_URL` | empty | Enables accounts: PocketBase URL, e.g. `http://pocketbase:8090`. Empty turns accounts off. When set, the variables below marked required with accounts are required. In production plain `http://` is allowed only for loopback, private addresses or single-label Compose hostnames; public hosts must use `https://` (or `DEV_MODE=true`). |
 | `POCKETBASE_SUPERUSER_EMAIL` | required with accounts | PocketBase superuser email. Compose passes it to PocketBase as `PB_ADMIN_EMAIL`. |
 | `POCKETBASE_SUPERUSER_PASSWORD` | required with accounts | PocketBase superuser password; must not contain `change-me`. Compose passes it as `PB_ADMIN_PASSWORD`. |
 | `AUTH_SECRET` | required with accounts | HMAC key for session tokens, email links and codes. At least 32 bytes. |

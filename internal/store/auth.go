@@ -147,6 +147,23 @@ func (s *Store) AddToken(ctx context.Context, tokenHash, userID, kind string, ex
 	return s.fail("add token", err)
 }
 
+// PeekToken returns the user id of an unexpired token without consuming it.
+func (s *Store) PeekToken(ctx context.Context, tokenHash, kind string, now time.Time) (string, bool, error) {
+	var uid string
+	var exp int64
+	err := s.db.QueryRowContext(ctx, `SELECT user_id, expires FROM user_tokens WHERE token_hash = ? AND kind = ?`, tokenHash, kind).Scan(&uid, &exp)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, s.fail("peek token", err)
+	}
+	if exp < now.Unix() {
+		return "", false, nil
+	}
+	return uid, true, nil
+}
+
 // TakeToken consumes the token: it deletes the row and returns the user id when the
 // token exists, has the right kind and has not expired.
 func (s *Store) TakeToken(ctx context.Context, tokenHash, kind string, now time.Time) (userID string, ok bool, err error) {
@@ -206,6 +223,7 @@ type TwoFA struct {
 	UserID         string
 	Method         string
 	TOTPSecret     string
+	TOTPLastStep   int64
 	Recovery       []string // hashes of the unused recovery codes
 	PendingSecret  string   // TOTP secret waiting for its first code
 	PendingHash    string   // hash of the code that sets the factor up
@@ -217,9 +235,9 @@ type TwoFA struct {
 func (s *Store) TwoFA(ctx context.Context, userID string) (TwoFA, bool, error) {
 	t := TwoFA{UserID: userID}
 	var recovery string
-	err := s.db.QueryRowContext(ctx, `SELECT method, totp_secret, recovery, pending_secret, pending_hash, pending_expires, pending_sent
+	err := s.db.QueryRowContext(ctx, `SELECT method, totp_secret, totp_last_step, recovery, pending_secret, pending_hash, pending_expires, pending_sent
 		FROM user_2fa WHERE user_id = ?`, userID).
-		Scan(&t.Method, &t.TOTPSecret, &recovery, &t.PendingSecret, &t.PendingHash, &t.PendingExpires, &t.PendingSent)
+		Scan(&t.Method, &t.TOTPSecret, &t.TOTPLastStep, &recovery, &t.PendingSecret, &t.PendingHash, &t.PendingExpires, &t.PendingSent)
 	if errors.Is(err, sql.ErrNoRows) {
 		return TwoFA{}, false, nil
 	}
@@ -243,12 +261,13 @@ func (s *Store) SaveTwoFA(ctx context.Context, t TwoFA) error {
 	if len(t.Recovery) == 0 {
 		rec = []byte("[]")
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO user_2fa (user_id, method, totp_secret, recovery, pending_secret, pending_hash, pending_expires, pending_sent)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (user_id) DO UPDATE SET method = excluded.method, totp_secret = excluded.totp_secret, recovery = excluded.recovery,
+	_, err = s.db.ExecContext(ctx, `INSERT INTO user_2fa (user_id, method, totp_secret, totp_last_step, recovery, pending_secret, pending_hash, pending_expires, pending_sent)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (user_id) DO UPDATE SET method = excluded.method, totp_secret = excluded.totp_secret,
+			totp_last_step = excluded.totp_last_step, recovery = excluded.recovery,
 			pending_secret = excluded.pending_secret, pending_hash = excluded.pending_hash,
 			pending_expires = excluded.pending_expires, pending_sent = excluded.pending_sent`,
-		t.UserID, t.Method, t.TOTPSecret, string(rec), t.PendingSecret, t.PendingHash, t.PendingExpires, t.PendingSent)
+		t.UserID, t.Method, t.TOTPSecret, t.TOTPLastStep, string(rec), t.PendingSecret, t.PendingHash, t.PendingExpires, t.PendingSent)
 	return s.fail("save 2fa", err)
 }
 
@@ -331,6 +350,20 @@ func (s *Store) BumpChallenge(ctx context.Context, tokenHash string, maxAttempts
 	}
 	_, err := s.db.ExecContext(ctx, `DELETE FROM mfa_challenges WHERE token_hash = ? AND attempts >= ?`, tokenHash, maxAttempts)
 	return s.fail("bump challenge", err)
+}
+
+// ClaimTOTPStep records the matched TOTP step only when it is newer than the last
+// accepted one, so a code (or two parallel logins with it) cannot be replayed.
+func (s *Store) ClaimTOTPStep(ctx context.Context, userID string, step int64) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `UPDATE user_2fa SET totp_last_step = ? WHERE user_id = ? AND totp_last_step < ?`, step, userID, step)
+	if err != nil {
+		return false, s.fail("claim totp step", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, s.fail("claim totp step", err)
+	}
+	return n > 0, nil
 }
 
 // TakeRecovery removes a used recovery code only if the stored list is still oldJSON.

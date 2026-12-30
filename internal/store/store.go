@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS user_2fa (
 	user_id TEXT PRIMARY KEY,
 	method TEXT NOT NULL DEFAULT '',
 	totp_secret TEXT NOT NULL DEFAULT '',
+	totp_last_step INTEGER NOT NULL DEFAULT 0,
 	recovery TEXT NOT NULL DEFAULT '[]',
 	pending_secret TEXT NOT NULL DEFAULT '',
 	pending_hash TEXT NOT NULL DEFAULT '',
@@ -92,7 +93,7 @@ CREATE TABLE IF NOT EXISTS http_daily (
 	day TEXT NOT NULL, route TEXT NOT NULL,
 	n INTEGER NOT NULL, sum REAL NOT NULL, buckets TEXT NOT NULL,
 	PRIMARY KEY (day, route)) WITHOUT ROWID;
-PRAGMA user_version = 3;
+PRAGMA user_version = 4;
 `
 
 // Store is safe for concurrent use.
@@ -142,12 +143,34 @@ func Open(dir string, log *slog.Logger) (*Store, error) {
 			return nil, fmt.Errorf("seed daily stats: %w", err)
 		}
 	}
+	if !hasColumn(ctx, db, "user_2fa", "totp_last_step") {
+		if _, err := db.ExecContext(ctx, `ALTER TABLE user_2fa ADD COLUMN totp_last_step INTEGER NOT NULL DEFAULT 0`); err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("add totp_last_step: %w", err)
+		}
+	}
 	// Older databases kept dislike counters; only "like" remains.
 	if _, err := db.ExecContext(ctx, `DELETE FROM counters WHERE metric = ? AND label <> 'like'`, VoteCast); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("clean vote counters: %w", err)
 	}
 	return &Store{db: db, log: log.With("component", "store")}, nil
+}
+
+// hasColumn reports whether table already has the named column.
+func hasColumn(ctx context.Context, db *sql.DB, table, column string) bool {
+	rows, err := db.QueryContext(ctx, `SELECT name FROM pragma_table_info(?)`, table)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var name string
+		if rows.Scan(&name) == nil && name == column {
+			return true
+		}
+	}
+	return false
 }
 
 // migrateVotes drops the anonymous votes table from older databases. Like counters stay.

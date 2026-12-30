@@ -199,13 +199,13 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 	p.thumbs = newThumbs(cfg.VaultDir, cfg.DataDir)
 	p.assets = newAssetFiles(cfg.VaultDir)
 	p.visitors = newVisitors(cfg.VisitorSecret, func(what string) {
-		p.mlog.Warn("view tracking full for today, new entries are not counted", "map", what)
+		p.mlog.Warn("view tracking map full for today, oldest entries evicted", "map", what)
 	})
 	for _, l := range langs {
 		p.tmpl[l] = map[string]*template.Template{}
 		names := []string{"home", "post", "error", "search", "tag"}
 		if p.auth != nil {
-			names = append(names, "login", "twofa", "register", "forgot", "reset", "account", "admin", "totp", "email2fa", "twofaconfirm", "recovery", "message",
+			names = append(names, "login", "twofa", "register", "forgot", "reset", "account", "admin", "totp", "email2fa", "twofaconfirm", "verifyform", "recovery", "message",
 				"editor", "preview", "homeedit", "uploaded", "stats")
 		}
 		for _, name := range names {
