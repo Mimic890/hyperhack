@@ -106,6 +106,9 @@
 
 /* Motion. TestMotionGated keeps all of it in this block. */
 @media (prefers-reduced-motion: no-preference) {
+  .webdav-copy-ico {
+    transition: opacity 160ms ease;
+  }
   /* Mobile contents sheet slides in from the right; dragging follows the finger. */
   .toc-sheet {
     transition: transform var(--enter) var(--ease-out);
@@ -239,6 +242,3 @@
   to { opacity: 1; transform: none; }
 }
 /* End page motion. */
-.webdav-copy-ico {
-  transition: opacity 160ms ease;
-}
