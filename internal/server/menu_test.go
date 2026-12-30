@@ -44,3 +44,26 @@ func TestUserMenu(t *testing.T) {
 	notice := s.get("/account?ok=name", adm).Body.String()
 	mustContain(t, notice, `class="auth-status toast-src"`, "Name saved")
 }
+
+func TestMenuGlideOptIn(t *testing.T) {
+	home := sget(t, "web/templates/layout.html")
+	mustContain(t, home,
+		`class="glide-select__spill"`,
+		`class="lang-menu" id="lang-menu" popover data-glide="button"`,
+		`class="user-menu-pop" id="user-menu" popover data-glide="a, button"`)
+	post := sget(t, "web/templates/post.html")
+	mustContain(t, post, `data-glide=".branched-menu__head, .branched-menu__item"`)
+	js := sget(t, "web/static/glide.js")
+	mustContain(t, js, "pointerover", "pointerleave", "glide-pill")
+	css := sget(t, "web/static/css/select.css")
+	mustContain(t, css, ".glide-select__spill", ".glide-pill")
+}
+
+func sget(t *testing.T, name string) string {
+	t.Helper()
+	b, err := webFS.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}

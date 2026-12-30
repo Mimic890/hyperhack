@@ -361,9 +361,31 @@ html.at-end .wide-toggle {
 .has-hover .branched-menu__item:hover::before {
   opacity: 0.055;
 }
+
+/* Contents rows: the shared glide pill sweeps under the hovered row; the static
+   hover and current backgrounds step aside while it is live. */
+.branched-menu__head,
+.branched-menu__item {
+  position: relative;
+  z-index: 1;
+}
+.branched-menu__head {
+  padding: 9px 8px;
+  margin: 0 -8px;
+}
+.branched-menu > .branched-menu__section > .branched-menu__item {
+  padding: 9px 8px;
+  margin: 0 -8px;
+}
+.branched-menu .glide-pill {
+  border-radius: 8px;
+}
+.branched-menu[data-glide-live] .branched-menu__item::before,
+.branched-menu[data-glide-live] .branched-menu__head {
+  background: none;
+}
 @media (scripting: none) {
   .branched-menu__chev {
     display: none;
   }
 }
-

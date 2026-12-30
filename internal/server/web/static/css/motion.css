@@ -60,6 +60,12 @@
 .glide-select__pill {
   transition: transform 220ms var(--gs-ease-out), opacity 150ms ease;
 }
+.glide-select__spill {
+  transition: transform 220ms var(--gs-ease-out), opacity 150ms ease;
+}
+.glide-pill {
+  transition: transform 220ms var(--ease-out), width 220ms var(--ease-out), height 220ms var(--ease-out), opacity 150ms ease;
+}
 .glide-select[data-swap] .glide-select__label {
   animation: gs-swap 160ms ease;
 }

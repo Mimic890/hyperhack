@@ -190,6 +190,10 @@ svg.logo path {
   color: var(--text);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
 }
+.lang-menu button {
+  position: relative;
+  z-index: 1;
+}
 .tools .lang-menu button {
   display: flex;
   justify-content: flex-start;
@@ -233,6 +237,8 @@ svg.logo path {
 }
 .user-menu-pop a,
 .user-menu-pop button {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -251,13 +257,19 @@ svg.logo path {
   text-decoration: none;
   cursor: pointer;
 }
-.user-menu-pop a:hover,
-.user-menu-pop button:hover,
 .user-menu-pop a[aria-current="page"] {
   background: color-mix(in srgb, var(--text) 9%, var(--raise));
-}
-.user-menu-pop a[aria-current="page"] {
   font-weight: 600;
+}
+.user-menu-pop[data-glide-live] a[aria-current="page"] {
+  background: none;
+}
+@media (scripting: none) {
+  .user-menu-pop a:hover,
+  .user-menu-pop button:hover,
+  .tools .lang-menu button:hover {
+    background: color-mix(in srgb, var(--text) 9%, var(--raise));
+  }
 }
 /* Server notices ("saved", "removed") appear as a short green toast in the corner. */
 .toast {
