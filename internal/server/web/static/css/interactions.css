@@ -85,7 +85,8 @@
 .has-hover a:hover {
   text-decoration-thickness: 2px;
 }
-.has-hover .tools .search-field:hover {
+.has-hover .tools .search-field:hover,
+.has-hover .tools .account-link:hover {
   color: var(--text);
 }
 .has-hover .featured:hover {
@@ -103,6 +104,7 @@
 /* Press: a tint and a dip. Mouse only, because after a tap a touch browser keeps :active. */
 .has-hover .tools button:active,
 .has-hover .tools .icon:active,
+.has-hover .tools .account-link:active,
 .has-hover .tools .search-field:active,
 .has-hover .foot-links a:active,
 .has-hover .error a:active,
