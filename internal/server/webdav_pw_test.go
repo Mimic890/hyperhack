@@ -36,7 +36,7 @@ func TestWebDAVPassword(t *testing.T) {
 	body := s.get("/account", adm).Body.String()
 	mustContain(t, body, "WebDAV", "Create WebDAV password", `action="/account/webdav/new"`)
 	csrf := csrfFrom(t, body)
-	rec := s.postForm(t, "/account/webdav/new", url.Values{"csrf": {csrf}}, adm)
+	rec := s.postForm(t, "/account/webdav/new", url.Values{"csrf": {csrf}, "password": {"very-secret-password-1"}}, adm)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("webdav/new = %d: %.300s", rec.Code, rec.Body.String())
 	}
@@ -61,7 +61,7 @@ func TestWebDAVPassword(t *testing.T) {
 		t.Errorf("dav without auth = %d, want 401 + challenge", rec.Code)
 	}
 	// Regenerating replaces the old password.
-	rec = s.postForm(t, "/account/webdav/new", url.Values{"csrf": {csrf}}, adm)
+	rec = s.postForm(t, "/account/webdav/new", url.Values{"csrf": {csrf}, "password": {"very-secret-password-1"}}, adm)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("webdav/new again = %d", rec.Code)
 	}
@@ -77,7 +77,7 @@ func TestWebDAVPassword(t *testing.T) {
 		t.Errorf("new password = %d", rec.Code)
 	}
 	// Removing it turns /dav/ off again.
-	if rec := s.postForm(t, "/account/webdav/clear", url.Values{"csrf": {csrf}}, adm); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/account?ok=webdav_clear" {
+	if rec := s.postForm(t, "/account/webdav/clear", url.Values{"csrf": {csrf}, "password": {"very-secret-password-1"}}, adm); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/account?ok=webdav_clear" {
 		t.Fatalf("webdav/clear = %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	if rec := s.do("GET", "/dav/a.md", "", basicAuthHdr(pass2)); rec.Code != http.StatusNotFound {

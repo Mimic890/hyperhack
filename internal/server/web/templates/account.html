@@ -87,39 +87,89 @@
       {{- end}}
       {{- if .Acc.WebDAVSet}}
       <p class="auth-hint">{{t "acc_webdav_set" "date" .Acc.WebDAVCreated}}</p>
-      <form class="auth-form" method="post" action="/account/webdav/new">
-        <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <button class="specular-button" type="submit">{{template "speclight"}}{{t "acc_webdav_regen"}}</button>
-      </form>
-      <form class="auth-form" method="post" action="/account/webdav/clear">
-        <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <button class="specular-button danger" type="submit">{{template "speclight"}}{{t "acc_webdav_clear"}}</button>
-      </form>
-      {{- else}}
-      <form class="auth-form" method="post" action="/account/webdav/new">
-        <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <button class="specular-button" type="submit">{{template "speclight"}}{{t "acc_webdav_gen"}}</button>
-      </form>
+      {{- end}}
+      <p class="account-actions">
+        {{- if .Acc.WebDAVSet}}
+        <button class="specular-button" type="button" data-dialog-open="webdav-new">{{template "speclight"}}{{t "acc_webdav_regen"}}</button>
+        <button class="specular-button danger" type="button" data-dialog-open="webdav-clear">{{template "speclight"}}{{t "acc_webdav_clear"}}</button>
+        {{- else}}
+        <button class="specular-button" type="button" data-dialog-open="webdav-new">{{template "speclight"}}{{t "acc_webdav_gen"}}</button>
+        {{- end}}
+      </p>
+      <dialog class="login-modal" id="webdav-new" closedby="any" aria-labelledby="webdav-new-title">
+        <form class="auth-form" method="post" action="/account/webdav/new">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <h2 id="webdav-new-title">{{if .Acc.WebDAVSet}}{{t "acc_webdav_regen"}}{{else}}{{t "acc_webdav_gen"}}{{end}}</h2>
+          <label class="field"><span>{{t "current_password"}}</span><input type="password" name="password" required maxlength="71" autocomplete="current-password"></label>
+          {{- if .Acc.TwoFA}}
+          <label class="field"><span>{{if eq .Acc.TwoFA "totp"}}{{t "twofa_code"}}{{else}}{{t "recovery_code"}}{{end}}</span><input type="text" name="code" required maxlength="32" autocomplete="one-time-code"></label>
+          {{- end}}
+          <p class="account-actions">
+            <button class="specular-button" type="submit">{{template "speclight"}}{{if .Acc.WebDAVSet}}{{t "acc_webdav_regen"}}{{else}}{{t "acc_webdav_gen"}}{{end}}</button>
+            <button class="specular-button" type="button" commandfor="webdav-new" command="close">{{template "speclight"}}{{t "cancel"}}</button>
+          </p>
+        </form>
+      </dialog>
+      {{- if .Acc.WebDAVSet}}
+      <dialog class="login-modal" id="webdav-clear" closedby="any" aria-labelledby="webdav-clear-title">
+        <form class="auth-form" method="post" action="/account/webdav/clear">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <h2 id="webdav-clear-title">{{t "acc_webdav_clear"}}</h2>
+          <label class="field"><span>{{t "current_password"}}</span><input type="password" name="password" required maxlength="71" autocomplete="current-password"></label>
+          {{- if .Acc.TwoFA}}
+          <label class="field"><span>{{if eq .Acc.TwoFA "totp"}}{{t "twofa_code"}}{{else}}{{t "recovery_code"}}{{end}}</span><input type="text" name="code" required maxlength="32" autocomplete="one-time-code"></label>
+          {{- end}}
+          <p class="account-actions">
+            <button class="specular-button danger" type="submit">{{template "speclight"}}{{t "acc_webdav_clear"}}</button>
+            <button class="specular-button" type="button" commandfor="webdav-clear" command="close">{{template "speclight"}}{{t "cancel"}}</button>
+          </p>
+        </form>
+      </dialog>
       {{- end}}
     </section>
     {{- end}}
 
     <section class="account-card">
       <h2>{{t "sessions"}}</h2>
-      <form class="auth-form" method="post" action="/account/logout-all">
-        <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <button class="specular-button" type="submit">{{template "speclight"}}{{t "logout_all"}}</button>
-      </form>
+      <p class="account-actions">
+        <button class="specular-button" type="button" data-dialog-open="logout-all">{{template "speclight"}}{{t "logout_all"}}</button>
+      </p>
+      <dialog class="login-modal" id="logout-all" closedby="any" aria-labelledby="logout-all-title">
+        <form class="auth-form" method="post" action="/account/logout-all">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <h2 id="logout-all-title">{{t "logout_all"}}</h2>
+          <label class="field"><span>{{t "current_password"}}</span><input type="password" name="password" required maxlength="71" autocomplete="current-password"></label>
+          {{- if .Acc.TwoFA}}
+          <label class="field"><span>{{if eq .Acc.TwoFA "totp"}}{{t "twofa_code"}}{{else}}{{t "recovery_code"}}{{end}}</span><input type="text" name="code" required maxlength="32" autocomplete="one-time-code"></label>
+          {{- end}}
+          <p class="account-actions">
+            <button class="specular-button" type="submit">{{template "speclight"}}{{t "logout_all"}}</button>
+            <button class="specular-button" type="button" commandfor="logout-all" command="close">{{template "speclight"}}{{t "cancel"}}</button>
+          </p>
+        </form>
+      </dialog>
     </section>
 
     <section class="account-card danger">
       <h2>{{t "delete_account"}}</h2>
       <p class="auth-hint">{{t "delete_account_hint"}}</p>
-      <form class="auth-form" method="post" action="/account/delete">
-        <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <label class="field"><span>{{t "current_password"}}</span><input type="password" name="password" required maxlength="71" autocomplete="current-password"></label>
-        <button class="specular-button danger" type="submit">{{template "speclight"}}{{t "delete_account"}}</button>
-      </form>
+      <p class="account-actions">
+        <button class="specular-button danger" type="button" data-dialog-open="delete-account">{{template "speclight"}}{{t "delete_account"}}</button>
+      </p>
+      <dialog class="login-modal" id="delete-account" closedby="any" aria-labelledby="delete-account-title">
+        <form class="auth-form" method="post" action="/account/delete">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <h2 id="delete-account-title">{{t "delete_account"}}</h2>
+          <label class="field"><span>{{t "current_password"}}</span><input type="password" name="password" required maxlength="71" autocomplete="current-password"></label>
+          {{- if .Acc.TwoFA}}
+          <label class="field"><span>{{if eq .Acc.TwoFA "totp"}}{{t "twofa_code"}}{{else}}{{t "recovery_code"}}{{end}}</span><input type="text" name="code" required maxlength="32" autocomplete="one-time-code"></label>
+          {{- end}}
+          <p class="account-actions">
+            <button class="specular-button danger" type="submit">{{template "speclight"}}{{t "delete_account"}}</button>
+            <button class="specular-button" type="button" commandfor="delete-account" command="close">{{template "speclight"}}{{t "cancel"}}</button>
+          </p>
+        </form>
+      </dialog>
     </section>
   </div>
 </section>

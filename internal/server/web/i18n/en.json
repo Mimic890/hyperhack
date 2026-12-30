@@ -279,5 +279,8 @@
   "twofa_method_totp": "code from an app",
   "twofa_method_email": "code by email",
   "twofa_disable_hint": "Enter your current password to turn off two-factor authentication.",
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "twofa_code": "App or recovery code",
+  "recovery_code": "Recovery code",
+  "err_2fa": "Wrong two-factor code."
 }

@@ -594,6 +594,11 @@ func TestTOTPFlow(t *testing.T) {
 		t.Errorf("reused recovery code = %d", rec.Code)
 	}
 
+	// Logout-all needs password + 2FA code while 2FA is on.
+	if rec := s.postForm(t, "/account/logout-all", url.Values{"csrf": {csrf}, "password": {password}}, c); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/account?err=2fa" {
+		t.Errorf("logout-all without 2FA code = %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+
 	// Disabling asks for the password and turns the factor off.
 	acct := s.get("/account", c).Body.String()
 	if !strings.Contains(acct, "Recovery codes left: 7") {
@@ -631,8 +636,8 @@ func TestEmail2FAFlow(t *testing.T) {
 		t.Fatal("no setup code in mail")
 	}
 	rec = s.postForm(t, "/account/2fa/email/activate", url.Values{"csrf": {csrf}, "code": {m[1]}}, c)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/account?ok=2fa" {
-		t.Fatalf("activate email 2fa = %d %q", rec.Code, rec.Header().Get("Location"))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Recovery codes") {
+		t.Fatalf("activate email 2fa = %d", rec.Code)
 	}
 
 	rec = login(t, s, "ann@example.com", password, false, "/")
@@ -798,7 +803,7 @@ func TestAccountActions(t *testing.T) {
 
 	// Sign out everywhere ends both sessions.
 	csrf = csrfFrom(t, s.get("/account", c).Body.String())
-	rec = s.postForm(t, "/account/logout-all", url.Values{"csrf": {csrf}}, c)
+	rec = s.postForm(t, "/account/logout-all", url.Values{"csrf": {csrf}, "password": {"new-password-123"}}, c)
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login?ok=logout_all" {
 		t.Errorf("logout all = %d %q", rec.Code, rec.Header().Get("Location"))
 	}
