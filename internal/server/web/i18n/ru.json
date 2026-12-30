@@ -264,5 +264,6 @@
   "acc_webdav_clear": "Убрать пароль WebDAV",
   "acc_webdav_env": "Общий WEBDAV_PASSWORD из окружения тоже работает.",
   "acc_ok_webdav_clear": "Пароль WebDAV убран",
-  "acc_err_webdav": "Не получилось изменить пароль WebDAV"
+  "acc_err_webdav": "Не получилось изменить пароль WebDAV",
+  "err_mail_send": "Не получилось отправить письмо на этот адрес. Проверьте адрес или попробуйте другой."
 }
