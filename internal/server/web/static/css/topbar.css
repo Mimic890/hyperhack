@@ -264,6 +264,17 @@ svg.logo path {
 .user-menu-pop[data-glide-live] a[aria-current="page"] {
   background: none;
 }
+.user-menu-pop form button {
+  color: #b91c1c;
+}
+:root[data-theme="dark"] .user-menu-pop form button {
+  color: #fca5a5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .user-menu-pop form button {
+    color: #fca5a5;
+  }
+}
 @media (scripting: none) {
   .user-menu-pop a:hover,
   .user-menu-pop button:hover,
