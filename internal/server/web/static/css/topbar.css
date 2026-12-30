@@ -282,6 +282,15 @@ svg.logo path {
     background: color-mix(in srgb, var(--text) 9%, var(--raise));
   }
 }
+/* Every top bar button that opens a menu stays lit while that menu is open, like the theme chip. */
+.prefs:has(.lang-menu:popover-open) .lang-toggle,
+.user-menu:has(.user-menu-pop:popover-open) .account-link,
+.tools .toc-toggle[aria-expanded="true"],
+body:has(.palette[open]) .search-field {
+  background: var(--uv-soft);
+  color: var(--text);
+}
+
 /* Server notices ("saved", "removed") appear as a short green toast in the corner. */
 .toast {
   position: fixed;
