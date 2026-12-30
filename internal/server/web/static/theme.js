@@ -295,8 +295,10 @@
     const pill = form.querySelector(".glide-select__pill");
     const options = [...form.querySelectorAll(".glide-select__option")];
     const swatches = [...form.querySelectorAll(".theme-swatch")];
+    const spill = form.querySelector(".glide-select__spill");
     let step = 35; // row height + 1px gap; phones use the large size
     let active = null;
+    let swActive = null;
 
     // The menu stays open while the theme wave runs: a document view transition puts
     // its overlay over the page, and the native light dismiss would take the next rapid
@@ -355,6 +357,21 @@
       active = i;
       place(i, animate);
     };
+    const placeSwatch = (i, animate) => {
+      const row = i === null || i < 0 ? null : swatches[i];
+      const wrap = row?.parentElement || spill?.parentElement;
+      if (!spill) return;
+      if (!row) {
+        spill.style.opacity = "0";
+        if (wrap) delete wrap.dataset.live;
+        return;
+      }
+      const swStep = (row.offsetHeight || 34) + 1;
+      spill.style.transitionDuration = animate ? "" : "0ms, 150ms";
+      spill.style.transform = `translateY(${i * swStep}px)`;
+      spill.style.opacity = "1";
+      if (wrap) wrap.dataset.live = "";
+    };
 
     const markTheme = (value) => {
       options.forEach((o) => {
@@ -391,13 +408,17 @@
         pill.style.transition = "";
       }
       place(i, false); // fade the pill in on the selected row, no glide on open
+      swActive = null;
+      placeSwatch(null, false);
       if (options[i]) options[i].focus({ preventScroll: true });
       if (trigger) trigger.setAttribute("aria-expanded", "true");
     };
     const closed = () => {
       active = null;
+      swActive = null;
       if (pill) pill.style.opacity = "0";
       if (list) delete list.dataset.live;
+      placeSwatch(null, false);
       if (trigger) trigger.setAttribute("aria-expanded", "false");
     };
     menu?.addEventListener("toggle", () => {
@@ -410,6 +431,20 @@
       const row = e.target?.closest?.(".glide-select__option");
       const i = row ? options.indexOf(row) : -1;
       if (i >= 0) setActive(i, true);
+    });
+    const swatchWrap = spill?.parentElement;
+    swatchWrap?.addEventListener("pointerover", (e) => {
+      if (e.pointerType === "touch") return;
+      const s = e.target?.closest?.(".theme-swatch");
+      const i = s ? swatches.indexOf(s) : -1;
+      if (i >= 0 && i !== swActive) {
+        swActive = i;
+        placeSwatch(i, true);
+      }
+    });
+    swatchWrap?.addEventListener("pointerleave", () => {
+      swActive = null;
+      placeSwatch(null, true);
     });
     list?.addEventListener("focusin", (e) => {
       const row = e.target?.closest?.(".glide-select__option");
@@ -455,6 +490,11 @@
         if (!ACCENTS.includes(btn.value)) return;
         e.preventDefault();
         markAccent(btn.value); // not syncMenu: a theme transition may still be applying
+        const si = swatches.indexOf(btn);
+        if (si >= 0) {
+          swActive = si;
+          placeSwatch(si, true);
+        }
         if ((root.dataset.accent || "blue") === btn.value) {
           applyAccent(btn.value);
           return;

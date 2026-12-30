@@ -225,7 +225,7 @@
   "stats_views": "Просмотры",
   "stats_uniques": "Уникальные (по дням)",
   "stats_finished": "Дочитали до конца",
-  "stats_likes": "Лайки сейчас",
+  "stats_likes": "Лайки за период",
   "stats_avg_read": "Ср. время чтения",
   "stats_chart": "Просмотры и уникальные по дням",
   "stats_legend_views": "просмотры",
@@ -265,5 +265,6 @@
   "acc_ok_webdav_clear": "Пароль WebDAV убран",
   "acc_err_webdav": "Не получилось изменить пароль WebDAV",
   "err_mail_send": "Не получилось отправить письмо на этот адрес. Проверьте адрес или попробуйте другой.",
-  "account_settings": "Настройки"
+  "account_settings": "Настройки",
+  "back": "Назад"
 }

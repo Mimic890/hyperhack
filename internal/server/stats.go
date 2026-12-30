@@ -88,7 +88,7 @@ func (p *pages) adminStats(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	d := p.data(r)
-	st, err := p.buildStats(r.Context(), days)
+	st, err := p.buildStats(r.Context(), days, d.Lang)
 	if err != nil {
 		p.log.Error("build stats", "err", err)
 		d.Title, d.Text = "stats_error_title", "stats_error_text"
@@ -96,6 +96,7 @@ func (p *pages) adminStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.St = st
+	d.JS = append(d.JS, p.scripts["stats.js"].url)
 	p.accountPage(w, http.StatusOK, "stats", d)
 }
 
@@ -120,7 +121,7 @@ func (p *pages) flushLoop(d time.Duration) {
 }
 
 // buildStats gathers the window numbers for /admin/stats.
-func (p *pages) buildStats(ctx context.Context, days int) (statsData, error) {
+func (p *pages) buildStats(ctx context.Context, days int, lang string) (statsData, error) {
 	now := time.Now()
 	to := store.Day(now)
 	from := store.Day(now.AddDate(0, 0, -(days - 1)))
@@ -158,10 +159,6 @@ func (p *pages) buildStats(ctx context.Context, days int) (statsData, error) {
 	if err != nil {
 		return out, err
 	}
-	votes, err := p.store.VoteCounts(ctx)
-	if err != nil {
-		return out, err
-	}
 
 	// Per-day chart: fill missing days with zeros.
 	byDay := map[string]store.DayStat{}
@@ -180,7 +177,7 @@ func (p *pages) buildStats(ctx context.Context, days int) (statsData, error) {
 		readSecs += d.ReadSecs
 	}
 	if reads > 0 {
-		out.AvgRead = formatClock(readSecs / reads)
+		out.AvgRead = formatSpan(readSecs/reads, lang)
 	} else {
 		out.AvgRead = "—"
 	}
@@ -238,7 +235,7 @@ func (p *pages) buildStats(ctx context.Context, days int) (statsData, error) {
 			sp.Title = ix.Get(ps.Slug).Title
 		}
 		sp.Views = ps.Views
-		sp.Likes = votes[ps.Slug].Likes
+		sp.Likes = ps.Likes
 		sp.Finished = ps.Finished
 		sp.Finish = "—"
 		if ps.Views > 0 {
@@ -251,7 +248,7 @@ func (p *pages) buildStats(ctx context.Context, days int) (statsData, error) {
 		}
 		sp.AvgRead = "—"
 		if ps.Reads > 0 {
-			sp.AvgRead = formatClock(ps.ReadSecs / ps.Reads)
+			sp.AvgRead = formatSpan(ps.ReadSecs/ps.Reads, lang)
 		}
 		sp.LoadP95 = "—"
 		if m := rumBySlug[ps.Slug]; m != nil {
@@ -400,12 +397,41 @@ func sliceShare(counts []store.LabelCount) []statsSlice {
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
-// formatClock renders seconds as m:ss.
-func formatClock(sec int64) string {
+// formatSpan renders seconds as a short duration with units for the page language.
+func formatSpan(sec int64, lang string) string {
 	if sec < 0 {
-		return "0:00"
+		sec = 0
 	}
-	return fmt.Sprintf("%d:%02d", sec/60, sec%60)
+	if lang == "ru" {
+		switch {
+		case sec < 60:
+			return fmt.Sprintf("%d с", sec)
+		case sec < 3600:
+			if sec%60 == 0 {
+				return fmt.Sprintf("%d мин", sec/60)
+			}
+			return fmt.Sprintf("%d мин %d с", sec/60, sec%60)
+		default:
+			if sec%3600 == 0 {
+				return fmt.Sprintf("%d ч", sec/3600)
+			}
+			return fmt.Sprintf("%d ч %d мин", sec/3600, (sec%3600)/60)
+		}
+	}
+	switch {
+	case sec < 60:
+		return fmt.Sprintf("%d s", sec)
+	case sec < 3600:
+		if sec%60 == 0 {
+			return fmt.Sprintf("%d min", sec/60)
+		}
+		return fmt.Sprintf("%d min %d s", sec/60, sec%60)
+	default:
+		if sec%3600 == 0 {
+			return fmt.Sprintf("%d h", sec/3600)
+		}
+		return fmt.Sprintf("%d h %d min", sec/3600, (sec%3600)/60)
+	}
 }
 
 // formatMS renders a total of milliseconds over n samples as a rounded ms string.

@@ -3,18 +3,18 @@
    layout, the post list, status badges and the textarea. */
 
 .admin {
-  width: min(100% - 2 * var(--gutter), 54rem);
-  margin: clamp(2rem, 6vw, 4.5rem) auto;
+  width: min(100%, 54rem);
+  margin: 0 auto;
 }
 
 .editor {
-  width: min(100% - 2 * var(--gutter), 60rem);
-  margin: clamp(2rem, 6vw, 4.5rem) auto;
+  width: min(100%, 60rem);
+  margin: 0 auto;
 }
 
 .preview {
-  width: min(100% - 2 * var(--gutter), 74rem);
-  margin: clamp(2rem, 6vw, 4.5rem) auto;
+  width: min(100%, 74rem);
+  margin: 0 auto;
 }
 
 .admin-head {
@@ -24,6 +24,32 @@
   flex-wrap: wrap;
   gap: 0.6rem 1.2rem;
   margin-bottom: 1.1rem;
+}
+
+.admin-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.admin-back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-left: -0.5rem;
+  border-radius: 12px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.has-hover .admin-back:hover,
+.admin-back:focus-visible {
+  background: var(--uv-soft);
+  color: var(--text);
 }
 
 .admin-head h1 {

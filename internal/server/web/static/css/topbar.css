@@ -190,6 +190,10 @@ svg.logo path {
   color: var(--text);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
 }
+.lang-menu button {
+  position: relative;
+  z-index: 1;
+}
 .tools .lang-menu button {
   display: flex;
   justify-content: flex-start;
@@ -233,6 +237,8 @@ svg.logo path {
 }
 .user-menu-pop a,
 .user-menu-pop button {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -251,14 +257,40 @@ svg.logo path {
   text-decoration: none;
   cursor: pointer;
 }
-.user-menu-pop a:hover,
-.user-menu-pop button:hover,
 .user-menu-pop a[aria-current="page"] {
   background: color-mix(in srgb, var(--text) 9%, var(--raise));
-}
-.user-menu-pop a[aria-current="page"] {
   font-weight: 600;
 }
+.user-menu-pop[data-glide-live] a[aria-current="page"] {
+  background: none;
+}
+.user-menu-pop form button {
+  color: #b91c1c;
+}
+:root[data-theme="dark"] .user-menu-pop form button {
+  color: #fca5a5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .user-menu-pop form button {
+    color: #fca5a5;
+  }
+}
+@media (scripting: none) {
+  .user-menu-pop a:hover,
+  .user-menu-pop button:hover,
+  .tools .lang-menu button:hover {
+    background: color-mix(in srgb, var(--text) 9%, var(--raise));
+  }
+}
+/* Every top bar button that opens a menu stays lit while that menu is open, like the theme chip. */
+.prefs:has(.lang-menu:popover-open) .lang-toggle,
+.user-menu:has(.user-menu-pop:popover-open) .account-link,
+.tools .toc-toggle[aria-expanded="true"],
+body:has(.palette[open]) .search-field {
+  background: var(--uv-soft);
+  color: var(--text);
+}
+
 /* Server notices ("saved", "removed") appear as a short green toast in the corner. */
 .toast {
   position: fixed;
@@ -335,6 +367,13 @@ svg.logo path {
   color: var(--muted);
   font-size: 0.9375rem;
   font-weight: 600;
+  text-decoration: none;
+}
+.foot-name:hover,
+.foot-name:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
 .foot-links {
   display: flex;

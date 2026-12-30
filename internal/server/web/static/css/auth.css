@@ -5,8 +5,8 @@
 .auth,
 .notice,
 .admin {
-  width: min(100% - 2 * var(--gutter), 30rem);
-  margin: clamp(2rem, 6vw, 4.5rem) auto;
+  width: min(100%, 30rem);
+  margin: 0 auto;
 }
 
 .auth h1,
@@ -190,8 +190,8 @@
 }
 
 .account {
-  width: min(100% - 2 * var(--gutter), 54rem);
-  margin: clamp(2rem, 6vw, 4.5rem) auto;
+  width: min(100%, 54rem);
+  margin: 0 auto;
 }
 
 .account h1 {

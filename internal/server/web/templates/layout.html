@@ -93,6 +93,7 @@
             </button>
           </div>
           <div class="theme-swatches" role="group" aria-label="{{t "site_color"}}">
+            <span class="glide-select__spill" aria-hidden="true"></span>
             <button type="submit" class="theme-swatch" name="accent" value="orange" aria-label="{{t "color_orange"}}" title="{{t "color_orange"}}" aria-pressed="{{eq $accent "orange"}}"><span class="theme-swatch__dot"></span></button>
             <button type="submit" class="theme-swatch" name="accent" value="blue" aria-label="{{t "color_blue"}}" title="{{t "color_blue"}}" aria-pressed="{{eq $accent "blue"}}"><span class="theme-swatch__dot"></span></button>
             <button type="submit" class="theme-swatch" name="accent" value="purple" aria-label="{{t "color_purple"}}" title="{{t "color_purple"}}" aria-pressed="{{eq $accent "purple"}}"><span class="theme-swatch__dot"></span></button>
@@ -103,7 +104,7 @@
     <form method="post" action="/prefs" class="prefs">
       <input type="hidden" name="back" value="{{.Path}}">
       <button class="lang-toggle specular-button" type="button" popovertarget="lang-menu" aria-label="{{t "language"}}: {{.Lang}}" title="{{t "language"}}">{{template "speclight"}}{{.Lang}}<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <div class="lang-menu" id="lang-menu" popover>
+      <div class="lang-menu" id="lang-menu" popover data-glide="button">
         <button name="lang" value="en" lang="en" aria-current="{{eq .Lang "en"}}">English</button>
         <button name="lang" value="ru" lang="ru" aria-current="{{eq .Lang "ru"}}">Русский</button>
       </div>
@@ -112,7 +113,7 @@
     {{- with .User}}
     <div class="user-menu">
       <button class="account-link specular-button" type="button" popovertarget="user-menu" title="{{t "account"}}" aria-label="{{t "account"}}">{{template "speclight"}}<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="account-name">{{.Name}}</span></button>
-      <div class="user-menu-pop" id="user-menu" popover>
+      <div class="user-menu-pop" id="user-menu" popover data-glide="a, button">
         <a href="/account"{{if hasPrefix $.Path "/account"}} aria-current="page"{{end}}>{{t "account_settings"}}</a>
         {{- if eq .Role "admin"}}
         <a href="/admin"{{if hasPrefix $.Path "/admin"}} aria-current="page"{{end}}>{{t "admin_panel"}}</a>
@@ -136,7 +137,7 @@
 </main>
 <footer class="foot" lang="{{.Lang}}">
   <canvas class="foot-fx" aria-hidden="true"></canvas>
-  <span class="foot-name">{{.Site.Name}}</span>
+  <a class="foot-name" href="https://github.com/Mimic890/hyperhack" rel="noopener noreferrer">{{.Site.Name}}</a>
   <nav class="foot-links" aria-label="{{t "links"}}">
     {{- with .Site.Links.Telegram}}<a class="specular-button" href="{{.}}" rel="noopener noreferrer me" title="{{t "telegram"}}" aria-label="{{t "telegram"}}">{{template "speclight"}}{{template "icon-telegram"}}</a>{{end}}
     {{- with .Site.Links.X}}<a class="specular-button" href="{{.}}" rel="noopener noreferrer me" title="{{t "x"}}" aria-label="{{t "x"}}">{{template "speclight"}}{{template "icon-x"}}</a>{{end}}

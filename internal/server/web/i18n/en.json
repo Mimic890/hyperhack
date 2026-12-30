@@ -224,7 +224,7 @@
   "stats_views": "Views",
   "stats_uniques": "Unique visitors (per day)",
   "stats_finished": "Read to the end",
-  "stats_likes": "Likes now",
+  "stats_likes": "Likes in period",
   "stats_avg_read": "Avg reading time",
   "stats_chart": "Views and unique visitors by day",
   "stats_legend_views": "views",
@@ -264,5 +264,6 @@
   "acc_ok_webdav_clear": "WebDAV password removed",
   "acc_err_webdav": "Could not change the WebDAV password",
   "err_mail_send": "Could not send the email to this address. Check the address or try another one.",
-  "account_settings": "Settings"
+  "account_settings": "Settings",
+  "back": "Back"
 }

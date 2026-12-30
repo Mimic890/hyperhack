@@ -2,12 +2,14 @@
 {{define "main"}}
 <section class="analytics">
   <header class="admin-head">
-    <h1>{{t "stats_title"}}</h1>
+    <div class="admin-title">
+      <a class="admin-back" href="/admin" aria-label="{{t "back"}}" title="{{t "back"}}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <h1>{{t "stats_title"}}</h1>
+    </div>
     <p class="account-actions">
       {{- range .St.Windows}}
       <a class="specular-button stats-win{{if eq . $.St.Days}} is-active{{end}}" href="/admin/stats?days={{.}}">{{t "stats_window" "n" .}}</a>
       {{- end}}
-      <a class="specular-button" href="/admin">{{template "speclight"}}{{t "back_to_admin"}}</a>
     </p>
   </header>
 
@@ -21,10 +23,11 @@
 
   <section class="stats-card stats-chart">
     <h2>{{t "stats_chart"}}</h2>
-    <p class="stats-legend"><span class="lg lg-views"></span>{{t "stats_legend_views"}} <span class="lg lg-uniques"></span>{{t "stats_legend_uniques"}}</p>
+    <p class="stats-legend"><span class="lg lg-views" data-label="{{t "stats_views"}}"></span>{{t "stats_legend_views"}} <span class="lg lg-uniques" data-label="{{t "stats_legend_uniques"}}"></span>{{t "stats_legend_uniques"}}</p>
     <svg class="chart" viewBox="0 0 {{printf "%.1f" .St.ChartW}} 40" preserveAspectRatio="none" role="img" aria-label="{{t "stats_chart"}}">
       {{- range .St.Bars}}
-      <g><title>{{.Title}}</title>
+      <g class="chart-bar" tabindex="0" role="img" aria-label="{{.Title}}" data-day="{{.Day}}" data-views="{{.Views}}" data-uniques="{{.Uniques}}">
+        <rect class="bar-hit" x="{{.X}}" y="0" width="3" height="40"></rect>
         <rect class="bar-views" x="{{.VX}}" y="{{.VY}}" width="1.2" height="{{.VH}}"></rect>
         <rect class="bar-uniques" x="{{.UX}}" y="{{.UY}}" width="1" height="{{.UH}}"></rect>
       </g>
@@ -36,6 +39,7 @@
   <section class="stats-block">
     <h2>{{t "stats_posts"}}</h2>
     {{- if .St.Posts}}
+    <div class="stats-scroll">
     <table class="stats-table">
       <thead><tr>
         <th>{{t "stats_post"}}</th><th>{{t "stats_views"}}</th><th>{{t "stats_likes_col"}}</th>
@@ -51,6 +55,7 @@
         {{- end}}
       </tbody>
     </table>
+    </div>
     {{- else}}<p class="auth-hint">{{t "stats_none"}}</p>{{end}}
   </section>
 
@@ -103,6 +108,7 @@
   <section class="stats-block">
     <h2>{{t "stats_rum"}}</h2>
     {{- if .St.RUM}}
+    <div class="stats-scroll">
     <table class="stats-table">
       <thead><tr><th>{{t "stats_route"}}</th><th>{{t "stats_requests"}}</th><th>{{t "stats_avg"}}</th><th>p95</th><th>p99</th></tr></thead>
       <tbody>
@@ -115,12 +121,14 @@
         {{- end}}
       </tbody>
     </table>
+    </div>
     {{- else}}<p class="auth-hint">{{t "stats_none"}}</p>{{end}}
   </section>
 
   <section class="stats-block">
     <h2>{{t "stats_routes"}}</h2>
     {{- if .St.Routes}}
+    <div class="stats-scroll">
     <table class="stats-table">
       <thead><tr><th>{{t "stats_route"}}</th><th>{{t "stats_requests"}}</th><th>{{t "stats_avg"}}</th><th>p95</th><th>p99</th></tr></thead>
       <tbody>
@@ -129,6 +137,7 @@
         {{- end}}
       </tbody>
     </table>
+    </div>
     {{- else}}<p class="auth-hint">{{t "stats_none"}}</p>{{end}}
   </section>
 </section>

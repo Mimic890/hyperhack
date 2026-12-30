@@ -124,7 +124,10 @@ func TestAdminStats(t *testing.T) {
 	body := rec.Body.String()
 	mustContain(t, body, "Analytics", "Заметка", "telegram", "mobile", "нет такого",
 		"TTFB", "LCP", "Full load", "GET /posts/{slug}", "7 days", "30 days", "90 days",
-		`href="/admin/stats?days=30"`, "is-active", "Top 5 by views", "Searches with no results")
+		`href="/admin/stats?days=30"`, "is-active", "Top 5 by views", "Searches with no results",
+		"Likes in period", "1 min", `class="stats-scroll"`, `class="chart-bar"`, `data-day="`, `data-views="5"`,
+		`class="admin-back"`, `href="/admin" aria-label="Back"`, `src="/static/stats.js`,
+		`class="lg lg-views" data-label="Views"`)
 	if !strings.Contains(body, "30 days") {
 		t.Error("window labels missing")
 	}
@@ -136,6 +139,22 @@ func TestAdminStats(t *testing.T) {
 	}
 	// The admin list links to the page.
 	mustContain(t, s.get("/admin", c).Body.String(), `href="/admin/stats"`)
+}
+
+func TestFormatSpan(t *testing.T) {
+	for _, tc := range []struct {
+		sec  int64
+		lang string
+		want string
+	}{
+		{0, "en", "0 s"}, {45, "en", "45 s"}, {60, "en", "1 min"}, {125, "en", "2 min 5 s"},
+		{3600, "en", "1 h"}, {3720, "en", "1 h 2 min"}, {45, "ru", "45 с"}, {60, "ru", "1 мин"},
+		{125, "ru", "2 мин 5 с"}, {3720, "ru", "1 ч 2 мин"},
+	} {
+		if got := formatSpan(tc.sec, tc.lang); got != tc.want {
+			t.Errorf("formatSpan(%d, %s) = %q, want %q", tc.sec, tc.lang, got, tc.want)
+		}
+	}
 }
 
 func TestFlushHTTP(t *testing.T) {

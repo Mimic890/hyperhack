@@ -21,6 +21,10 @@
     gap: 0.4rem;
     font-size: 1.125rem;
   }
+  /* Post pages: the logo alone, so the top bar tools fit on one row. */
+  body:has(article.post) .brand span {
+    display: none;
+  }
   .tools,
   .prefs {
     gap: 0;

@@ -164,6 +164,7 @@
   visibility: visible;
 }
 .theme-swatches {
+  position: relative;
   display: grid;
   grid-template-columns: 34px;
   align-self: stretch;
@@ -172,7 +173,21 @@
   padding-left: 6px;
   border-left: 1px solid var(--line);
 }
+.glide-select__spill {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  z-index: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--gs-inner-radius);
+  background: var(--gs-highlight);
+  opacity: 0;
+  pointer-events: none;
+}
 .glide-select .theme-swatch {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -220,6 +235,10 @@
   .theme-swatches {
     grid-template-columns: 40px;
   }
+  .glide-select__spill {
+    width: 40px;
+    height: 40px;
+  }
   .glide-select .theme-swatch {
     width: 40px;
     height: 40px;
@@ -231,6 +250,10 @@
 }
 .glide-select .theme-swatch[aria-pressed="true"] {
   background: var(--gs-highlight);
+}
+.theme-swatches[data-live] .theme-swatch[aria-pressed="true"],
+.has-hover .tools .glide-select .theme-swatches[data-live] .theme-swatch:hover {
+  background: transparent;
 }
 .glide-select .theme-swatch[aria-pressed="true"] .theme-swatch__dot {
   outline: 2px solid var(--swatch);
@@ -268,3 +291,15 @@
   display: none;
 }
 
+/* Sliding hover highlight shared by the language, account and contents menus; the
+   theme select rows use the same motion through .glide-select__pill. */
+.glide-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
