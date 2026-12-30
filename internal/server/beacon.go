@@ -116,7 +116,9 @@ type visitors struct {
 	day       string
 	key       []byte                // HMAC(VISITOR_SECRET, day)
 	seen      map[[16]byte]uint8    // hash(visitor, slug) → bit 0 viewed, bits 1–4 depth markers
+	seenOrder [][16]byte            // insertion order for evicting the oldest
 	uniq      map[[16]byte]struct{} // visitors seen today, for the daily unique count
+	uniqOrder [][16]byte
 	views     map[string]*viewState // page view id → running sum
 	lastPurge time.Time
 	fullWarn  func(what string) // called once per day when a map is full
@@ -157,7 +159,35 @@ func (v *visitors) rollDay(now time.Time) {
 	m := hmac.New(sha256.New, v.secret)
 	m.Write([]byte(day))
 	v.day, v.key, v.seen, v.warned = day, m.Sum(nil), map[[16]byte]uint8{}, map[string]bool{}
+	v.seenOrder = v.seenOrder[:0]
 	v.uniq = map[[16]byte]struct{}{}
+	v.uniqOrder = v.uniqOrder[:0]
+}
+
+// evictSeen drops the oldest tenth of the per-post visitor entries so new
+// visitors keep counting instead of being ignored until midnight.
+func (v *visitors) evictSeen() {
+	drop := max(1, maxSeen/10)
+	if drop > len(v.seenOrder) {
+		drop = len(v.seenOrder)
+	}
+	for _, k := range v.seenOrder[:drop] {
+		delete(v.seen, k)
+	}
+	v.seenOrder = append(v.seenOrder[:0], v.seenOrder[drop:]...)
+	v.warnFull("visitors")
+}
+
+func (v *visitors) evictUniq() {
+	drop := max(1, maxSeen/10)
+	if drop > len(v.uniqOrder) {
+		drop = len(v.uniqOrder)
+	}
+	for _, k := range v.uniqOrder[:drop] {
+		delete(v.uniq, k)
+	}
+	v.uniqOrder = append(v.uniqOrder[:0], v.uniqOrder[drop:]...)
+	v.warnFull("unique visitors")
 }
 
 func (v *visitors) warnFull(what string) {
@@ -213,32 +243,39 @@ func (v *visitors) apply(b *beacon, p *content.Post, ip netip.Addr, ua string, c
 
 	// One daily visitor count for the whole site, posts or not.
 	if dk := v.visitorHash(ip, ua); true {
-		if _, ok := v.uniq[dk]; !ok && len(v.uniq) < maxSeen {
+		if _, ok := v.uniq[dk]; !ok {
+			if len(v.uniq) >= maxSeen {
+				v.evictUniq()
+			}
 			v.uniq[dk] = struct{}{}
+			v.uniqOrder = append(v.uniqOrder, dk)
 			incs = append(incs, store.Inc{Metric: store.Uniques, N: 1})
 		}
 	}
 	k := v.visitorKey(ip, ua, p.Slug)
 	mask, known := v.seen[k]
 	if !known && len(v.seen) >= maxSeen {
-		v.warnFull("visitors")
-	} else {
-		if countView && b.First && mask&1 == 0 {
-			mask |= 1
-			inc(store.View, "", 1)
-			inc(store.Source, b.Source, 1)
-			inc(store.Device, b.Device, 1)
-			inc(store.Lang, b.Lang, 1)
-			inc(store.Theme, b.Theme, 1)
-		}
-		for _, d := range b.Depth {
-			if bit := uint8(2) << slices.Index(depths, d); mask&bit == 0 {
-				mask |= bit
-				inc(store.Depth, strconv.Itoa(d), 1)
-			}
-		}
-		v.seen[k] = mask
+		v.evictSeen()
+		mask = 0
 	}
+	if !known {
+		v.seenOrder = append(v.seenOrder, k)
+	}
+	if countView && b.First && mask&1 == 0 {
+		mask |= 1
+		inc(store.View, "", 1)
+		inc(store.Source, b.Source, 1)
+		inc(store.Device, b.Device, 1)
+		inc(store.Lang, b.Lang, 1)
+		inc(store.Theme, b.Theme, 1)
+	}
+	for _, d := range b.Depth {
+		if bit := uint8(2) << slices.Index(depths, d); mask&bit == 0 {
+			mask |= bit
+			inc(store.Depth, strconv.Itoa(d), 1)
+		}
+	}
+	v.seen[k] = mask
 
 	if add := min(b.Time, maxViewSeconds-vs.seconds); add > 0 {
 		if vs.seconds == 0 {

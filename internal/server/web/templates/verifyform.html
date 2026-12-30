@@ -1,0 +1,16 @@
+{{define "title"}}{{t "verify_confirm_title"}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="auth">
+  <h1>{{t "verify_confirm_title"}}</h1>
+  <p>{{t "verify_confirm_hint"}}</p>
+  {{- with .Acc.Error}}
+  <p class="auth-error" role="alert">{{t .}}</p>
+  {{- end}}
+  <form class="auth-form" method="post" action="/verify">
+    <input type="hidden" name="token" value="{{.Acc.Token}}">
+    <label class="field"><span>{{t "password"}}</span><input type="password" name="password" required maxlength="128" autocomplete="current-password" autofocus></label>
+    <button class="specular-button" type="submit">{{template "speclight"}}{{t "verify_confirm_button"}}</button>
+  </form>
+  <p class="auth-alt"><a href="/login">{{t "sign_in"}}</a></p>
+</section>
+{{end}}

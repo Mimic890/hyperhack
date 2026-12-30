@@ -6,6 +6,9 @@
 #
 # Keep the @private block: without it /metrics and /reindex are reachable from
 # the internet, because the service sees Caddy's private address.
+{
+	admin off
+}
 example.com {
 	header {
 		Strict-Transport-Security "max-age=31536000"

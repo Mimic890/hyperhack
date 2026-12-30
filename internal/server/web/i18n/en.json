@@ -265,5 +265,11 @@
   "acc_err_webdav": "Could not change the WebDAV password",
   "err_mail_send": "Could not send the email to this address. Check the address or try another one.",
   "account_settings": "Settings",
-  "back": "Back"
+  "back": "Back",
+  "twofa_confirm_hint": "Confirm your account password to continue.",
+  "login_ok_verified": "Email confirmed. Sign in.",
+  "verify_confirm_title": "Confirm your email",
+  "verify_confirm_hint": "Enter the password you chose at registration to confirm this address.",
+  "verify_confirm_button": "Confirm email",
+  "err_throttled": "Too many attempts. Try again in 15 minutes."
 }

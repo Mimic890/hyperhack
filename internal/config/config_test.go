@@ -53,11 +53,11 @@ func TestLoadDefaults(t *testing.T) {
 	if c.MaxPostBytes != 1<<20 || c.MaxObjects != 10000 || c.AltchaExpires != 5*time.Minute {
 		t.Errorf("bad limit defaults")
 	}
-	if !contains(c.MetricsAllow, "127.0.0.1") || !contains(c.ReindexAllow, "192.168.1.5") || contains(c.MetricsAllow, "8.8.8.8") {
-		t.Errorf("bad allow defaults: %v", c.MetricsAllow)
+	if len(c.MetricsAllow) != 0 || len(c.ReindexAllow) != 0 {
+		t.Errorf("metrics/reindex must be closed by default: %v %v", c.MetricsAllow, c.ReindexAllow)
 	}
-	if c.TrustedProxies != nil {
-		t.Errorf("TrustedProxies default = %v, want none", c.TrustedProxies)
+	if !contains(c.TrustedProxies, "127.0.0.1") || !contains(c.TrustedProxies, "::1") {
+		t.Errorf("TrustedProxies default = %v, want loopback", c.TrustedProxies)
 	}
 	if c.AnalyticsRetentionDays != 90 || c.SearchRetentionDays != 90 || c.PopularDays != 30 {
 		t.Errorf("retention defaults = %d/%d/%d", c.AnalyticsRetentionDays, c.SearchRetentionDays, c.PopularDays)
@@ -222,6 +222,15 @@ func TestAccountsConfig(t *testing.T) {
 	env["SESSION_RENEW_DAYS"] = "9"
 	if _, err := load(env); err == nil || !strings.Contains(err.Error(), "POCKETBASE_URL") || !strings.Contains(err.Error(), "SESSION_RENEW_DAYS") {
 		t.Errorf("err = %v", err)
+	}
+	env = accountsEnv()
+	env["POCKETBASE_URL"] = "http://pb.example.com:8090"
+	if _, err := load(env); err == nil || !strings.Contains(err.Error(), "POCKETBASE_URL") {
+		t.Errorf("plain http public PocketBase: err = %v", err)
+	}
+	env["DEV_MODE"] = "true"
+	if _, err := load(env); err != nil {
+		t.Errorf("DEV_MODE plain http PocketBase: %v", err)
 	}
 	env = accountsEnv()
 	env["SMTP_FROM"] = "not-an-address"

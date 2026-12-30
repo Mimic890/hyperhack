@@ -85,7 +85,7 @@ func (v *Vault) DeletePost(ctx context.Context, key string) (trashKey string, er
 	if !fi.Mode().IsRegular() {
 		return "", errors.New("not a regular file")
 	}
-	if err := root.Mkdir(".trash", 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+	if err := root.Mkdir(".trash", 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return "", err
 	}
 	stamp := time.Now().Format("20060102-150405")
@@ -130,7 +130,7 @@ func (v *Vault) SaveAsset(ctx context.Context, name string, r io.Reader) (key st
 		return "", err
 	}
 	defer func() { _ = root.Close() }()
-	if err := root.Mkdir("assets", 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+	if err := root.Mkdir("assets", 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return "", err
 	}
 	tmp, f, err := createTemp(root, "assets", ".upload-")
@@ -205,7 +205,7 @@ func writeAtomic(root *os.Root, key string, data []byte) error {
 func createTemp(root *os.Root, dir, prefix string) (string, *os.File, error) {
 	for range 100 {
 		name := path.Join(dir, fmt.Sprintf("%s%d-%d.tmp", prefix, os.Getpid(), tmpSeq.Add(1)))
-		f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if !errors.Is(err, fs.ErrExist) {
 			return name, f, err
 		}

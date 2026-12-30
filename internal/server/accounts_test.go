@@ -299,12 +299,23 @@ func registerAndVerify(t *testing.T, s *testSite, ml *mailSpy, name, email, pass
 	}
 	token := linkToken(t, ml.last(t, email).Body, "verify")
 	rec := s.get("/verify?token=" + token)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/account?ok=verified" {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `name="password"`) {
+		t.Fatalf("verify form = %d", rec.Code)
+	}
+	rec = s.postForm(t, "/verify", url.Values{"token": {token}, "password": {password}})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login?ok=verified" {
 		t.Fatalf("verify = %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if cookieOf(rec, "sid") != nil {
+		t.Fatal("verify must not sign the reader in")
+	}
+	rec = login(t, s, email, password, false, "/account")
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("login after verify = %d", rec.Code)
 	}
 	c := cookieOf(rec, "sid")
 	if c == nil {
-		t.Fatal("verify set no session cookie")
+		t.Fatal("login after verify set no session cookie")
 	}
 	return c
 }
@@ -405,16 +416,30 @@ func TestRegisterVerifyLogin(t *testing.T) {
 	if rec := login(t, s, "ann@example.com", password, false, "/"); rec.Code != 403 || !strings.Contains(rec.Body.String(), "Confirm your email first") {
 		t.Errorf("unverified login = %d", rec.Code)
 	}
-	// Wrong password on a verified account is 401.
+	// The verify link shows a password form and consumes nothing on GET.
 	rec := s.get("/verify?token=" + token)
-	if rec.Code != http.StatusSeeOther || cookieOf(rec, "sid") == nil {
-		t.Fatalf("verify = %d", rec.Code)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `name="password"`) {
+		t.Fatalf("verify form = %d", rec.Code)
 	}
-	if rec := s.get("/verify?token=" + token); rec.Code != 400 || !strings.Contains(rec.Body.String(), "The link did not work") {
+	if rec := s.get("/verify?token=" + token); rec.Code != http.StatusOK {
+		t.Errorf("second GET verify = %d", rec.Code)
+	}
+	if rec := s.postForm(t, "/verify", url.Values{"token": {token}, "password": {"wrong-password-1"}}); rec.Code != 401 || !strings.Contains(rec.Body.String(), "Wrong password") {
+		t.Errorf("verify wrong password = %d", rec.Code)
+	}
+	rec = s.postForm(t, "/verify", url.Values{"token": {token}, "password": {password}})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login?ok=verified" || cookieOf(rec, "sid") != nil {
+		t.Fatalf("verify = %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := s.postForm(t, "/verify", url.Values{"token": {token}, "password": {password}}); rec.Code != 400 || !strings.Contains(rec.Body.String(), "The link did not work") {
 		t.Errorf("second verify = %d", rec.Code)
 	}
-	// The verify link signs the reader in: the account page opens with that cookie.
+	// Now the password login works and the account page opens.
+	rec = login(t, s, "ann@example.com", password, false, "/account")
 	c := cookieOf(rec, "sid")
+	if c == nil {
+		t.Fatal("login after verify set no cookie")
+	}
 	if p := s.get("/account", c); p.Code != 200 || !strings.Contains(p.Body.String(), "ann@example.com") {
 		t.Errorf("account after verify = %d", p.Code)
 	}
@@ -484,8 +509,15 @@ func TestTOTPFlow(t *testing.T) {
 	c := registerAndVerify(t, s, ml, "Ann", "ann@example.com", password)
 	csrf := csrfFrom(t, s.get("/account", c).Body.String())
 
+	// The setup page first asks for the account password (no side effects on GET).
+	if rec := s.get("/account/2fa/totp", c); rec.Code != 200 || !strings.Contains(rec.Body.String(), `name="password"`) || strings.Contains(rec.Body.String(), "data:image/png") {
+		t.Fatalf("totp confirm page = %d", rec.Code)
+	}
+	if rec := s.postForm(t, "/account/2fa/totp", url.Values{"csrf": {csrf}, "password": {"wrong-password-1"}}, c); rec.Code != 401 || !strings.Contains(rec.Body.String(), "Wrong password") {
+		t.Fatalf("totp wrong password = %d", rec.Code)
+	}
 	// Start the setup: the page carries a QR data URL and the secret.
-	rec := s.get("/account/2fa/totp", c)
+	rec := s.postForm(t, "/account/2fa/totp", url.Values{"csrf": {csrf}, "password": {password}}, c)
 	if rec.Code != 200 {
 		t.Fatalf("totp page = %d", rec.Code)
 	}
@@ -531,7 +563,7 @@ func TestTOTPFlow(t *testing.T) {
 	if p := s.get("/login/2fa", mfa); p.Code != 200 || !strings.Contains(p.Body.String(), "6-digit code") {
 		t.Fatalf("2fa page = %d", p.Code)
 	}
-	code, _ = auth.TOTPCode(secret, time.Now())
+	code, _ = auth.TOTPCode(secret, time.Now().Add(30*time.Second))
 	rec = s.postForm(t, "/login/2fa", url.Values{"code": {code}}, mfa)
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/account" || cookieOf(rec, "sid") == nil {
 		t.Fatalf("2fa verify = %d %q", rec.Code, rec.Header().Get("Location"))
@@ -541,6 +573,12 @@ func TestTOTPFlow(t *testing.T) {
 	}
 	if rec := s.postForm(t, "/login/2fa", url.Values{"code": {"000000"}}, mfa); rec.Code == 200 {
 		t.Error("reused mfa cookie accepted")
+	}
+	// The same TOTP code cannot be replayed in a fresh challenge.
+	rec = login(t, s, "ann@example.com", password, false, "/")
+	mfa = cookieOf(rec, "mfa")
+	if rec := s.postForm(t, "/login/2fa", url.Values{"code": {code}}, mfa); rec.Code != http.StatusUnauthorized {
+		t.Errorf("replayed TOTP code = %d, want 401", rec.Code)
 	}
 
 	// A recovery code works once.
@@ -581,7 +619,10 @@ func TestEmail2FAFlow(t *testing.T) {
 	c := registerAndVerify(t, s, ml, "Ann", "ann@example.com", password)
 	csrf := csrfFrom(t, s.get("/account", c).Body.String())
 
-	rec := s.get("/account/2fa/email", c)
+	if rec := s.get("/account/2fa/email", c); rec.Code != 200 || !strings.Contains(rec.Body.String(), `name="password"`) || strings.Contains(rec.Body.String(), "We sent a code by email") {
+		t.Fatalf("email 2fa confirm page = %d", rec.Code)
+	}
+	rec := s.postForm(t, "/account/2fa/email", url.Values{"csrf": {csrf}, "password": {password}}, c)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "We sent a code by email") {
 		t.Fatalf("email 2fa setup = %d", rec.Code)
 	}
@@ -904,4 +945,60 @@ func TestRegisterMailFailure(t *testing.T) {
 		t.Errorf("retry register = %d", rec.Code)
 	}
 	_ = pb
+}
+
+func TestRegisterPreHijack(t *testing.T) {
+	s, pb, ml := accountsSite(t)
+	reg := func(password string) *httptest.ResponseRecorder {
+		vals := url.Values{"name": {"Victim"}, "email": {"victim@example.com"}, "password": {password}, "password2": {password}, "altcha": {altchaValue(t, s)}}
+		return s.postForm(t, "/register", vals)
+	}
+	rec := reg("attacker-password-1")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Check your email") {
+		t.Fatalf("first register = %d", rec.Code)
+	}
+	// A second registration for the same address looks identical but never replaces
+	// the pending account or its password; the address owner gets the mail.
+	rec = reg("victim-password-1")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Check your email") {
+		t.Fatalf("second register = %d", rec.Code)
+	}
+	if ml.count() != 2 {
+		t.Fatalf("mails = %d, want 2", ml.count())
+	}
+	if u, _ := pb.FindUserByEmail(context.Background(), "victim@example.com"); u.Verified {
+		t.Fatal("account verified before the link")
+	}
+	// The link only works with the password of the original registration.
+	token := linkToken(t, ml.last(t, "victim@example.com").Body, "verify")
+	if rec := s.postForm(t, "/verify", url.Values{"token": {token}, "password": {"victim-password-1"}}); rec.Code != 401 {
+		t.Errorf("verify with the second password = %d, want 401", rec.Code)
+	}
+	rec = s.postForm(t, "/verify", url.Values{"token": {token}, "password": {"attacker-password-1"}})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login?ok=verified" {
+		t.Fatalf("verify with the original password = %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	// A verified address gets the same answer and no new mail.
+	before := ml.count()
+	if rec := reg("another-password-1"); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Check your email") {
+		t.Fatalf("register verified = %d", rec.Code)
+	}
+	if ml.count() != before {
+		t.Errorf("verified address got new mail: %d -> %d", before, ml.count())
+	}
+}
+
+func TestLoginPerAccountThrottle(t *testing.T) {
+	s, _, ml := accountsSite(t)
+	password := "very-secret-password-1"
+	_ = registerAndVerify(t, s, ml, "Ann", "ann@example.com", password)
+	for i := range 10 {
+		if rec := login(t, s, "ann@example.com", "wrong-password-1", false, "/"); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("wrong login %d = %d", i+1, rec.Code)
+		}
+	}
+	rec := login(t, s, "ann@example.com", password, false, "/")
+	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "Too many attempts") {
+		t.Errorf("correct password after failures = %d, want 429", rec.Code)
+	}
 }

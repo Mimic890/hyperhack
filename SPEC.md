@@ -282,9 +282,9 @@ Proposed variables (final names set during implementation):
 | `RATE_LIMIT_SEARCH` | Search limit per client. Default: `30/1m`. |
 | `VISITOR_SECRET` | HMAC key for the daily visitor hash, ≥ 32 bytes. |
 | `ALTCHA_EXPIRES`, `ALTCHA_MAX_NUMBER` | Challenge lifetime and difficulty. Defaults: `5m`, `100000`. |
-| `METRICS_ALLOW`, `REINDEX_ALLOW` | CIDRs allowed to call `/metrics` and `/reindex`. Default: loopback and private ranges. |
+| `METRICS_ALLOW`, `REINDEX_ALLOW` | CIDRs allowed to call `/metrics` and `/reindex`. Default: empty (deny everyone); list the scraper or operator addresses explicitly. |
 | `MAX_POST_BYTES`, `MAX_ASSET_BYTES`, `MAX_OBJECTS` | Vault content limits: file sizes, and `MAX_OBJECTS` = files read per scan. Defaults: 1 MiB, 50 MiB, 10 000. |
-| `TRUSTED_PROXIES` | Proxy IPs/CIDRs allowed to set `X-Forwarded-For`. Without it the client IP is the TCP peer. Needed for correct limits and visitor hashes behind Caddy. |
+| `TRUSTED_PROXIES` | Proxy IPs/CIDRs allowed to set `X-Forwarded-For`. Default: loopback (`127.0.0.0/8`, `::1/128`), so a Caddy on the same host works out of the box; set the Compose gateway or network subnet when Caddy runs in Docker. |
 
 ## Deployment
 
@@ -450,12 +450,12 @@ Accounts are optional. When `POCKETBASE_URL` is empty or unset they are off: eve
 - Compose service `pocketbase` (profile `accounts`, `docker compose --profile accounts up -d`): image `ghcr.io/muchobien/pocketbase:0.44.0`, data in `./data/pb` owned by `10001:10001`, published on `127.0.0.1:8090` only (see Deployment).
 - The browser never talks to PocketBase. The service calls its API (package `internal/pocketbase`) with the superuser from `POCKETBASE_SUPERUSER_EMAIL` / `POCKETBASE_SUPERUSER_PASSWORD`. The image creates the superuser from `PB_ADMIN_EMAIL` / `PB_ADMIN_PASSWORD`, which Compose sets from the same values.
 - On startup, with a retry every 15 s until it succeeds, the service provisions the `users` auth collection: adds the `role` select field (`user` | `admin`), sets `listRule`, `viewRule`, `createRule`, `updateRule` and `deleteRule` to `null` (superuser only) and leaves `authRule` empty. New accounts get `role` = `user`.
-- The superuser is for the service and the panel only. An admin is a normal user whose `role` field was set to `admin` in the PocketBase panel. No separate admin account.
+- The superuser is for the service and the panel only. An admin is a normal user whose `role` field was set to `admin` in the PocketBase panel. No separate admin account. Admin pages and WebDAV re-read the user from PocketBase on every request (`RefreshUser`): a demoted or deleted admin loses `/admin` (`403`) and `/dav/` (`401`) at once, and a deleted user's sessions are dropped on the next admin request. The 2FA challenge is claimed atomically (`DELETE ... WHERE attempts < 5`) before a session is created, and an unused recovery code is removed with a compare-and-swap on its stored JSON, so parallel submits cannot issue two sessions or spend a recovery code twice.
 - The panel is not served under the site: the site answers `404` on `/_/`, and the site Caddyfile never proxies PocketBase because the panel calls `/api` at its own origin root (it would collide with the site API and expose PocketBase's API to the browser). Reach the panel on its own hostname behind Authelia or another forward-auth proxy (double login: Authelia, then the PocketBase superuser), or over SSH with `ssh -L 8090:127.0.0.1:8090 host` (Compose publishes PocketBase on `127.0.0.1:8090` only). The browser never reaches PocketBase through the blog domain.
 
 ### Flows
 
-- Register (`GET+POST /register`): name 1–40 runes, email, password 8–128 characters repeated, ALTCHA required. Creates an unverified user in PocketBase and the `users` mirror, then mails a confirmation link valid for 15 minutes. `GET /verify?token=…` marks the account verified and signs the reader in. Registering an existing unverified email replaces that pending account; a verified email answers "already registered" (`409`).
+- Register (`GET+POST /register`): name 1–40 runes, email, password 8–128 characters repeated, ALTCHA required. Creates an unverified user in PocketBase and the `users` mirror, then mails a confirmation link valid for 15 minutes. Existing addresses never replace or delete an account: the answer is the same "check your email" success (no account enumeration), a verified address gets no mail, a pending one gets the link mailed again to its owner. `GET /verify?token=…` only shows a password confirm form and consumes nothing; `POST /verify` with the token and the password chosen at registration marks the account verified and redirects to `/login?ok=verified` without a session. An account registered by someone else for this address cannot be confirmed without that password, and a password reset confirms the address too. Failed attempts use the same per-account throttle (10 misses per 15 minutes → `429`).
 - A sweeper runs every minute: unverified accounts whose link expired are deleted from PocketBase and locally, together with expired sessions, tokens and challenges and unfinished 2FA setup.
 - Sign-in (`GET+POST /login`): email and password, ALTCHA required. An unverified account answers `403` with a message to confirm the email; a wrong password `401`. With a second factor the password step creates a 10-minute challenge (cookie `mfa`, browser-session lifetime) and redirects to `/login/2fa`; without it a session is created. `next` accepts a local path only.
 - Password reset (`GET+POST /forgot`, `GET+POST /reset`): `/forgot` with ALTCHA always gives the same "if the account exists" answer and mails a link valid for 30 minutes; the link is single use. A new password ends every session of the user.
@@ -467,7 +467,7 @@ Accounts are optional. When `POCKETBASE_URL` is empty or unset they are off: eve
 
 - Sessions are the service's own: a random 256-bit cookie value in cookie `sid` (`HttpOnly; Secure; SameSite=Lax; Path=/`); only its HMAC-SHA256 keyed with `AUTH_SECRET` is stored in SQLite table `sessions`. `Max-Age` = `SESSION_TTL_DAYS` only when "remember me" is checked; otherwise a browser-session cookie.
 - Sliding renewal: when less than `SESSION_RENEW_DAYS` remain, the session expiry extends; the cookie is refreshed when "remember me" was set. "Sign out" deletes one session row; "sign out on all devices" deletes all rows of the user. Password change ends the user's other sessions, password reset and account deletion end all of them.
-- Second factor is optional per user, one method at a time. TOTP: RFC 6238, 6 digits, 30 s step, ±1 step window; 8 single-use recovery codes shown once, only their hashes stored. Email code: 6 digits, valid 10 minutes, resend throttled to once a minute. TOTP secret or email setup code stays pending for 10 minutes.
+- Second factor is optional per user, one method at a time. TOTP: RFC 6238, 6 digits, 30 s step, ±1 step window; a matched step is stored in `user_2fa.totp_last_step` (`ClaimTOTPStep` compare-and-swap) and a code at or below it is refused, so a code cannot be replayed; 8 single-use recovery codes shown once, only their hashes stored. Email code: 6 digits, valid 10 minutes, resend throttled to once a minute. TOTP secret or email setup code stays pending for 10 minutes. Wrong login passwords and wrong codes are also counted per account in memory (10 per 15 minutes → `429`), which slows distributed guessing from many IPs.
 - A wrong code counts against the challenge; 5 wrong codes drop it; a challenge lives 10 minutes. Disabling the second factor and deleting the account require the current password.
 
 ### Pages, safety and deletion
@@ -499,7 +499,7 @@ The post editor lives at `/admin`; it is available only when accounts are on and
 
 - Before writing, the composed file is validated by the site parser. Frontmatter is written in a fixed field order: `title`, `description`, `date`, `time`, `timezone`, `tags`, `cover`, `lang`, `draft`; empty fields are omitted and `draft` is written only when `true`. Then a blank line and the body verbatim (a trailing newline is added if missing).
 - The editor never writes a `slug` frontmatter field: the file name is the slug. A new post is written to the vault root as `<slug>.md`; editing a post in a subfolder keeps its folder; a changed slug writes the new file and removes the old one. A save is refused (`400`) when the target file name or slug already exists among any posts, drafts included.
-- The composed file is capped by `MAX_POST_BYTES`, written atomically (a hidden temp file in the same folder, then rename; mode `0644`), and the vault rescans at once, so the post is in the search index, RSS and feeds immediately and the file is the same one Obsidian sees.
+- The composed file is capped by `MAX_POST_BYTES`, written atomically (a hidden temp file in the same folder, then rename; mode `0600`, new folders `0700`), and the vault rescans at once, so the post is in the search index, RSS and feeds immediately and the file is the same one Obsidian sees.
 - `home.md` is edited as raw text at `/admin/home` (`POST /admin/home/save`): saved as is, capped by `MAX_POST_BYTES`, written atomically and rescanned. No preview.
 - Drafts may omit `date`; publishing a draft or saving a non-draft with an empty `date` fills the current date and time in the chosen timezone (UTC when empty). A future date/time hides the post and its assets until then; the vault checks due posts every 30 seconds (see Post format).
 
@@ -524,7 +524,7 @@ The post editor lives at `/admin`; it is available only when accounts are on and
 
 ## SQLite schema
 
-`DATA_DIR/hyperhack.db` (`0600`, WAL, `busy_timeout`) holds these tables (`PRAGMA user_version = 3`):
+`DATA_DIR/hyperhack.db` (`0600`, WAL, `busy_timeout`) holds these tables (`PRAGMA user_version = 4`):
 
 | Table | Key | Holds |
 |---|---|---|
@@ -539,11 +539,11 @@ The post editor lives at `/admin`; it is available only when accounts are on and
 | `users` | `id` | mirror of the PocketBase user: `email`, `name`, `role`, `created` |
 | `sessions` | `token_hash` | `user_id`, `csrf`, `created`, `expires`, `remember`; `token_hash` is the HMAC of the cookie value |
 | `user_tokens` | `token_hash` | email links: `user_id`, `kind` (`verify` / `reset`), `expires` |
-| `user_2fa` | `user_id` | `method`, TOTP secret, recovery hashes, pending setup fields |
+| `user_2fa` | `user_id` | `method`, TOTP secret, `totp_last_step`, recovery code hashes, pending setup fields |
 | `mfa_challenges` | `token_hash` | pending second-factor sign-ins: `method`, code hash, attempts, remember flag, `next`, `expires` |
 | `user_views` | `(user_id, slug)` | posts a signed-in reader has already viewed |
 
-- A new database gets `user_version = 3`. Opening an older database: the anonymous `votes` table (with the `vid` column) is dropped and recreated for `(user_id, slug)`; like counters stay; `vote` counter labels other than `like` are deleted. Missing new tables are created by `CREATE TABLE IF NOT EXISTS`. Opening a database older than version 3 seeds `daily_stats.views` once from `daily_views`.
+- A new database gets `user_version = 4`. Opening an older database: the anonymous `votes` table (with the `vid` column) is dropped and recreated for `(user_id, slug)`; like counters stay; `vote` counter labels other than `like` are deleted. Missing new tables are created by `CREATE TABLE IF NOT EXISTS`; a missing `user_2fa.totp_last_step` column is added (`ALTER TABLE`). Opening a database older than version 3 seeds `daily_stats.views` once from `daily_views`.
 - `users` is only a mirror so pages know the signed-in user without asking PocketBase on every request; PocketBase stays the source of truth.
 
 ## Assets
@@ -809,10 +809,11 @@ Trust boundaries: internet → Caddy → service; vault → service (semi-truste
 | `/healthz` | GET | public | constant body, no data |
 | `/prefs` | POST | public | same-origin `Origin` / `Sec-Fetch-Site`, form body ≤ 4 KB, enum check for `theme` (`system` / `light` / `dark`) / `accent` / `lang`, redirect only to a local path |
 | `/login`, `/login/2fa`, `/register`, `/forgot`, `/reset` | GET+POST | public | `RATE_LIMIT_AUTH`, same-origin `Origin` / `Sec-Fetch-Site`, form body ≤ 8 KiB, ALTCHA on `/login`, `/register`, `/forgot`, local `next` only; `404` when accounts off |
-| `/verify` | GET | public | single-use link token (15 min); `404` when accounts off |
+| `/verify` | GET | public | single-use link token (15 min); verifies, redirects to `/login?ok=verified` without a session; `404` when accounts off |
 | `/login/2fa/resend` | POST | pending sign-in (`mfa` cookie) | `RATE_LIMIT_AUTH`, same-origin check, form body ≤ 8 KiB, resend throttled to 1 minute |
 | `/account` | GET | signed-in | guest → `/login?next=/account`; `noindex`, `Cache-Control: no-store` |
-| `/account/2fa/totp`, `/account/2fa/email` | GET | signed-in | guest → `/login?next=/account`; setup pending 10 minutes; second factor must be off |
+| `/account/2fa/totp`, `/account/2fa/email` | GET | signed-in | guest → `/login?next=/account`; renders the password confirm form only, no side effects (safe to prerender) |
+| `/account/2fa/totp`, `/account/2fa/email` | POST | signed-in | CSRF, `RATE_LIMIT_AUTH`, account password required; starts setup pending 10 minutes; second factor must be off |
 | `/logout`, `/account/name`, `/account/password`, `/account/logout-all`, `/account/delete`, `/account/2fa/totp/activate`, `/account/2fa/email/activate`, `/account/2fa/disable` | POST | signed-in | per-session CSRF token, same-origin check, form body ≤ 8 KiB, `RATE_LIMIT_AUTH`; current password on password change, deletion and 2FA disable; guest → `/login?next=/account` |
 | `/admin`, `/admin/` | GET | admin | guest → `/login?next=/admin`, non-admin `403`, post list (published, draft and scheduled posts); `noindex`, `Cache-Control: no-store`; `404` when accounts off |
 | `/admin/stats` | GET | admin | guest → `/login?next=/admin`, non-admin `403`; analytics for `?days=7\|30\|90` (default `30`, unknown values fall back); `noindex`, `Cache-Control: no-store`; `404` when accounts off |
@@ -894,7 +895,7 @@ Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth, admin
 
 ### Private endpoints
 
-- `/metrics` and `/reindex`: blocked in Caddy, and accepted only from `METRICS_ALLOW` / `REINDEX_ALLOW` CIDRs (default: loopback and private ranges). Two independent layers.
+- `/metrics` and `/reindex`: blocked in Caddy, and accepted only from `METRICS_ALLOW` / `REINDEX_ALLOW` CIDRs (default: empty, nobody). Two independent layers.
 - `REINDEX_TOKEN` ≥ 32 bytes, sent as `Authorization: Bearer`, compared with `crypto/subtle.ConstantTimeCompare`.
 - Only one reindex runs at a time. Extra calls wait for the running one.
 
@@ -1157,3 +1158,5 @@ Other methods → `405`. Unknown paths → `404`. GET on a POST-only auth, admin
 - 2026-12-29 — Open top-bar menus keep their trigger lit: language and account triggers get `--uv-soft`/`--text` via `:has(:popover-open)`, the phone contents button via `aria-expanded="true"`, and the search field while the palette dialog is open (`body:has(.palette[open])`), matching the theme chip; the highlight fades in and out over 400ms.
 - 2026-12-29 — Footer name links to the project repository: `.foot-name` is now an `<a href="https://github.com/Mimic890/hyperhack" rel="noopener noreferrer">` with the same muted text style and an underline with `--text` on hover and keyboard focus (`TestFooterRepoLink`).
 - 2026-12-30 — Admin, account and analytics layout: `.admin`, `.account`, `.editor`, `.preview`, `.analytics` and the auth/notice boxes drop the extra `clamp(2rem, 6vw, 4.5rem)` margins and double gutter (`width: min(100%, Nrem); margin: 0 auto`), so they start at the same `main` padding as the home page. Admin subpages get a back arrow left of the title (`.admin-back`; `history.back()` from same-site referrers, otherwise `/admin`, admin root `/`) instead of the "Back to admin" / "Back to editor" buttons. `/admin/stats` shows average reading time with units via `formatSpan` (`45 s` / `2 min 5 s`, `45 с` / `2 мин 5 с`, hours), labels likes as likes cast in the period and builds both the card and the per-post column from `daily_stats` (`ps.Likes`, no all-time `VoteCounts` query), makes the chart interactive with `static/stats.js` (hover/tap/focus column highlight, dim others, date/views/uniques tooltip, full-height hit rects) and wraps the tables in `.stats-scroll` (`overflow-x: auto`, `min-width: 34rem`) so phones scroll them locally. `TestFormatSpan` and `TestAdminStats` cover it.
+- 2026-12-30 — Security audit fixes: `LocalNext` rejects every control byte and DEL (tab open redirect); MFA challenges are claimed atomically (`ClaimChallenge` `DELETE ... AND attempts < max`, wrong codes via `BumpChallenge`) and recovery codes are single-use through a `TakeRecovery` compare-and-swap, so parallel `/login/2fa` posts cannot mint two sessions or spend a recovery code twice; admin pages and `/admin` POSTs call `RefreshUser` (PocketBase role/existence re-read, `ErrUserGone` drops sessions) and WebDAV re-reads the hash owner's PocketBase role on every match (`WebDAVHashes` + `WebDAVOwner`); `/account/2fa/totp` and `/account/2fa/email` GET render a password confirm page only and POST starts setup after `CheckPassword`, `/account/2fa*` is excluded from speculation rules; `/verify` no longer signs the reader in, it redirects to `/login?ok=verified`; `METRICS_ALLOW`/`REINDEX_ALLOW` default to empty (deny all) and `TRUSTED_PROXIES` defaults to loopback; `maxThumbPixels` drops to 16M; both Caddyfile examples set `admin off`. Tests: `TestLocalNext` control bytes, `TestAdminRoleRevoked`, `TestDavRevokedAdmin`, updated 2FA/verify flows.
+- 2026-12-30 — Security audit, second pass: registration never deletes or replaces an existing account and answers the same "check your email" for new, pending and verified addresses (verified gets no mail, pending gets a fresh link); `/verify` is a two-step form — GET only shows the password confirm page and consumes nothing, POST with the token and the registration password verifies and redirects to `/login?ok=verified` without a session, and a password reset also confirms the address, so a pre-registered pending account cannot be taken over; TOTP codes are single-use through `user_2fa.totp_last_step` (`PRAGMA user_version = 4`, `ALTER TABLE` migration, `ValidTOTPStep` + `ClaimTOTPStep`); login passwords and 2FA codes are throttled per account in memory (10 misses / 15 min → `429`); `POCKETBASE_URL` with plain `http://` is allowed only in `DEV_MODE`, loopback, private addresses or single-label Compose hostnames; the beacon `seen`/`uniq` maps evict the oldest tenth instead of ignoring new visitors at the cap; vault writes use mode `0600` and new folders `0700` (WebDAV too); tests: `TestRegisterPreHijack`, `TestLoginPerAccountThrottle`, `TestBeaconEvictsOldest`, updated `TestTOTPFlow` (replay refused), `TestSavePostAndOverwrite` (0600).

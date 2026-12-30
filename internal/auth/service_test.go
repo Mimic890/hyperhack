@@ -15,6 +15,9 @@ func TestLocalNext(t *testing.T) {
 		"https://evil.example": "/",
 		"/\\evil":              "/",
 		"/ok\r\nSet-Cookie: x": "/",
+		"/	/evil.example":      "/",
+		"/ok\x7f":              "/",
+		"/ok\x01/x":            "/",
 		"account":              "/",
 	} {
 		if got := LocalNext(in); got != want {

@@ -25,13 +25,13 @@ const (
 
 // accountData is what the sign-in and account templates need.
 type accountData struct {
-	Email, Name, Next, Error, Notice, Token, Method, Secret, TwoFA string
-	QR                                                             template.URL
-	Recovery                                                       []string
-	RecoveryLeft                                                   int
-	Admin, Remember                                                bool
-	WebDAVSet                                                      bool
-	WebDAVCreated, WebDAVShown                                     string
+	Email, Name, Next, Error, Notice, Token, Method, Secret, TwoFA, Confirm string
+	QR                                                                      template.URL
+	Recovery                                                                []string
+	RecoveryLeft                                                            int
+	Admin, Remember                                                         bool
+	WebDAVSet                                                               bool
+	WebDAVCreated, WebDAVShown                                              string
 }
 
 // accountRoutes registers the sign-in, account and admin routes; accounts must be on.
@@ -43,7 +43,8 @@ func (p *pages) accountRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /login/2fa/resend", p.twofaResend)
 	mux.HandleFunc("GET /register", p.registerForm)
 	mux.HandleFunc("POST /register", p.register)
-	mux.HandleFunc("GET /verify", p.verify)
+	mux.HandleFunc("GET /verify", p.verifyForm)
+	mux.HandleFunc("POST /verify", p.verify)
 	mux.HandleFunc("GET /forgot", p.forgotForm)
 	mux.HandleFunc("POST /forgot", p.forgot)
 	mux.HandleFunc("GET /reset", p.resetForm)
@@ -55,8 +56,10 @@ func (p *pages) accountRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /account/logout-all", p.accountLogoutAll)
 	mux.HandleFunc("POST /account/delete", p.accountDelete)
 	mux.HandleFunc("GET /account/2fa/totp", p.accountTOTP)
+	mux.HandleFunc("POST /account/2fa/totp", p.accountTOTPStart)
 	mux.HandleFunc("POST /account/2fa/totp/activate", p.accountTOTPActivate)
 	mux.HandleFunc("GET /account/2fa/email", p.accountEmail2FA)
+	mux.HandleFunc("POST /account/2fa/email", p.accountEmail2FAStart)
 	mux.HandleFunc("POST /account/2fa/email/activate", p.accountEmail2FAActivate)
 	mux.HandleFunc("POST /account/2fa/disable", p.accountDisable2FA)
 	mux.HandleFunc("POST /account/webdav/new", p.accountWebDAVNew)
@@ -177,6 +180,7 @@ func (p *pages) loginForm(w http.ResponseWriter, r *http.Request) {
 }
 
 var loginNotices = map[string]string{
+	"verified":     "login_ok_verified",
 	"reset":        "login_ok_reset",
 	"logout_all":   "login_ok_logout_all",
 	"webdav_clear": "acc_ok_webdav_clear",
@@ -203,6 +207,9 @@ func (p *pages) login(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := p.auth.Login(r.Context(), email, r.PostFormValue("password"), remember, next)
 	switch {
+	case errors.Is(err, auth.ErrThrottled):
+		renderErr(http.StatusTooManyRequests, "err_throttled")
+		return
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		renderErr(http.StatusUnauthorized, "err_login")
 		return
@@ -254,6 +261,9 @@ func (p *pages) twofaVerify(w http.ResponseWriter, r *http.Request) {
 	}
 	in, next, err := p.auth.VerifyMFA(r.Context(), token, r.PostFormValue("code"))
 	switch {
+	case errors.Is(err, auth.ErrThrottled):
+		p.twofaForm(w, r, http.StatusTooManyRequests, "", "err_throttled")
+		return
 	case errors.Is(err, auth.ErrMFA):
 		p.twofaForm(w, r, http.StatusUnauthorized, "", "err_code")
 		return
@@ -353,23 +363,50 @@ func (p *pages) register(w http.ResponseWriter, r *http.Request) {
 	p.accountPage(w, http.StatusOK, "message", d)
 }
 
-func (p *pages) verify(w http.ResponseWriter, r *http.Request) {
-	u, err := p.auth.Verify(r.Context(), r.URL.Query().Get("token"))
-	if err != nil {
-		if !errors.Is(err, auth.ErrToken) {
-			p.log.Error("verify", "err", err)
-		}
-		d := p.data(r)
-		d.Title, d.Text = "verify_failed_title", "verify_failed_text"
-		p.accountPage(w, http.StatusBadRequest, "message", d)
+// verifyFailed shows the shared "link did not work" page.
+func (p *pages) verifyFailed(w http.ResponseWriter, r *http.Request, status int) {
+	d := p.data(r)
+	d.Title, d.Text = "verify_failed_title", "verify_failed_text"
+	p.accountPage(w, status, "message", d)
+}
+
+// verifyForm shows the confirm form for a verification link; it never consumes
+// the token, so a mail scanner prefetching the link changes nothing.
+func (p *pages) verifyForm(w http.ResponseWriter, r *http.Request) {
+	token := r.URL.Query().Get("token")
+	if !p.auth.CheckVerifyToken(r.Context(), token) {
+		p.verifyFailed(w, r, http.StatusBadRequest)
 		return
 	}
-	if in, err := p.auth.SignIn(r.Context(), u.ID, false); err == nil {
-		p.setCookie(w, cookieSession, in.Token, in.MaxAge)
-	} else {
-		p.log.Error("verify sign-in", "err", err)
+	d := p.data(r)
+	d.Acc.Token = token
+	p.accountPage(w, http.StatusOK, "verifyform", d)
+}
+
+func (p *pages) verify(w http.ResponseWriter, r *http.Request) {
+	if p.limit(p.lim.auth, "verify")(w, r) {
+		return
 	}
-	http.Redirect(w, r, "/account?ok=verified", http.StatusSeeOther)
+	if !p.formStart(w, r) {
+		return
+	}
+	token, password := r.PostFormValue("token"), r.PostFormValue("password")
+	_, err := p.auth.Verify(r.Context(), token, password)
+	switch {
+	case errors.Is(err, auth.ErrInvalidCredentials):
+		d := p.data(r)
+		d.Acc.Token, d.Acc.Error = token, "acc_err_password"
+		p.accountPage(w, http.StatusUnauthorized, "verifyform", d)
+		return
+	case errors.Is(err, auth.ErrToken):
+		p.verifyFailed(w, r, http.StatusBadRequest)
+		return
+	case err != nil:
+		p.log.Error("verify", "err", err)
+		p.errorPage(w, r, http.StatusServiceUnavailable)
+		return
+	}
+	http.Redirect(w, r, "/login?ok=verified", http.StatusSeeOther)
 }
 
 func (p *pages) forgotForm(w http.ResponseWriter, r *http.Request) {
@@ -676,10 +713,34 @@ func (p *pages) totpPage(w http.ResponseWriter, r *http.Request, status int, sec
 	p.accountPage(w, status, "totp", d)
 }
 
-func (p *pages) accountTOTP(w http.ResponseWriter, r *http.Request) {
-	a, ok := p.authOf(r)
-	if !ok {
+// confirm2FA asks for the account password before a second factor can be set up:
+// a stolen session cookie alone must not attach a new authenticator.
+func (p *pages) confirm2FA(w http.ResponseWriter, r *http.Request, method, errKey string, status int) {
+	if _, ok := p.authOf(r); !ok {
 		http.Redirect(w, r, "/login?next=/account", http.StatusSeeOther)
+		return
+	}
+	d := p.data(r)
+	d.Acc.Confirm, d.Acc.Error = method, errKey
+	p.accountPage(w, status, "twofaconfirm", d)
+}
+
+func (p *pages) accountTOTP(w http.ResponseWriter, r *http.Request) {
+	p.confirm2FA(w, r, "totp", "", http.StatusOK)
+}
+
+func (p *pages) accountTOTPStart(w http.ResponseWriter, r *http.Request) {
+	a, ok := p.accountAction(w, r)
+	if !ok {
+		return
+	}
+	if err := p.auth.CheckPassword(r.Context(), a.User.ID, r.PostFormValue("password")); err != nil {
+		if errors.Is(err, auth.ErrInvalidCredentials) {
+			p.confirm2FA(w, r, "totp", "acc_err_password", http.StatusUnauthorized)
+			return
+		}
+		p.log.Error("confirm password", "err", err)
+		p.errorPage(w, r, http.StatusServiceUnavailable)
 		return
 	}
 	secret, _, err := p.auth.StartTOTP(r.Context(), a.User.ID, a.User.Email)
@@ -730,9 +791,21 @@ func (p *pages) email2faPage(w http.ResponseWriter, r *http.Request, status int,
 }
 
 func (p *pages) accountEmail2FA(w http.ResponseWriter, r *http.Request) {
-	a, ok := p.authOf(r)
+	p.confirm2FA(w, r, "email", "", http.StatusOK)
+}
+
+func (p *pages) accountEmail2FAStart(w http.ResponseWriter, r *http.Request) {
+	a, ok := p.accountAction(w, r)
 	if !ok {
-		http.Redirect(w, r, "/login?next=/account", http.StatusSeeOther)
+		return
+	}
+	if err := p.auth.CheckPassword(r.Context(), a.User.ID, r.PostFormValue("password")); err != nil {
+		if errors.Is(err, auth.ErrInvalidCredentials) {
+			p.confirm2FA(w, r, "email", "acc_err_password", http.StatusUnauthorized)
+			return
+		}
+		p.log.Error("confirm password", "err", err)
+		p.errorPage(w, r, http.StatusServiceUnavailable)
 		return
 	}
 	err := p.auth.StartEmail2FA(r.Context(), a.User.ID)

@@ -297,7 +297,7 @@ func TestSavePostAndOverwrite(t *testing.T) {
 	if err != nil || !bytes.Equal(got, src) {
 		t.Fatalf("saved file = %q, %v", got, err)
 	}
-	if fi, err := os.Stat(filepath.Join(dir, "hello.md")); err != nil || fi.Mode().Perm() != 0o644 {
+	if fi, err := os.Stat(filepath.Join(dir, "hello.md")); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Errorf("mode = %v, %v", fi, err)
 	}
 	if p := v.Index().Get("hello"); p == nil || p.Title != "Hello" {

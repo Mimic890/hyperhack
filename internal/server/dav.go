@@ -131,12 +131,12 @@ func (f davFS) name(name string) string {
 	return name
 }
 
-func (f davFS) Mkdir(_ context.Context, name string, perm os.FileMode) error {
-	return f.root.Mkdir(f.name(name), perm)
+func (f davFS) Mkdir(_ context.Context, name string, _ os.FileMode) error {
+	return f.root.Mkdir(f.name(name), 0o700)
 }
 
-func (f davFS) OpenFile(_ context.Context, name string, flag int, perm os.FileMode) (webdav.File, error) {
-	return f.root.OpenFile(f.name(name), flag, perm)
+func (f davFS) OpenFile(_ context.Context, name string, flag int, _ os.FileMode) (webdav.File, error) {
+	return f.root.OpenFile(f.name(name), flag, 0o600)
 }
 
 func (f davFS) RemoveAll(_ context.Context, name string) error {

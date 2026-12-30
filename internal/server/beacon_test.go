@@ -198,3 +198,35 @@ func TestVisitorsViewsCapEvictsOldest(t *testing.T) {
 		t.Errorf("delta for the evicted view counted: %+v", incs)
 	}
 }
+
+func TestBeaconEvictsOldest(t *testing.T) {
+	v := newVisitors("secret", nil)
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	v.now = func() time.Time { return now }
+	v.rollDay(now)
+	for i := range maxSeen {
+		var k [16]byte
+		k[0], k[1], k[2], k[3] = byte(i), byte(i>>8), byte(i>>16), byte(i>>24)
+		v.seen[k] = 1
+		v.seenOrder = append(v.seenOrder, k)
+		v.uniq[k] = struct{}{}
+		v.uniqOrder = append(v.uniqOrder, k)
+	}
+	var fresh [16]byte
+	fresh[0] = 0xaa
+	fresh[1] = 0xbb
+	_, inc := v.apply(&beacon{Slug: "a", View: "0123456789abcdef0123456789abcdef", First: true, Source: "direct", Device: "desktop", Lang: "en", Theme: "dark"}, &content.Post{Slug: "a"}, netip.MustParseAddr("203.0.113.9"), "ua", true)
+	foundUniq := false
+	for _, i := range inc {
+		if i.Metric == store.Uniques && i.N == 1 {
+			foundUniq = true
+		}
+	}
+	if !foundUniq {
+		t.Error("a new visitor at the cap was not counted")
+	}
+	if len(v.seen) >= maxSeen+1 || len(v.uniq) >= maxSeen+1 {
+		t.Errorf("maps grew without bound: seen %d uniq %d", len(v.seen), len(v.uniq))
+	}
+	_ = fresh
+}

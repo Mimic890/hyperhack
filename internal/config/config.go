@@ -102,9 +102,6 @@ const placeholder = "change-me"
 
 var indexNowKeyRe = regexp.MustCompile(`^[a-zA-Z0-9-]{8,128}$`)
 
-// privateRanges is the default for METRICS_ALLOW and REINDEX_ALLOW: loopback and private ranges.
-const privateRanges = "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
-
 // Load reads the config through getenv (os.Getenv in production).
 // It returns every problem at once. Errors name variables, never their values.
 func Load(getenv func(string) string) (*Config, error) {
@@ -157,9 +154,9 @@ func Load(getenv func(string) string) (*Config, error) {
 		DefaultOGImage: l.asset("DEFAULT_OG_IMAGE"),
 		IndexNowKey:    l.match("INDEXNOW_KEY", indexNowKeyRe, "8–128 characters a-z, A-Z, 0-9 or -"),
 
-		MetricsAllow:   l.prefixes("METRICS_ALLOW", privateRanges),
-		ReindexAllow:   l.prefixes("REINDEX_ALLOW", privateRanges),
-		TrustedProxies: l.prefixes("TRUSTED_PROXIES", ""),
+		MetricsAllow:   l.prefixes("METRICS_ALLOW", ""),
+		ReindexAllow:   l.prefixes("REINDEX_ALLOW", ""),
+		TrustedProxies: l.prefixes("TRUSTED_PROXIES", "127.0.0.0/8,::1/128"),
 
 		MaxPostBytes:  int64(l.int("MAX_POST_BYTES", 1<<20, 1024, 64<<20)),
 		MaxAssetBytes: int64(l.int("MAX_ASSET_BYTES", 50<<20, 1024, 1<<30)),
@@ -172,6 +169,9 @@ func Load(getenv func(string) string) (*Config, error) {
 		l.fail("SESSION_RENEW_DAYS", "must be smaller than SESSION_TTL_DAYS")
 	}
 	if c.PocketBaseURL != "" {
+		if !c.DevMode && strings.HasPrefix(c.PocketBaseURL, "http://") && !privatePBHost(c.PocketBaseURL) {
+			l.fail("POCKETBASE_URL", "must use https in production; plain http is allowed for DEV_MODE, loopback or a private container network host")
+		}
 		c.PocketBaseSUEmail = l.required("POCKETBASE_SUPERUSER_EMAIL")
 		c.PocketBaseSUPass = l.password("POCKETBASE_SUPERUSER_PASSWORD")
 		c.AuthSecret = l.secret("AUTH_SECRET")
@@ -396,6 +396,23 @@ func ParseRate(s string) (Rate, error) {
 		return Rate{}, errors.New("period must be in [1s, 24h]")
 	}
 	return Rate{N: count, Per: d}, nil
+}
+
+// privatePBHost reports whether a plain-http PocketBase URL points at loopback, a
+// private network address or a single-label container name (Docker Compose network).
+func privatePBHost(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	host := u.Hostname()
+	if host == "localhost" || !strings.Contains(host, ".") {
+		return true
+	}
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return ip.IsLoopback() || ip.IsPrivate()
+	}
+	return false
 }
 
 // ParsePrefixes parses a comma-separated list of CIDRs or bare IPs. Empty input gives nil.

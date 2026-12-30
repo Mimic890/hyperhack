@@ -62,6 +62,28 @@ func (p *pages) editorRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /admin/home/save", p.adminHomeSave)
 }
 
+// freshAdmin refreshes the session user from PocketBase: a demoted or deleted
+// admin must lose the admin area even while the local session is still alive.
+func (p *pages) freshAdmin(w http.ResponseWriter, r *http.Request, a auth.Auth) (auth.Auth, bool) {
+	u, err := p.auth.RefreshUser(r.Context(), a.User.ID)
+	if errors.Is(err, auth.ErrUserGone) {
+		p.clearCookie(w, cookieSession)
+		p.adminDenied(w, r)
+		return auth.Auth{}, false
+	}
+	if err != nil {
+		p.log.Error("refresh admin user", "err", err)
+		p.adminDenied(w, r)
+		return auth.Auth{}, false
+	}
+	a.User = u
+	if a.User.Role != store.RoleAdmin {
+		p.adminDenied(w, r)
+		return auth.Auth{}, false
+	}
+	return a, true
+}
+
 // adminPage guards a GET of the admin area: a signed-in admin, nobody else.
 func (p *pages) adminPage(w http.ResponseWriter, r *http.Request) (auth.Auth, bool) {
 	a, ok := p.authOf(r)
@@ -69,11 +91,7 @@ func (p *pages) adminPage(w http.ResponseWriter, r *http.Request) (auth.Auth, bo
 		http.Redirect(w, r, "/login?next=/admin", http.StatusSeeOther)
 		return auth.Auth{}, false
 	}
-	if a.User.Role != store.RoleAdmin {
-		p.adminDenied(w, r)
-		return auth.Auth{}, false
-	}
-	return a, true
+	return p.freshAdmin(w, r, a)
 }
 
 // adminActor guards an admin POST before the body is read: rate limit, signed-in admin.
@@ -86,11 +104,7 @@ func (p *pages) adminActor(w http.ResponseWriter, r *http.Request) (auth.Auth, b
 		http.Redirect(w, r, "/login?next=/admin", http.StatusSeeOther)
 		return auth.Auth{}, false
 	}
-	if a.User.Role != store.RoleAdmin {
-		p.adminDenied(w, r)
-		return auth.Auth{}, false
-	}
-	return a, true
+	return p.freshAdmin(w, r, a)
 }
 
 // adminDenied renders the "not the admin" page.
