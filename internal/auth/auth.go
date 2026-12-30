@@ -223,9 +223,10 @@ func ValidName(s string) bool {
 	return n >= 1 && n <= 40
 }
 
-// ValidPassword reports whether s is 8..128 bytes without control characters.
+// ValidPassword reports whether s is 8..71 bytes without control characters.
+// PocketBase/bcrypt refuses passwords longer than 71 bytes (72 fails validation).
 func ValidPassword(s string) bool {
-	if len(s) < 8 || len(s) > 128 {
+	if len(s) < 8 || len(s) > 71 {
 		return false
 	}
 	for _, r := range s {

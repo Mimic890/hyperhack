@@ -9,8 +9,8 @@
     <input type="hidden" name="altcha" value="">
     <label class="field"><span>{{t "nickname"}}</span><input type="text" name="name" value="{{.Acc.Name}}" required maxlength="40" autocomplete="nickname"></label>
     <label class="field"><span>{{t "email"}}</span><input type="email" name="email" value="{{.Acc.Email}}" required maxlength="254" autocomplete="email" inputmode="email"></label>
-    <label class="field"><span>{{t "password"}}</span><input type="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
-    <label class="field"><span>{{t "password_again"}}</span><input type="password" name="password2" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+    <label class="field"><span>{{t "password"}}</span><input type="password" name="password" required minlength="8" maxlength="71" autocomplete="new-password"></label>
+    <label class="field"><span>{{t "password_again"}}</span><input type="password" name="password2" required minlength="8" maxlength="71" autocomplete="new-password"></label>
     <p class="auth-hint">{{t "password_hint"}}</p>
     <button class="specular-button" type="submit">{{template "speclight"}}{{t "register"}}</button>
     <p class="auth-status" role="status"></p>

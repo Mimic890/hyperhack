@@ -700,7 +700,7 @@ func TestPasswordResetFlow(t *testing.T) {
 		t.Fatalf("reset page = %d", rec.Code)
 	}
 	// A short password is refused without using the link.
-	if rec := s.postForm(t, "/reset", url.Values{"token": {token}, "password": {"short"}, "password2": {"short"}}); rec.Code != 400 || !strings.Contains(rec.Body.String(), "8 to 128") {
+	if rec := s.postForm(t, "/reset", url.Values{"token": {token}, "password": {"short"}, "password2": {"short"}}); rec.Code != 400 || !strings.Contains(rec.Body.String(), "8 to 71") {
 		t.Errorf("short password = %d", rec.Code)
 	}
 	// Mismatch does not use the link either.

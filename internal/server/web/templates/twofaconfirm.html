@@ -8,7 +8,7 @@
   {{- end}}
   <form class="auth-form" method="post" action="{{if eq .Acc.Confirm "totp"}}/account/2fa/totp{{else}}/account/2fa/email{{end}}">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <label class="field"><span>{{t "password"}}</span><input type="password" name="password" required maxlength="128" autocomplete="current-password" autofocus></label>
+    <label class="field"><span>{{t "password"}}</span><input type="password" name="password" required maxlength="71" autocomplete="current-password" autofocus></label>
     <button class="specular-button" type="submit">{{template "speclight"}}{{t "continue"}}</button>
   </form>
   <p class="auth-alt"><a href="/account">{{t "back_to_account"}}</a></p>
