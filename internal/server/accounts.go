@@ -30,7 +30,7 @@ type accountData struct {
 	Recovery                                                       []string
 	RecoveryLeft                                                   int
 	Admin, Remember                                                bool
-	WebDAVSet, WebDAVEnv                                           bool
+	WebDAVSet                                                      bool
 	WebDAVCreated, WebDAVShown                                     string
 }
 
@@ -339,6 +339,10 @@ func (p *pages) register(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, auth.ErrInvalidInput):
 		renderErr(http.StatusBadRequest, "err_invalid_fields")
 		return
+	case errors.Is(err, auth.ErrMailDelivery):
+		p.log.Warn("register: mail not delivered", "err", err)
+		renderErr(http.StatusServiceUnavailable, "err_mail_send")
+		return
 	case err != nil:
 		p.log.Error("register", "err", err)
 		renderErr(http.StatusServiceUnavailable, "err_unavailable")
@@ -492,7 +496,6 @@ func (p *pages) accountData(r *http.Request, a auth.Auth) pageData {
 		d.Acc.RecoveryLeft = len(tf.Recovery)
 	}
 	if d.Acc.Admin && p.auth != nil {
-		d.Acc.WebDAVEnv = p.cfg.WebDAVPassword != ""
 		if created, ok, err := p.auth.WebDAVPasswordSet(r.Context(), a.User.ID); err == nil && ok {
 			d.Acc.WebDAVSet = true
 			d.Acc.WebDAVCreated = created.Format("2006-01-02 15:04")

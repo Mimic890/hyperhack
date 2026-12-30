@@ -34,10 +34,9 @@ type Config struct {
 	// upgrade-insecure-requests directive there. Production is always https.
 	DevMode bool
 
-	ReindexToken   string
-	AltchaHMACKey  string
-	VisitorSecret  string
-	WebDAVPassword string // empty turns /dav/ off
+	ReindexToken  string
+	AltchaHMACKey string
+	VisitorSecret string
 
 	// Accounts: PocketBase stores users; the service reaches its API server-side only.
 	PocketBaseURL     string // empty turns accounts off
@@ -119,10 +118,9 @@ func Load(getenv func(string) string) (*Config, error) {
 
 		DevMode: l.boolean("DEV_MODE", false),
 
-		ReindexToken:   l.secret("REINDEX_TOKEN"),
-		AltchaHMACKey:  l.secret("ALTCHA_HMAC_KEY"),
-		VisitorSecret:  l.secret("VISITOR_SECRET"),
-		WebDAVPassword: l.optionalSecret("WEBDAV_PASSWORD", 16),
+		ReindexToken:  l.secret("REINDEX_TOKEN"),
+		AltchaHMACKey: l.secret("ALTCHA_HMAC_KEY"),
+		VisitorSecret: l.secret("VISITOR_SECRET"),
 
 		PocketBaseURL: l.optionalURL("POCKETBASE_URL", "http", "https"),
 		SMTPPort:      l.int("SMTP_PORT", 587, 1, 65535),
@@ -241,19 +239,6 @@ func (l *loader) secret(name string) string {
 	v := l.getenv(name)
 	if len(v) < minSecretLen {
 		l.fail(name, "required, at least %d bytes", minSecretLen)
-	}
-	l.rejectPlaceholder(name, v)
-	return v
-}
-
-// optionalSecret reads a secret that may be empty, which turns its feature off.
-func (l *loader) optionalSecret(name string, min int) string {
-	v := l.getenv(name)
-	if v == "" {
-		return ""
-	}
-	if len(v) < min {
-		l.fail(name, "at least %d bytes", min)
 	}
 	l.rejectPlaceholder(name, v)
 	return v

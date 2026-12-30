@@ -97,7 +97,7 @@ func New(log *slog.Logger, cfg *config.Config, d Deps) http.Handler {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	var root http.Handler = mux
-	if cfg.WebDAVPassword != "" || p.auth != nil {
+	if p.auth != nil {
 		// A separate mux holds "/dav/": the method-less subtree pattern conflicts with the
 		// "GET /" catch-all on the main mux.
 		dav := http.NewServeMux()

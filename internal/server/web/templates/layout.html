@@ -110,7 +110,19 @@
     </form>
     {{- if .Accounts}}
     {{- with .User}}
-    <a class="account-link specular-button" href="/account" title="{{t "account"}}" aria-label="{{t "account"}}">{{template "speclight"}}<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="account-name">{{.Name}}</span></a>
+    <div class="user-menu">
+      <button class="account-link specular-button" type="button" popovertarget="user-menu" title="{{t "account"}}" aria-label="{{t "account"}}">{{template "speclight"}}<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="account-name">{{.Name}}</span></button>
+      <div class="user-menu-pop" id="user-menu" popover>
+        <a href="/account"{{if hasPrefix $.Path "/account"}} aria-current="page"{{end}}>{{t "account_settings"}}</a>
+        {{- if eq .Role "admin"}}
+        <a href="/admin"{{if hasPrefix $.Path "/admin"}} aria-current="page"{{end}}>{{t "admin_panel"}}</a>
+        {{- end}}
+        <form method="post" action="/logout">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <button type="submit">{{t "sign_out"}}</button>
+        </form>
+      </div>
+    </div>
     {{- else}}
     <a class="icon specular-button" href="/login" title="{{t "sign_in"}}" aria-label="{{t "sign_in"}}">{{template "speclight"}}<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
     {{- end}}

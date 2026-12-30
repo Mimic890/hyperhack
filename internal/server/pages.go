@@ -285,14 +285,15 @@ func funcs(msgs map[string]string, wpm int, thumb func(key, size string) string)
 		"dateShort": func(d time.Time) string {
 			return t("date_short", "day", d.Day(), "month", t("month_"+strconv.Itoa(int(d.Month()))))
 		},
-		"plural":  func(key string, n int) string { return t(key+"_"+pluralForm(msgs, key, n), "n", n) },
-		"minutes": func(words int) int { return max(1, (words+wpm-1)/wpm) },
-		"asset":   assetPath,
-		"thumb":   thumb,
-		"add":     func(a, b int) int { return a + b },
-		"tagPath": tagPath,
-		"pageURL": pageURL,
-		"tocTree": tocTree,
+		"plural":    func(key string, n int) string { return t(key+"_"+pluralForm(msgs, key, n), "n", n) },
+		"minutes":   func(words int) int { return max(1, (words+wpm-1)/wpm) },
+		"asset":     assetPath,
+		"thumb":     thumb,
+		"add":       func(a, b int) int { return a + b },
+		"hasPrefix": strings.HasPrefix,
+		"tagPath":   tagPath,
+		"pageURL":   pageURL,
+		"tocTree":   tocTree,
 	}
 }
 

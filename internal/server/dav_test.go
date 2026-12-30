@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,7 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Mimic890/hyperhack/internal/auth"
 	"github.com/Mimic890/hyperhack/internal/config"
+	"github.com/Mimic890/hyperhack/internal/store"
 )
 
 const (
@@ -19,23 +22,26 @@ const (
 	davMaxBytes = 1024
 )
 
-func davConfig(t *testing.T, password string) (*config.Config, string) {
+// setDavPassword gives a fresh admin the known davPassword and returns the vault folder.
+func setDavPassword(t *testing.T, s *testSite) string {
 	t.Helper()
-	vault := filepath.Join(t.TempDir(), "vault")
-	if err := os.MkdirAll(vault, 0o700); err != nil {
+	ctx := context.Background()
+	if err := s.d.Store.UpsertUser(ctx, store.User{ID: "adm", Email: "adm@example.com", Name: "Adm", Role: store.RoleAdmin, Created: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	cfg := testConfig()
-	cfg.VaultDir = vault
-	cfg.MaxAssetBytes = davMaxBytes
-	cfg.WebDAVPassword = password
-	return cfg, vault
+	hash := auth.TokenHash([]byte(s.cfg.AuthSecret), "webdav", davPassword)
+	if err := s.d.Store.SetWebDAVPassword(ctx, "adm", hash, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	return s.cfg.VaultDir
 }
 
-func newDavSite(t *testing.T, password string) (*testSite, string) {
+// newDavSite is an accounts-on site with the admin's personal WebDAV password set.
+func newDavSite(t *testing.T) (*testSite, string) {
 	t.Helper()
-	cfg, vault := davConfig(t, password)
-	return newSite(t, cfg, testIndex(1)), vault
+	s, _, _ := accountsSite(t)
+	s.cfg.MaxAssetBytes = davMaxBytes
+	return s, setDavPassword(t, s)
 }
 
 func (s *testSite) dav(method, path, user, pass string, body []byte, hdr map[string]string) *httptest.ResponseRecorder {
@@ -56,7 +62,8 @@ func (s *testSite) dav(method, path, user, pass string, body []byte, hdr map[str
 }
 
 func TestDavDisabled(t *testing.T) {
-	s, _ := newDavSite(t, "")
+	// Accounts on but no personal WebDAV password set: /dav/ answers 404.
+	s, _, _ := accountsSite(t)
 	for _, path := range []string{"/dav/", "/dav/note.md"} {
 		if rec := s.dav("GET", path, "", "", nil, nil); rec.Code != http.StatusNotFound {
 			t.Errorf("%s = %d, want 404", path, rec.Code)
@@ -65,7 +72,7 @@ func TestDavDisabled(t *testing.T) {
 }
 
 func TestDavAuth(t *testing.T) {
-	s, _ := newDavSite(t, davPassword)
+	s, _ := newDavSite(t)
 	const wwwAuth = `Basic realm="vault", charset="UTF-8"`
 	for _, tc := range []struct {
 		name, user, pass string
@@ -93,7 +100,7 @@ func TestDavAuth(t *testing.T) {
 }
 
 func TestDavFiles(t *testing.T) {
-	s, vault := newDavSite(t, davPassword)
+	s, vault := newDavSite(t)
 	body := []byte("# Note\n\nHello over WebDAV.\n")
 	if rec := s.dav("PUT", "/dav/note.md", "any", davPassword, body, nil); rec.Code != http.StatusCreated {
 		t.Fatalf("PUT = %d %q", rec.Code, rec.Body.String())
@@ -137,7 +144,7 @@ func TestDavFiles(t *testing.T) {
 }
 
 func TestDavTraversal(t *testing.T) {
-	s, vault := newDavSite(t, davPassword)
+	s, vault := newDavSite(t)
 	parent := filepath.Dir(vault)
 	if err := os.WriteFile(filepath.Join(parent, "secret.txt"), []byte("top secret"), 0o600); err != nil {
 		t.Fatal(err)
@@ -157,7 +164,7 @@ func TestDavTraversal(t *testing.T) {
 }
 
 func TestDavMaxAssetBytes(t *testing.T) {
-	s, vault := newDavSite(t, davPassword)
+	s, vault := newDavSite(t)
 	big := bytes.Repeat([]byte("x"), davMaxBytes+1)
 	if rec := s.dav("PUT", "/dav/big.md", "any", davPassword, big, nil); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("oversized PUT = %d, want 413", rec.Code)
@@ -181,9 +188,8 @@ func TestDavMaxAssetBytes(t *testing.T) {
 }
 
 func TestDavRateLimit(t *testing.T) {
-	cfg, _ := davConfig(t, davPassword)
-	cfg.RateDav = config.Rate{N: 1, Per: time.Minute}
-	s := newSite(t, cfg, testIndex(1))
+	s, _, _ := accountsSite(t, func(c *config.Config) { c.RateDav = config.Rate{N: 1, Per: time.Minute} })
+	setDavPassword(t, s)
 	if rec := s.dav("GET", "/dav/", "", "", nil, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("first request = %d, want 401", rec.Code)
 	}

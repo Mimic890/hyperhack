@@ -4,13 +4,10 @@
   <h1>{{t "account"}}</h1>
   <p class="account-id">{{.User.Name}} <span class="email">{{.User.Email}}</span></p>
   {{- with .Acc.Notice}}
-  <p class="auth-status" role="status">{{t .}}</p>
+  <p class="auth-status toast-src" role="status">{{t .}}</p>
   {{- end}}
   {{- with .Acc.Error}}
   <p class="auth-error" role="alert">{{t .}}</p>
-  {{- end}}
-  {{- if .Acc.Admin}}
-  <p class="account-actions"><a class="specular-button" href="/admin">{{template "speclight"}}{{t "admin_panel"}}</a></p>
   {{- end}}
 
   <div class="account-grid">
@@ -81,9 +78,6 @@
         <button class="specular-button" type="submit">{{template "speclight"}}{{t "acc_webdav_gen"}}</button>
       </form>
       {{- end}}
-      {{- if .Acc.WebDAVEnv}}
-      <p class="auth-hint">{{t "acc_webdav_env"}}</p>
-      {{- end}}
     </section>
     {{- end}}
 
@@ -92,10 +86,6 @@
       <form class="auth-form" method="post" action="/account/logout-all">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
         <button class="specular-button" type="submit">{{template "speclight"}}{{t "logout_all"}}</button>
-      </form>
-      <form class="auth-form" method="post" action="/logout">
-        <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <button class="specular-button" type="submit">{{template "speclight"}}{{t "sign_out"}}</button>
       </form>
     </section>
 

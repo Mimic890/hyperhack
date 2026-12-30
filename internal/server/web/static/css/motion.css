@@ -177,6 +177,11 @@
     }
   }
 
+  /* Toast: fades up from the corner. */
+  .toast {
+    transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+  }
+
   /* Language menu: fades in and out of the top layer. */
   .lang-menu {
     opacity: 0;

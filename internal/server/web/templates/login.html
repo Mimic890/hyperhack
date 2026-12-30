@@ -3,7 +3,7 @@
 <section class="auth">
   <h1>{{t "sign_in"}}</h1>
   {{- with .Acc.Notice}}
-  <p class="auth-status" role="status">{{t .}}</p>
+  <p class="auth-status toast-src" role="status">{{t .}}</p>
   {{- end}}
   {{- with .Acc.Error}}
   <p class="auth-error" role="alert">{{t .}}</p>

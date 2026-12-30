@@ -261,7 +261,8 @@
   "acc_webdav_gen": "Create WebDAV password",
   "acc_webdav_regen": "New WebDAV password",
   "acc_webdav_clear": "Remove WebDAV password",
-  "acc_webdav_env": "The shared WEBDAV_PASSWORD from the environment also works.",
   "acc_ok_webdav_clear": "WebDAV password removed",
-  "acc_err_webdav": "Could not change the WebDAV password"
+  "acc_err_webdav": "Could not change the WebDAV password",
+  "err_mail_send": "Could not send the email to this address. Check the address or try another one.",
+  "account_settings": "Settings"
 }

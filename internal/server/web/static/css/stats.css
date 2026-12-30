@@ -1,12 +1,12 @@
 /* Admin analytics page: summary cards, the SVG day chart, tables and the
    progress-bar lists for shares, sources and devices. */
 
-.stats {
+.analytics {
   width: min(100% - 2 * var(--gutter), 66rem);
   margin: clamp(2rem, 6vw, 4.5rem) auto;
 }
 
-.stats h2 {
+.analytics h2 {
   font-size: 1.05rem;
   font-weight: 650;
   margin: 0 0 0.7rem;
