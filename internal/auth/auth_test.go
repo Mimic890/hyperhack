@@ -229,17 +229,18 @@ func TestValidName(t *testing.T) {
 
 func TestValidPassword(t *testing.T) {
 	cases := map[string]bool{
-		"12345678":               true,
-		"password with spaces":   true,
-		strings.Repeat("a", 128): true,
-		strings.Repeat("я", 64):  true, // 128 bytes
-		"":                       false,
-		"1234567":                false,
-		strings.Repeat("a", 129): false,
-		strings.Repeat("я", 65):  false, // 130 bytes
-		"pass\nword":             false,
-		"pass\x00word":           false,
-		"pass\tword":             false,
+		"12345678":              true,
+		"password with spaces":  true,
+		strings.Repeat("a", 71): true,
+		strings.Repeat("a", 80): false, // over PocketBase's 71-byte limit
+		strings.Repeat("я", 35): true,  // 70 bytes
+		"":                      false,
+		"1234567":               false,
+		strings.Repeat("a", 72): false,
+		strings.Repeat("я", 36): false, // 72 bytes
+		"pass\nword":            false,
+		"pass\x00word":          false,
+		"pass\tword":            false,
 	}
 	for in, want := range cases {
 		if got := ValidPassword(in); got != want {

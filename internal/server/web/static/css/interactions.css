@@ -32,10 +32,15 @@
   .toc-details {
     display: none;
   }
-  /* Wide reading: the article takes 90vw, 5vw margins on each side. */
+  /* Wide reading: the article takes 90vw, 5vw margins on each side; the column drops its 760px cap. */
   .post.wide {
     width: 90vw;
     margin-inline: calc(50% - 45vw);
+  }
+  .post.wide .post-head,
+  .post.wide .post-grid {
+    width: auto;
+    margin-inline: 0;
   }
 
   /* Heading markers hang in the margin: 14px mono, so ### fits the 32px gutter. */

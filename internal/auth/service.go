@@ -650,6 +650,51 @@ func (s *Service) CheckPassword(ctx context.Context, userID, password string) er
 	return nil
 }
 
+// CheckAccountAction proves the password and, when 2FA is on, a fresh TOTP code
+// or a single-use recovery code for sensitive actions (WebDAV, logout-all, delete).
+func (s *Service) CheckAccountAction(ctx context.Context, userID, password, code string) error {
+	if err := s.CheckPassword(ctx, userID, password); err != nil {
+		return err
+	}
+	code = NormalizeCode(code)
+	tf, ok, err := s.st.TwoFA(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !ok || tf.Method == "" {
+		return nil
+	}
+	if s.failureBlocked("action", userID) {
+		return ErrThrottled
+	}
+	if tf.Method == TwoFactorTOTP && len(code) == 6 {
+		if step, ok := ValidTOTPStep(tf.TOTPSecret, code, s.now()); ok && step > tf.TOTPLastStep {
+			claimed, err := s.st.ClaimTOTPStep(ctx, userID, step)
+			if err != nil {
+				return err
+			}
+			if claimed {
+				s.clearFailures("action", userID)
+				return nil
+			}
+		}
+	}
+	if rest, used := matchRecovery(s.opts.Secret, tf.Recovery, code); used {
+		old, _ := json.Marshal(tf.Recovery)
+		next, _ := json.Marshal(rest)
+		ok, err := s.st.TakeRecovery(ctx, userID, string(old), string(next))
+		if err != nil {
+			return err
+		}
+		if ok {
+			s.clearFailures("action", userID)
+			return nil
+		}
+	}
+	s.addFailure("action", userID)
+	return ErrMFA
+}
+
 // TwoFAMethod returns "", TwoFactorTOTP or TwoFactorEmail.
 func (s *Service) TwoFAMethod(ctx context.Context, userID string) (string, error) {
 	tf, ok, err := s.st.TwoFA(ctx, userID)
@@ -746,23 +791,28 @@ func (s *Service) StartEmail2FA(ctx context.Context, userID string) error {
 	return s.sendCodeMail(ctx, u.Email, u.Name, code)
 }
 
-// ActivateEmail2FA turns the emailed code on after it is confirmed.
-func (s *Service) ActivateEmail2FA(ctx context.Context, userID, code string) error {
+// ActivateEmail2FA turns the emailed code on after it is confirmed and returns
+// one-time recovery codes (sensitive actions ask for them when 2FA is on).
+func (s *Service) ActivateEmail2FA(ctx context.Context, userID, code string) ([]string, error) {
 	tf, has, err := s.st.TwoFA(ctx, userID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !has || tf.Method != "" || tf.PendingHash == "" || s.now().Unix() > tf.PendingExpires {
-		return ErrToken
+		return nil, ErrToken
 	}
 	want := TokenHash(s.opts.Secret, purposeEmailOTP+":"+userID, NormalizeCode(code))
 	if subtle.ConstantTimeCompare([]byte(want), []byte(tf.PendingHash)) != 1 {
-		return ErrMFA
+		return nil, ErrMFA
 	}
+	plain, hashes := NewRecoveryCodes(s.opts.Secret, recoveryCount)
 	tf.Method = TwoFactorEmail
-	tf.TOTPSecret, tf.Recovery = "", nil
+	tf.TOTPSecret, tf.Recovery = "", hashes
 	tf.PendingSecret, tf.PendingHash, tf.PendingExpires, tf.PendingSent = "", "", 0, 0
-	return s.st.SaveTwoFA(ctx, tf)
+	if err := s.st.SaveTwoFA(ctx, tf); err != nil {
+		return nil, err
+	}
+	return plain, nil
 }
 
 // Disable2FA turns the second factor off and drops its secrets.

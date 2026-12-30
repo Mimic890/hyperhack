@@ -163,7 +163,13 @@
         return res.text();
       })
       .then((html) => apply(new DOMParser().parseFromString(html, "text/html"), submitter.value))
-      .catch(() => {}) // nothing changed: the page stays as it was
+      .catch(() => {
+        const live = document.getElementById?.("site-status");
+        if (live) {
+          live.textContent = document.body?.dataset?.langError || "";
+          setTimeout(() => (live.textContent = ""), 4000);
+        }
+      })
       .finally(() => {
         for (const b of buttons) b.disabled = false;
         form.removeAttribute("aria-busy");

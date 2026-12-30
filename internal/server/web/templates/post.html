@@ -17,7 +17,7 @@
   <header class="post-head">
     {{- template "tags" .Tags}}
     <h1>{{.Title}}</h1>
-    <p class="meta">{{if or .Date.Hour .Date.Minute}}<time datetime="{{.Date.Format "2006-01-02T15:04:05Z07:00"}}">{{date .Date}}, {{.Date.Format "15:04"}}</time>{{else}}{{template "date" .Date}}{{end}}
+    <p class="meta" lang="{{$d.Lang}}">{{if or .Date.Hour .Date.Minute}}<time datetime="{{.Date.Format "2006-01-02T15:04:05Z07:00"}}">{{date .Date}}, {{.Date.Format "15:04"}}</time>{{else}}{{template "date" .Date}}{{end}}
       {{- if not .Updated.IsZero}} <span>{{t "updated" "date" (date .Updated)}}</span>{{end}}
       <span>{{t "min_read" "n" (minutes .Words)}}</span> <span>{{t "views" "n" $d.Views}}</span></p>
   </header>
@@ -64,9 +64,9 @@
   {{- with .TOC}}
   <div class="toc-rail" lang="{{$d.Lang}}">
     <div class="toc-ticks">
-      {{- range .}}<a class="toc-tick l{{.Level}}" href="#{{.ID}}" aria-label="{{.Title}}" title="{{.Title}}"></a>{{end -}}
+      {{- range .}}<a class="toc-tick l{{.Level}}" href="#{{.ID}}" aria-label="{{.Title}}" title="{{.Title}}" tabindex="-1"></a>{{end -}}
     </div>
-    <nav class="toc-pop" aria-label="{{t "contents"}}"><div class="toc toc-pop-box">{{template "toc" (tocTree .)}}</div></nav>
+    <nav class="toc-pop" tabindex="0" aria-label="{{t "contents"}}"><div class="toc toc-pop-box">{{template "toc" (tocTree .)}}</div></nav>
   </div>
   <dialog class="toc-sheet" id="toc-sheet" closedby="any" lang="{{$d.Lang}}" aria-label="{{t "contents"}}">
     <div class="toc-sheet-head">
@@ -83,7 +83,7 @@
       <input type="hidden" name="next" value="/posts/{{.Slug}}">
       <input type="hidden" name="altcha" value="">
       <label class="field"><span>{{t "email"}}</span><input type="email" name="email" required maxlength="254" autocomplete="username" inputmode="email"></label>
-      <label class="field"><span>{{t "password"}}</span><input type="password" name="password" required maxlength="128" autocomplete="current-password"></label>
+      <label class="field"><span>{{t "password"}}</span><input type="password" name="password" required maxlength="71" autocomplete="current-password"></label>
       <label class="check"><input type="checkbox" name="remember" value="1"><span>{{t "remember_me"}}</span></label>
       <p class="auth-links"><a href="/forgot">{{t "forgot_password"}}</a> · <a href="/register">{{t "register"}}</a></p>
       <p class="account-actions">

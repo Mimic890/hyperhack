@@ -246,6 +246,7 @@
   });
 
   const start = async () => {
+    canvas.classList.add("is-live");
     fontPx = measureFontSize();
     try {
       await document.fonts?.load(font());

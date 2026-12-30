@@ -275,3 +275,12 @@
     grid-column: auto;
   }
 }
+
+.auth .admin-title,
+.account .admin-title {
+  margin-bottom: 0.35em;
+}
+.auth .admin-title h1,
+.account .admin-title h1 {
+  margin: 0;
+}

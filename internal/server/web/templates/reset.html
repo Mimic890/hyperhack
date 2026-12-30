@@ -7,8 +7,8 @@
   {{- end}}
   <form class="auth-form" method="post" action="/reset">
     <input type="hidden" name="token" value="{{.Acc.Token}}">
-    <label class="field"><span>{{t "new_password"}}</span><input type="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
-    <label class="field"><span>{{t "password_again"}}</span><input type="password" name="password2" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+    <label class="field"><span>{{t "new_password"}}</span><input type="password" name="password" required minlength="8" maxlength="71" autocomplete="new-password"></label>
+    <label class="field"><span>{{t "password_again"}}</span><input type="password" name="password2" required minlength="8" maxlength="71" autocomplete="new-password"></label>
     <p class="auth-hint">{{t "password_hint"}}</p>
     <button class="specular-button" type="submit">{{template "speclight"}}{{t "save_password"}}</button>
   </form>

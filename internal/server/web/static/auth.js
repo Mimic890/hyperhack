@@ -28,6 +28,17 @@
     });
   });
 
+  // Buttons with data-dialog-open open a native dialog by id (2FA disable asks for the password there).
+  document.querySelectorAll("[data-dialog-open]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const dialog = document.getElementById(btn.dataset.dialogOpen);
+      if (dialog?.showModal && !dialog.open) {
+        dialog.showModal();
+        dialog.querySelector("input[type=password], input[type=text]")?.focus();
+      }
+    });
+  });
+
   // The guest like button opens the login window; without a dialog it goes to /login.
   const dialog = document.getElementById("login-modal");
   const likeForm = document.querySelector("form.vote-login");
@@ -40,6 +51,31 @@
       dialog.showModal();
     });
   }
+
+  // Icon-only copy (WebDAV password): copy turns into a green check, no press/hover motion.
+  const copyTimers = new WeakMap();
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest?.(".webdav-copy");
+    if (!btn) return;
+    const src = document.getElementById(btn.dataset.copyFrom);
+    if (!src) return;
+    try {
+      await navigator.clipboard.writeText(src.querySelector("code")?.innerText.trim() || src.innerText.trim());
+    } catch {
+      return;
+    }
+    const label = btn.dataset.copyLabel || "";
+    const copied = btn.dataset.copied || label;
+    btn.classList.add("done");
+    btn.setAttribute("aria-label", copied);
+    btn.title = copied;
+    clearTimeout(copyTimers.get(btn));
+    copyTimers.set(btn, setTimeout(() => {
+      btn.classList.remove("done");
+      btn.setAttribute("aria-label", label);
+      btn.title = label;
+    }, 1500));
+  });
 
   // [data-copy-target] copies the text of the element with that id.
   document.querySelectorAll("[data-copy-target]").forEach((btn) => {
@@ -79,20 +115,71 @@
   });
 
   // "Saved" notices from account, editor and login forms show as a short green toast.
-  const noticeEls = [...document.querySelectorAll(".toast-src")];
-  const notices = noticeEls.map((el) => el.textContent.trim()).filter(Boolean);
-  if (notices.length) {
-    noticeEls.forEach((el) => (el.hidden = true));
+  const showToast = (text) => {
+    if (!text) return;
+    document.querySelectorAll(".toast").forEach((t) => t.remove());
     const toast = document.createElement("div");
     toast.className = "toast";
     toast.setAttribute("role", "status");
-    toast.textContent = notices.join(" ");
+    toast.textContent = text;
     document.body.append(toast);
     requestAnimationFrame(() => toast.classList.add("on"));
     setTimeout(() => {
       toast.classList.remove("on");
       setTimeout(() => toast.remove(), 400);
     }, 4000);
+  };
+  const noticeEls = [...document.querySelectorAll(".toast-src")];
+  const notices = noticeEls.map((el) => el.textContent.trim()).filter(Boolean);
+  if (notices.length) {
+    noticeEls.forEach((el) => (el.hidden = true));
+    showToast(notices.join(" "));
+  }
+
+  // Account forms save in place: the server still renders the whole page, and the
+  // fresh account section replaces the old one, so saving never reloads.
+  if (globalThis.fetch && globalThis.DOMParser) {
+    document.addEventListener("submit", async (e) => {
+      const form = e.target;
+      if (!(form instanceof HTMLFormElement)) return;
+      const account = form.closest("section.account");
+      if (!account || account.hasAttribute("aria-busy")) return;
+      const action = new URL(form.action, location.href).pathname;
+      if (action === "/account/logout-all" || action === "/account/delete") return;
+      e.preventDefault();
+      account.setAttribute("aria-busy", "true");
+      const button = form.querySelector("button[type=submit], button:not([type])");
+      if (button) button.disabled = true;
+      try {
+        const res = await fetch(form.action, {
+          method: "POST",
+          body: new URLSearchParams(new FormData(form)),
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        });
+        if (!(res.headers.get("content-type") || "").startsWith("text/html")) throw new Error("html");
+        const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+        const next = doc.querySelector("section.account");
+        if (!next) {
+          location.assign(res.url || "/account");
+          return;
+        }
+        const notice = next.querySelector(".toast-src")?.textContent.trim() || "";
+        next.querySelectorAll(".toast-src").forEach((el) => el.remove());
+        const name = next.querySelector(".account-id")?.firstChild?.textContent.trim();
+        const nextEl = document.importNode(next, true);
+        // The page-load reveal hides any main child without .in; the fresh section skips it.
+        nextEl.classList.add("in", "settled");
+        account.replaceWith(nextEl);
+        if (name) document.querySelectorAll(".account-name").forEach((el) => (el.textContent = name));
+        history.replaceState(null, "", "/account");
+        if (notice) showToast(notice);
+      } catch {
+        account.removeAttribute("aria-busy");
+        if (button) button.disabled = false;
+        form.submit();
+      }
+    });
   }
 
   // Recovery codes download as a plain text file.

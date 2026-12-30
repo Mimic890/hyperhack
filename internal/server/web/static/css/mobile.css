@@ -157,3 +157,14 @@
   }
 }
 
+
+@media print {
+  .topbar, .to-top, .wide-toggle, .toc-rail, .toc-sheet, .votes, .post-nav,
+  .palette, .search-backdrop, .copy, .toc-details, .skip, .banner {
+    display: none !important;
+  }
+  body { background: #fff; color: #000; }
+  .post, .post-head, .post-grid, .prose { max-width: none !important; width: auto !important; margin: 0 !important; }
+  .rv main > *, .rv .home-main > *, .rv .diagram, .rv .prose > * { opacity: 1 !important; transform: none !important; }
+  a { color: inherit; }
+}

@@ -29,6 +29,13 @@
   const authed = votes?.dataset.auth === "1";
   // With accounts the signed-in button needs no solver; with ALTCHA the solver needs crypto.subtle.
   const canVote = authed || (globalThis.hyperhackAltcha && globalThis.crypto?.subtle);
+  if (votes && !canVote) {
+    const message = document.body.dataset.voteUnavailable;
+    if (message) {
+      if (status) status.textContent = message;
+      votes.querySelectorAll("button[data-vote]").forEach((b) => b.setAttribute("title", message));
+    }
+  }
   if (votes && canVote) {
     const buttons = votes.querySelectorAll("button[data-vote]");
     const busy = (on) => {
@@ -427,8 +434,8 @@
     canvas.setAttribute("aria-hidden", "true");
     return canvas;
   };
+  const uiLang = document.querySelector(".topbar")?.lang;
   if (clip) {
-    const uiLang = document.querySelector(".topbar")?.lang;
     article.querySelectorAll(".code-head").forEach((head) => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -475,6 +482,7 @@
   toTop.className = "to-top specular-button";
   toTop.setAttribute("aria-label", article.dataset.toTop);
   toTop.title = article.dataset.toTop;
+  toTop.lang = uiLang;
   toTop.append(specLight());
   article.after(toTop);
   const onScroll = () => {
@@ -495,11 +503,12 @@
   addEventListener("resize", onScroll);
   onScroll();
 
-  // Wide reading: the CSS shows this button only from 1000px. It stretches the article
-  // to the whole main column and asks the browser for larger image copies.
+  // Wide reading: the CSS shows this button only from 1000px. It lifts the 760px
+  // reading cap to 90vw and asks the browser for larger image copies.
   const wideToggle = document.createElement("button");
   wideToggle.type = "button";
   wideToggle.className = "wide-toggle specular-button";
+  wideToggle.lang = uiLang;
   wideToggle.append(specLight());
   const setWide = (on) => {
     article.classList.toggle("wide", on);
@@ -507,22 +516,26 @@
     const label = on ? article.dataset.narrow : article.dataset.widen;
     wideToggle.setAttribute("aria-label", label);
     wideToggle.title = label;
-    const sizes = on ? "90vw" : "(max-width: 640px) calc(100vw - 32px), (max-width: 1244px) calc(100vw - 64px), 1180px";
+    const sizes = on ? "90vw" : "(max-width: 640px) calc(100vw - 32px), (max-width: 824px) calc(100vw - 64px), 760px";
     article.querySelectorAll(".prose img[sizes]").forEach((img) => (img.sizes = sizes));
   };
   // Width: auto cannot transition, so the old and new column widths are read in pixels
-  // and the article eases between them: the text reflows live as the column opens.
-  let wideAnim;
+  // and the head and body ease between them: the text reflows live as the column opens.
+  let wideAnims = [];
   const toggleWide = (on) => {
-    const snap = () => {
-      const cs = getComputedStyle(article);
-      return { width: cs.width, marginLeft: cs.marginLeft, marginRight: cs.marginRight };
-    };
+    const parts = () => [article.querySelector(".post-head"), article.querySelector(".post-grid")].filter(Boolean);
+    const snap = () =>
+      parts().map((el) => {
+        const cs = getComputedStyle(el);
+        return { width: cs.width, marginLeft: cs.marginLeft, marginRight: cs.marginRight };
+      });
     const from = snap();
-    wideAnim?.cancel();
+    wideAnims.forEach((a) => a.cancel());
     setWide(on);
     const to = snap();
-    wideAnim = article.animate([from, to], { duration: 420, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)" });
+    wideAnims = parts().map((el, i) =>
+      el.animate([from[i], to[i]], { duration: 420, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)" }),
+    );
   };
   wideToggle.addEventListener("click", () => toggleWide(!article.classList.contains("wide")));
   setWide(false);

@@ -107,10 +107,15 @@ func TestTokenContrast(t *testing.T) {
 		t.Errorf("dark tokens differ: %v and %v", base["dark"], sys)
 	}
 	for name, tok := range base {
-		if len(tok) != 8 {
-			t.Errorf("%s: %d color tokens, want 8: %v", name, len(tok), tok)
+		if len(tok) != 9 {
+			t.Errorf("%s: %d color tokens, want 9: %v", name, len(tok), tok)
 		}
 		checkTokens(t, name, tok)
+		for _, on := range []string{"--bg", "--raise"} {
+			if r := contrast(parseColor(t, tok["--line-control"]), parseColor(t, tok[on])); r < 3 {
+				t.Errorf("%s: --line-control on %s = %.2f, want at least 3", name, on, r)
+			}
+		}
 	}
 	// Every site color is a full accent set in both themes and holds the same pairs.
 	for _, accent := range []string{"orange", "blue", "purple"} {

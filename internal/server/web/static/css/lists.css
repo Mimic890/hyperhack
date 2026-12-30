@@ -32,6 +32,7 @@
   color: var(--muted);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .year ~ .row time {
   white-space: nowrap;
@@ -57,6 +58,11 @@
   font-size: 1.125rem;
   font-weight: 600;
   color: var(--muted);
+}
+h1.section-title {
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  color: var(--text);
 }
 .card {
   position: relative;

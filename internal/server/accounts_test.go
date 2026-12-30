@@ -453,7 +453,7 @@ func TestSessionAndLogin(t *testing.T) {
 	if page.Code != 200 {
 		t.Fatalf("account = %d", page.Code)
 	}
-	mustContain(t, page.Body.String(), "Ann", "ann@example.com", "Sign out on all devices", "Change password", "Two-factor", "Delete account")
+	mustContain(t, page.Body.String(), "Ann", "ann@example.com", "Sign out on all devices", "Change password", `data-dialog-open="change-password"`, `<dialog class="login-modal" id="change-password"`, "Two-factor", "Delete account")
 	// Logout ends the session and clears the cookie.
 	vals := url.Values{"csrf": {csrfFrom(t, page.Body.String())}}
 	rec := s.postForm(t, "/logout", vals, c)
@@ -547,7 +547,7 @@ func TestTOTPFlow(t *testing.T) {
 	if len(codes) != 8 {
 		t.Fatalf("recovery codes = %d, want 8", len(codes))
 	}
-	if got := s.get("/account", c).Body.String(); !strings.Contains(got, "Second factor: code from an app.") || !strings.Contains(got, "Recovery codes left: 8") {
+	if got := s.get("/account", c).Body.String(); !strings.Contains(got, "Two-factor authentication") || !strings.Contains(got, "On</strong> — code from an app") || !strings.Contains(got, "twofa-check") || !strings.Contains(got, "Disable 2FA") || !strings.Contains(got, `data-dialog-open="disable-2fa"`) || !strings.Contains(got, `<dialog class="login-modal" id="disable-2fa"`) || !strings.Contains(got, "Recovery codes left: 8") {
 		t.Errorf("account page after totp: %s", got)
 	}
 
@@ -594,6 +594,11 @@ func TestTOTPFlow(t *testing.T) {
 		t.Errorf("reused recovery code = %d", rec.Code)
 	}
 
+	// Logout-all needs password + 2FA code while 2FA is on.
+	if rec := s.postForm(t, "/account/logout-all", url.Values{"csrf": {csrf}, "password": {password}}, c); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/account?err=2fa" {
+		t.Errorf("logout-all without 2FA code = %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+
 	// Disabling asks for the password and turns the factor off.
 	acct := s.get("/account", c).Body.String()
 	if !strings.Contains(acct, "Recovery codes left: 7") {
@@ -631,8 +636,8 @@ func TestEmail2FAFlow(t *testing.T) {
 		t.Fatal("no setup code in mail")
 	}
 	rec = s.postForm(t, "/account/2fa/email/activate", url.Values{"csrf": {csrf}, "code": {m[1]}}, c)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/account?ok=2fa" {
-		t.Fatalf("activate email 2fa = %d %q", rec.Code, rec.Header().Get("Location"))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Recovery codes") {
+		t.Fatalf("activate email 2fa = %d", rec.Code)
 	}
 
 	rec = login(t, s, "ann@example.com", password, false, "/")
@@ -700,7 +705,7 @@ func TestPasswordResetFlow(t *testing.T) {
 		t.Fatalf("reset page = %d", rec.Code)
 	}
 	// A short password is refused without using the link.
-	if rec := s.postForm(t, "/reset", url.Values{"token": {token}, "password": {"short"}, "password2": {"short"}}); rec.Code != 400 || !strings.Contains(rec.Body.String(), "8 to 128") {
+	if rec := s.postForm(t, "/reset", url.Values{"token": {token}, "password": {"short"}, "password2": {"short"}}); rec.Code != 400 || !strings.Contains(rec.Body.String(), "8 to 71") {
 		t.Errorf("short password = %d", rec.Code)
 	}
 	// Mismatch does not use the link either.
@@ -798,7 +803,7 @@ func TestAccountActions(t *testing.T) {
 
 	// Sign out everywhere ends both sessions.
 	csrf = csrfFrom(t, s.get("/account", c).Body.String())
-	rec = s.postForm(t, "/account/logout-all", url.Values{"csrf": {csrf}}, c)
+	rec = s.postForm(t, "/account/logout-all", url.Values{"csrf": {csrf}, "password": {"new-password-123"}}, c)
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login?ok=logout_all" {
 		t.Errorf("logout all = %d %q", rec.Code, rec.Header().Get("Location"))
 	}

@@ -149,10 +149,14 @@
    padding (fuzzRange 30 + 20 + splitPad 19 + inset 5) so the digits start at the h1 edge. */
 .error-code {
   display: block;
-  margin: 0 0 1rem -74px;
+  margin: 0 0 1rem;
   cursor: pointer;
   font-size: clamp(4rem, 18vw, 11rem);
   font-weight: 900;
+}
+/* The canvas pads its digits on the left; shift only once the script actually draws. */
+.error-code.is-live {
+  margin-left: -74px;
 }
 .error h1 {
   margin: 0 0 0.75rem;

@@ -1,7 +1,10 @@
 {{define "title"}}{{t "twofa_enable_email"}} - {{.Site.Name}}{{end}}
 {{define "main"}}
 <section class="auth">
-  <h1>{{t "twofa_enable_email"}}</h1>
+  <div class="admin-title">
+    <a class="admin-back" href="/account" aria-label="{{t "back"}}" title="{{t "back"}}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <h1>{{t "twofa_enable_email"}}</h1>
+  </div>
   <p>{{t "twofa_email_setup_hint"}}</p>
   {{- with .Acc.Notice}}
   <p class="auth-status" role="status">{{t .}}</p>
@@ -14,6 +17,5 @@
     <label class="field"><span>{{t "code"}}</span><input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="8" autofocus></label>
     <button class="specular-button" type="submit">{{template "speclight"}}{{t "twofa_activate"}}</button>
   </form>
-  <p class="auth-alt"><a href="/account">{{t "back_to_account"}}</a></p>
 </section>
 {{end}}

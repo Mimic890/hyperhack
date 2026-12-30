@@ -178,7 +178,7 @@ func TestResponsiveImages(t *testing.T) {
 		{"large image", "![a](assets/big.png)", []string{
 			`src="/thumb/l/assets/big.png?v=1"`,
 			`srcset="/thumb/s/assets/big.png?v=1 480w, /thumb/m/assets/big.png?v=1 720w, /thumb/h/assets/big.png?v=1 1080w, /thumb/b/assets/big.png?v=1 1200w, /thumb/l/assets/big.png?v=1 1600w"`,
-			`sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1244px) calc(100vw - 64px), 1180px"`,
+			`sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 824px) calc(100vw - 64px), 760px"`,
 		}, []string{`src="/assets/big.png"`}},
 		{"below the smallest copy", "![a](assets/small.png)", []string{`src="/thumb/s/assets/small.png?v=1"`, `srcset="/thumb/s/assets/small.png?v=1 480w"`}, nil},
 		{"unknown size", "![a](assets/none.png)", []string{`src="/assets/none.png"`}, []string{"srcset"}},

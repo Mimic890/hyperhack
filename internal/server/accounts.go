@@ -511,6 +511,8 @@ var accountErrors = map[string]string{
 	"password2":         "acc_err_password_rules",
 	"password_mismatch": "err_password_mismatch",
 	"2fa_expired":       "err_link",
+	"2fa":               "err_2fa",
+	"throttled":         "err_throttled",
 	"webdav":            "acc_err_webdav",
 }
 
@@ -551,6 +553,9 @@ func (p *pages) accountWebDAVNew(w http.ResponseWriter, r *http.Request) {
 		p.adminDenied(w, r)
 		return
 	}
+	if !p.confirmSensitive(w, r, a) {
+		return
+	}
 	pass, err := p.auth.NewWebDAVPassword(r.Context(), a.User.ID)
 	if err != nil {
 		p.log.Error("new webdav password", "err", err)
@@ -572,6 +577,9 @@ func (p *pages) accountWebDAVClear(w http.ResponseWriter, r *http.Request) {
 	}
 	if a.User.Role != store.RoleAdmin {
 		p.adminDenied(w, r)
+		return
+	}
+	if !p.confirmSensitive(w, r, a) {
 		return
 	}
 	if err := p.auth.ClearWebDAVPassword(r.Context(), a.User.ID); err != nil {
@@ -611,6 +619,25 @@ func (p *pages) accountAction(w http.ResponseWriter, r *http.Request) (auth.Auth
 		return auth.Auth{}, false
 	}
 	return a, true
+}
+
+// confirmSensitive checks password + 2FA code for WebDAV, logout-all and delete.
+func (p *pages) confirmSensitive(w http.ResponseWriter, r *http.Request, a auth.Auth) bool {
+	err := p.auth.CheckAccountAction(r.Context(), a.User.ID, r.PostFormValue("password"), r.PostFormValue("code"))
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, auth.ErrInvalidCredentials):
+		http.Redirect(w, r, "/account?err=password", http.StatusSeeOther)
+	case errors.Is(err, auth.ErrMFA):
+		http.Redirect(w, r, "/account?err=2fa", http.StatusSeeOther)
+	case errors.Is(err, auth.ErrThrottled):
+		http.Redirect(w, r, "/account?err=throttled", http.StatusSeeOther)
+	default:
+		p.log.Error("confirm account action", "err", err)
+		http.Redirect(w, r, "/account?err=password", http.StatusSeeOther)
+	}
+	return false
 }
 
 func (p *pages) accountName(w http.ResponseWriter, r *http.Request) {
@@ -666,6 +693,9 @@ func (p *pages) accountLogoutAll(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !p.confirmSensitive(w, r, a) {
+		return
+	}
 	if err := p.auth.LogoutAll(r.Context(), a.User.ID); err != nil {
 		p.log.Error("logout all", "err", err)
 	}
@@ -676,6 +706,9 @@ func (p *pages) accountLogoutAll(w http.ResponseWriter, r *http.Request) {
 func (p *pages) accountDelete(w http.ResponseWriter, r *http.Request) {
 	a, ok := p.accountAction(w, r)
 	if !ok {
+		return
+	}
+	if !p.confirmSensitive(w, r, a) {
 		return
 	}
 	err := p.auth.DeleteAccount(r.Context(), a.User.ID, r.PostFormValue("password"))
@@ -828,7 +861,7 @@ func (p *pages) accountEmail2FAActivate(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	err := p.auth.ActivateEmail2FA(r.Context(), a.User.ID, r.PostFormValue("code"))
+	codes, err := p.auth.ActivateEmail2FA(r.Context(), a.User.ID, r.PostFormValue("code"))
 	switch {
 	case errors.Is(err, auth.ErrMFA):
 		p.email2faPage(w, r, http.StatusUnauthorized, "", "err_code")
@@ -841,7 +874,10 @@ func (p *pages) accountEmail2FAActivate(w http.ResponseWriter, r *http.Request) 
 		http.Redirect(w, r, "/account?err=2fa_expired", http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, "/account?ok=2fa", http.StatusSeeOther)
+	d := p.data(r)
+	d.Acc.Recovery = codes
+	d.JS = append(d.JS, p.scripts["auth.js"].url)
+	p.accountPage(w, http.StatusOK, "recovery", d)
 }
 
 func (p *pages) accountDisable2FA(w http.ResponseWriter, r *http.Request) {
