@@ -42,7 +42,7 @@ func TestSpeculationRules(t *testing.T) {
 		t.Errorf("header = %q", got)
 	}
 	rec := s.get("/speculation-rules.json")
-	if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/json" {
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/speculationrules+json" {
 		t.Fatalf("rules: %d %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
 	var doc struct {

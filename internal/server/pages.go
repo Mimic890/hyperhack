@@ -925,7 +925,7 @@ func localPath(back string) string {
 // speculationRules serves the prefetch rules named by the Speculation-Rules header.
 // Inline <script type="speculationrules"> would violate the CSP.
 func (p *pages) speculationRules(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/speculationrules+json")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	_, _ = w.Write(p.specRules)
 }

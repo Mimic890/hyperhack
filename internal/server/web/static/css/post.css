@@ -220,8 +220,10 @@ html.at-end .wide-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
+  width: 28px;
+  height: 28px;
+  min-width: 24px;
+  min-height: 24px;
   padding: 0;
   border: 0;
   background: none;
@@ -348,11 +350,11 @@ html.at-end .wide-toggle {
 .branched-menu__head:focus-visible,
 .branched-menu__item:focus-visible,
 .branched-menu__chev:focus-visible {
-  outline: 1px solid color-mix(in srgb, var(--bm-ink) 40%, transparent);
+  outline: 2px solid var(--uv);
   outline-offset: 3px;
 }
 .branched-menu__item:focus-visible {
-  outline-offset: -1px;
+  outline-offset: -2px;
 }
 .has-hover .branched-menu__head:hover,
 .has-hover .branched-menu__item:hover {

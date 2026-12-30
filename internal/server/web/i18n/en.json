@@ -271,5 +271,8 @@
   "verify_confirm_title": "Confirm your email",
   "verify_confirm_hint": "Enter the password you chose at registration to confirm this address.",
   "verify_confirm_button": "Confirm email",
-  "err_throttled": "Too many attempts. Try again in 15 minutes."
+  "err_throttled": "Too many attempts. Try again in 15 minutes.",
+  "search_error": "Could not update the results. Try again.",
+  "lang_error": "Could not change the language. Try again.",
+  "vote_unavailable": "Voting is unavailable in this browser."
 }

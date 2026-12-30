@@ -29,6 +29,13 @@
   const authed = votes?.dataset.auth === "1";
   // With accounts the signed-in button needs no solver; with ALTCHA the solver needs crypto.subtle.
   const canVote = authed || (globalThis.hyperhackAltcha && globalThis.crypto?.subtle);
+  if (votes && !canVote) {
+    const message = document.body.dataset.voteUnavailable;
+    if (message) {
+      if (status) status.textContent = message;
+      votes.querySelectorAll("button[data-vote]").forEach((b) => b.setAttribute("title", message));
+    }
+  }
   if (votes && canVote) {
     const buttons = votes.querySelectorAll("button[data-vote]");
     const busy = (on) => {
@@ -427,8 +434,8 @@
     canvas.setAttribute("aria-hidden", "true");
     return canvas;
   };
+  const uiLang = document.querySelector(".topbar")?.lang;
   if (clip) {
-    const uiLang = document.querySelector(".topbar")?.lang;
     article.querySelectorAll(".code-head").forEach((head) => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -475,6 +482,7 @@
   toTop.className = "to-top specular-button";
   toTop.setAttribute("aria-label", article.dataset.toTop);
   toTop.title = article.dataset.toTop;
+  toTop.lang = uiLang;
   toTop.append(specLight());
   article.after(toTop);
   const onScroll = () => {
@@ -500,6 +508,7 @@
   const wideToggle = document.createElement("button");
   wideToggle.type = "button";
   wideToggle.className = "wide-toggle specular-button";
+  wideToggle.lang = uiLang;
   wideToggle.append(specLight());
   const setWide = (on) => {
     article.classList.toggle("wide", on);

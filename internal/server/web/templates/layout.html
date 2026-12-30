@@ -48,8 +48,9 @@
 <script src="{{.}}" defer></script>
 {{- end}}
 </head>
-<body>
+<body data-search-error="{{t "search_error"}}" data-lang-error="{{t "lang_error"}}" data-vote-unavailable="{{t "vote_unavailable"}}">
 <a class="skip" href="#main" lang="{{.Lang}}">{{t "skip"}}</a>
+<p class="sr" id="site-status" role="status" aria-live="polite"></p>
 <header class="topbar" lang="{{.Lang}}">
   <a class="brand" href="/" aria-label="{{.Site.Name}} - {{t "home"}}">
     {{- with .Site.Logo}}{{if not .Light}}<svg class="logo" viewBox="0 0 40 29" width="47" height="34" aria-hidden="true"><rect width="40" height="29" rx="8" fill="currentColor"/><path d="M14 8v13M26 8v13M14 14.5h12" stroke-width="3" stroke-linecap="round"/></svg>

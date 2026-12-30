@@ -3,16 +3,19 @@
 (() => {
   // "live" requests update the results while typing and are not stored as queries.
   // After a pause the query is sent once more as "final", so only settled queries count.
-  const liveSearch = (getURL, show) => {
+  const liveSearch = (getURL, show, fail) => {
     let timer, settle, ctrl;
     const run = (mode) => {
       const url = getURL();
       if (ctrl) ctrl.abort();
       ctrl = new AbortController();
-      fetch(url, { signal: ctrl.signal, headers: { "X-Search": mode } })
+      const signal = ctrl.signal;
+      fetch(url, { signal, headers: { "X-Search": mode } })
         .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
         .then((html) => show(new DOMParser().parseFromString(html, "text/html"), url))
-        .catch(() => {}); // aborted or failed: keep the current results
+        .catch(() => {
+          if (!signal.aborted) fail?.();
+        }); // aborted: keep current results; failed: say so
     };
     const stop = () => {
       clearTimeout(timer);
@@ -41,6 +44,9 @@
         status.textContent = doc.getElementById("status").textContent;
         document.title = doc.title;
         history.replaceState(null, "", url);
+      },
+      () => {
+        status.textContent = document.body.dataset.searchError || "";
       },
     );
     form.addEventListener("input", live.typed);
@@ -108,6 +114,9 @@
       const empty = doc.querySelector("#results .empty");
       if (empty) list.append(document.importNode(empty, true));
       paletteStatus.textContent = doc.getElementById("status")?.textContent || "";
+    },
+    () => {
+      paletteStatus.textContent = document.body.dataset.searchError || "";
     },
   );
 
