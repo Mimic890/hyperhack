@@ -79,20 +79,68 @@
   });
 
   // "Saved" notices from account, editor and login forms show as a short green toast.
-  const noticeEls = [...document.querySelectorAll(".toast-src")];
-  const notices = noticeEls.map((el) => el.textContent.trim()).filter(Boolean);
-  if (notices.length) {
-    noticeEls.forEach((el) => (el.hidden = true));
+  const showToast = (text) => {
+    if (!text) return;
+    document.querySelectorAll(".toast").forEach((t) => t.remove());
     const toast = document.createElement("div");
     toast.className = "toast";
     toast.setAttribute("role", "status");
-    toast.textContent = notices.join(" ");
+    toast.textContent = text;
     document.body.append(toast);
     requestAnimationFrame(() => toast.classList.add("on"));
     setTimeout(() => {
       toast.classList.remove("on");
       setTimeout(() => toast.remove(), 400);
     }, 4000);
+  };
+  const noticeEls = [...document.querySelectorAll(".toast-src")];
+  const notices = noticeEls.map((el) => el.textContent.trim()).filter(Boolean);
+  if (notices.length) {
+    noticeEls.forEach((el) => (el.hidden = true));
+    showToast(notices.join(" "));
+  }
+
+  // Account forms save in place: the server still renders the whole page, and the
+  // fresh account section replaces the old one, so saving never reloads.
+  if (globalThis.fetch && globalThis.DOMParser) {
+    document.addEventListener("submit", async (e) => {
+      const form = e.target;
+      if (!(form instanceof HTMLFormElement)) return;
+      const account = form.closest("section.account");
+      if (!account || account.hasAttribute("aria-busy")) return;
+      const action = new URL(form.action, location.href).pathname;
+      if (action === "/account/logout-all" || action === "/account/delete") return;
+      e.preventDefault();
+      account.setAttribute("aria-busy", "true");
+      const button = form.querySelector("button[type=submit], button:not([type])");
+      if (button) button.disabled = true;
+      try {
+        const res = await fetch(form.action, {
+          method: "POST",
+          body: new URLSearchParams(new FormData(form)),
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        });
+        if (!(res.headers.get("content-type") || "").startsWith("text/html")) throw new Error("html");
+        const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+        const next = doc.querySelector("section.account");
+        if (!next) {
+          location.assign(res.url || "/account");
+          return;
+        }
+        const notice = next.querySelector(".toast-src")?.textContent.trim() || "";
+        next.querySelectorAll(".toast-src").forEach((el) => el.remove());
+        const name = next.querySelector(".account-id")?.firstChild?.textContent.trim();
+        account.replaceWith(document.importNode(next, true));
+        if (name) document.querySelectorAll(".account-name").forEach((el) => (el.textContent = name));
+        history.replaceState(null, "", "/account");
+        if (notice) showToast(notice);
+      } catch {
+        account.removeAttribute("aria-busy");
+        if (button) button.disabled = false;
+        form.submit();
+      }
+    });
   }
 
   // Recovery codes download as a plain text file.
