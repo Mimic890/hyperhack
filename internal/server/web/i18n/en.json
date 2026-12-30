@@ -102,7 +102,7 @@
   "back_to_account": "Back to account",
   "continue": "Continue",
   "code": "Code",
-  "two_factor": "Two-factor sign-in",
+  "two_factor": "Two-factor authentication",
   "twofa_totp_hint": "Enter the 6-digit code from your authenticator app. A recovery code works too.",
   "twofa_email_hint": "We sent a 6-digit code to your email. Enter it below.",
   "resend_code": "Send the code again",
@@ -119,7 +119,7 @@
   "twofa_enable_email": "Code by email",
   "twofa_on_totp": "Second factor: code from an app.",
   "twofa_on_email": "Second factor: code by email.",
-  "twofa_disable": "Turn off the second factor",
+  "twofa_disable": "Disable 2FA",
   "recovery_left": "Recovery codes left: {n}",
   "recovery_codes_title": "Recovery codes",
   "recovery_codes_hint": "Save these codes. Each works once, in case you lose your authenticator app. They are shown only now.",
@@ -274,5 +274,8 @@
   "err_throttled": "Too many attempts. Try again in 15 minutes.",
   "search_error": "Could not update the results. Try again.",
   "lang_error": "Could not change the language. Try again.",
-  "vote_unavailable": "Voting is unavailable in this browser."
+  "vote_unavailable": "Voting is unavailable in this browser.",
+  "twofa_enabled": "On",
+  "twofa_method_totp": "code from an app",
+  "twofa_method_email": "code by email"
 }

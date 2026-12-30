@@ -547,7 +547,7 @@ func TestTOTPFlow(t *testing.T) {
 	if len(codes) != 8 {
 		t.Fatalf("recovery codes = %d, want 8", len(codes))
 	}
-	if got := s.get("/account", c).Body.String(); !strings.Contains(got, "Second factor: code from an app.") || !strings.Contains(got, "Recovery codes left: 8") {
+	if got := s.get("/account", c).Body.String(); !strings.Contains(got, "Two-factor authentication") || !strings.Contains(got, "On</strong> — code from an app") || !strings.Contains(got, "twofa-check") || !strings.Contains(got, "Disable 2FA") || !strings.Contains(got, "Recovery codes left: 8") {
 		t.Errorf("account page after totp: %s", got)
 	}
 
