@@ -4,6 +4,20 @@
   const article = document.querySelector("article.post[data-slug]");
   if (!article) return;
   const slug = article.dataset.slug;
+
+  // Post time: the server prints the author's time; show it in the reader's zone.
+  for (const el of document.querySelectorAll("time[datetime*='T']")) {
+    const d = new Date(el.getAttribute("datetime"));
+    if (Number.isNaN(d.getTime())) continue;
+    const lang = document.documentElement.lang || "en";
+    const datePart = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", year: "numeric" })
+      .format(d)
+      .replace(/\s*г\.$/, "");
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    el.title = el.textContent;
+    el.textContent = `${datePart}, ${hh}:${mm}`;
+  }
   const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
   const post = (url, body, keepalive) =>
     fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive });
