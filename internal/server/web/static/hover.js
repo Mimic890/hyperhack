@@ -39,8 +39,8 @@
       return;
     }
     const hit = e.target instanceof Element ? e.target.closest(SEL) : null;
-    // The theme select keeps its own press and hover; it does not lean.
-    const el = hit && !hit.closest(".glide-select") ? hit : null;
+    // Menus keep only their gliding highlight; the labels stay still, so no lean.
+    const el = hit && !hit.closest(".glide-select, .lang-menu, .user-menu-pop") ? hit : null;
     if (el !== active) {
       if (active) rest(active);
       active = el;
