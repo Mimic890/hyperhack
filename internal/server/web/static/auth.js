@@ -52,6 +52,31 @@
     });
   }
 
+  // Icon-only copy (WebDAV password): copy turns into a green check, no press/hover motion.
+  const copyTimers = new WeakMap();
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest?.(".webdav-copy");
+    if (!btn) return;
+    const src = document.getElementById(btn.dataset.copyFrom);
+    if (!src) return;
+    try {
+      await navigator.clipboard.writeText(src.querySelector("code")?.innerText.trim() || src.innerText.trim());
+    } catch {
+      return;
+    }
+    const label = btn.dataset.copyLabel || "";
+    const copied = btn.dataset.copied || label;
+    btn.classList.add("done");
+    btn.setAttribute("aria-label", copied);
+    btn.title = copied;
+    clearTimeout(copyTimers.get(btn));
+    copyTimers.set(btn, setTimeout(() => {
+      btn.classList.remove("done");
+      btn.setAttribute("aria-label", label);
+      btn.title = label;
+    }, 1500));
+  });
+
   // [data-copy-target] copies the text of the element with that id.
   document.querySelectorAll("[data-copy-target]").forEach((btn) => {
     const src = document.getElementById(btn.dataset.copyTarget);

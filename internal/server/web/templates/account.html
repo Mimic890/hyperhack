@@ -81,7 +81,9 @@
       <p class="auth-hint">{{t "acc_webdav_hint"}}</p>
       {{- with .Acc.WebDAVShown}}
       <p class="auth-status" role="status">{{t "acc_webdav_shown"}}</p>
-      <p><code class="webdav-pass">{{.}}</code></p>
+      <p class="webdav-pass-row" id="webdav-pass"><code class="webdav-pass">{{.}}</code>
+        <button class="webdav-copy" type="button" data-copy-from="webdav-pass" data-copy-label="{{t "copy"}}" data-copied="{{t "copied"}}" aria-label="{{t "copy"}}" title="{{t "copy"}}"><span class="webdav-copy-ico copy" aria-hidden="true"></span><span class="webdav-copy-ico check" aria-hidden="true"></span></button>
+      </p>
       {{- end}}
       {{- if .Acc.WebDAVSet}}
       <p class="auth-hint">{{t "acc_webdav_set" "date" .Acc.WebDAVCreated}}</p>

@@ -239,4 +239,6 @@
   to { opacity: 1; transform: none; }
 }
 /* End page motion. */
-
+.webdav-copy-ico {
+  transition: opacity 160ms ease;
+}
