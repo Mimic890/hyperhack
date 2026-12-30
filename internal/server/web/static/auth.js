@@ -131,7 +131,10 @@
         const notice = next.querySelector(".toast-src")?.textContent.trim() || "";
         next.querySelectorAll(".toast-src").forEach((el) => el.remove());
         const name = next.querySelector(".account-id")?.firstChild?.textContent.trim();
-        account.replaceWith(document.importNode(next, true));
+        const nextEl = document.importNode(next, true);
+        // The page-load reveal hides any main child without .in; the fresh section skips it.
+        nextEl.classList.add("in", "settled");
+        account.replaceWith(nextEl);
         if (name) document.querySelectorAll(".account-name").forEach((el) => (el.textContent = name));
         history.replaceState(null, "", "/account");
         if (notice) showToast(notice);
