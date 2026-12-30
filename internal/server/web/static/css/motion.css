@@ -45,6 +45,14 @@
 .glide-select .glide-select__trigger {
   transition: background-color 400ms ease, transform 160ms var(--gs-ease-out);
 }
+/* Menu triggers fade their lit state over a longer 400ms when a menu opens or closes. */
+.tools button.lang-toggle,
+.tools .toc-toggle,
+.tools .account-link,
+.tools .search-field {
+  transition: transform 480ms cubic-bezier(0.22, 0.61, 0.36, 1), color 400ms ease,
+    background-color 400ms ease, border-color 400ms ease, box-shadow 400ms ease;
+}
 .glide-select .glide-select__option {
   transition: background-color 150ms ease;
 }
