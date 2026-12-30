@@ -9,6 +9,7 @@ import (
 	"html/template"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/altcha-org/altcha-lib-go/v2"
 
@@ -29,6 +30,8 @@ type accountData struct {
 	Recovery                                                       []string
 	RecoveryLeft                                                   int
 	Admin, Remember                                                bool
+	WebDAVSet, WebDAVEnv                                           bool
+	WebDAVCreated, WebDAVShown                                     string
 }
 
 // accountRoutes registers the sign-in, account and admin routes; accounts must be on.
@@ -56,6 +59,8 @@ func (p *pages) accountRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /account/2fa/email", p.accountEmail2FA)
 	mux.HandleFunc("POST /account/2fa/email/activate", p.accountEmail2FAActivate)
 	mux.HandleFunc("POST /account/2fa/disable", p.accountDisable2FA)
+	mux.HandleFunc("POST /account/webdav/new", p.accountWebDAVNew)
+	mux.HandleFunc("POST /account/webdav/clear", p.accountWebDAVClear)
 	p.editorRoutes(mux)
 }
 
@@ -172,8 +177,9 @@ func (p *pages) loginForm(w http.ResponseWriter, r *http.Request) {
 }
 
 var loginNotices = map[string]string{
-	"reset":      "login_ok_reset",
-	"logout_all": "login_ok_logout_all",
+	"reset":        "login_ok_reset",
+	"logout_all":   "login_ok_logout_all",
+	"webdav_clear": "acc_ok_webdav_clear",
 }
 
 func (p *pages) login(w http.ResponseWriter, r *http.Request) {
@@ -449,12 +455,13 @@ func (p *pages) reset(w http.ResponseWriter, r *http.Request) {
 // --- account pages ---
 
 var accountNotices = map[string]string{
-	"verified":   "acc_ok_verified",
-	"name":       "acc_ok_name",
-	"password":   "acc_ok_password",
-	"2fa":        "acc_ok_2fa",
-	"2fa_off":    "acc_ok_2fa_off",
-	"logout_all": "login_ok_logout_all",
+	"verified":     "acc_ok_verified",
+	"name":         "acc_ok_name",
+	"password":     "acc_ok_password",
+	"2fa":          "acc_ok_2fa",
+	"2fa_off":      "acc_ok_2fa_off",
+	"logout_all":   "login_ok_logout_all",
+	"webdav_clear": "acc_ok_webdav_clear",
 }
 
 var accountErrors = map[string]string{
@@ -463,6 +470,7 @@ var accountErrors = map[string]string{
 	"password2":         "acc_err_password_rules",
 	"password_mismatch": "err_password_mismatch",
 	"2fa_expired":       "err_link",
+	"webdav":            "acc_err_webdav",
 }
 
 func mapLookup(m map[string]string, k string) string {
@@ -483,7 +491,55 @@ func (p *pages) accountData(r *http.Request, a auth.Auth) pageData {
 		d.Acc.TwoFA = tf.Method
 		d.Acc.RecoveryLeft = len(tf.Recovery)
 	}
+	if d.Acc.Admin && p.auth != nil {
+		d.Acc.WebDAVEnv = p.cfg.WebDAVPassword != ""
+		if created, ok, err := p.auth.WebDAVPasswordSet(r.Context(), a.User.ID); err == nil && ok {
+			d.Acc.WebDAVSet = true
+			d.Acc.WebDAVCreated = created.Format("2006-01-02 15:04")
+		}
+	}
 	return d
+}
+
+// accountWebDAVNew makes a fresh WebDAV password for the admin and shows it once.
+func (p *pages) accountWebDAVNew(w http.ResponseWriter, r *http.Request) {
+	a, ok := p.accountAction(w, r)
+	if !ok {
+		return
+	}
+	if a.User.Role != store.RoleAdmin {
+		p.adminDenied(w, r)
+		return
+	}
+	pass, err := p.auth.NewWebDAVPassword(r.Context(), a.User.ID)
+	if err != nil {
+		p.log.Error("new webdav password", "err", err)
+		http.Redirect(w, r, "/account?err=webdav", http.StatusSeeOther)
+		return
+	}
+	d := p.accountData(r, a)
+	d.Acc.WebDAVShown = pass
+	d.Acc.WebDAVSet = true
+	d.Acc.WebDAVCreated = time.Now().Format("2006-01-02 15:04")
+	p.accountPage(w, http.StatusOK, "account", d)
+}
+
+// accountWebDAVClear removes the admin's WebDAV password.
+func (p *pages) accountWebDAVClear(w http.ResponseWriter, r *http.Request) {
+	a, ok := p.accountAction(w, r)
+	if !ok {
+		return
+	}
+	if a.User.Role != store.RoleAdmin {
+		p.adminDenied(w, r)
+		return
+	}
+	if err := p.auth.ClearWebDAVPassword(r.Context(), a.User.ID); err != nil {
+		p.log.Error("clear webdav password", "err", err)
+		http.Redirect(w, r, "/account?err=webdav", http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/account?ok=webdav_clear", http.StatusSeeOther)
 }
 
 func (p *pages) account(w http.ResponseWriter, r *http.Request) {

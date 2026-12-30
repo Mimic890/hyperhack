@@ -78,6 +78,7 @@ func New(log *slog.Logger, cfg *config.Config, d Deps) http.Handler {
 		postOnly = append(postOnly, "/login/2fa/resend", "/logout", "/account/name", "/account/password",
 			"/account/logout-all", "/account/delete", "/account/2fa/totp/activate",
 			"/account/2fa/email/activate", "/account/2fa/disable",
+			"/account/webdav/new", "/account/webdav/clear",
 			"/admin/save", "/admin/preview", "/admin/delete", "/admin/upload", "/admin/home/save")
 	}
 	for _, path := range postOnly {
@@ -96,7 +97,7 @@ func New(log *slog.Logger, cfg *config.Config, d Deps) http.Handler {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	var root http.Handler = mux
-	if cfg.WebDAVPassword != "" {
+	if cfg.WebDAVPassword != "" || p.auth != nil {
 		// A separate mux holds "/dav/": the method-less subtree pattern conflicts with the
 		// "GET /" catch-all on the main mux.
 		dav := http.NewServeMux()

@@ -253,5 +253,15 @@
   "stats_gone": "deleted",
   "stats_window_pick": "Window",
   "stats_error_title": "Analytics unavailable",
-  "stats_error_text": "Could not read the analytics tables. Try again later."
+  "stats_error_text": "Could not read the analytics tables. Try again later.",
+  "acc_webdav_title": "WebDAV",
+  "acc_webdav_hint": "Password for syncing the vault from Obsidian over WebDAV (/dav/): any login name, this password.",
+  "acc_webdav_shown": "New WebDAV password (shown once):",
+  "acc_webdav_set": "WebDAV password set: {date}.",
+  "acc_webdav_gen": "Create WebDAV password",
+  "acc_webdav_regen": "New WebDAV password",
+  "acc_webdav_clear": "Remove WebDAV password",
+  "acc_webdav_env": "The shared WEBDAV_PASSWORD from the environment also works.",
+  "acc_ok_webdav_clear": "WebDAV password removed",
+  "acc_err_webdav": "Could not change the WebDAV password"
 }

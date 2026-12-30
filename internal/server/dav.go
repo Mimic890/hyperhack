@@ -25,9 +25,18 @@ func (p *pages) dav() http.Handler {
 		if p.limit(p.lim.dav, "dav")(w, r) {
 			return
 		}
+		// Off until a password exists: the shared env one or an admin's personal one.
+		if len(want) == 0 && (p.auth == nil || !p.auth.WebDAVConfigured(r.Context())) {
+			http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
+			return
+		}
 		_, pass, ok := r.BasicAuth()
 		// ConstantTimeCompare is constant-time on equal lengths only; the password length is not a secret.
-		if !ok || subtle.ConstantTimeCompare([]byte(pass), want) != 1 {
+		allowed := ok && len(want) > 0 && subtle.ConstantTimeCompare([]byte(pass), want) == 1
+		if !allowed && ok && p.auth != nil {
+			allowed = p.auth.CheckWebDAVPassword(r.Context(), pass)
+		}
+		if !allowed {
 			w.Header().Set("WWW-Authenticate", `Basic realm="vault", charset="UTF-8"`)
 			http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
 			return

@@ -38,6 +38,7 @@ const (
 	purposeVerify   = "verify"
 	purposeReset    = "reset"
 	purposeEmailOTP = "email-code"
+	purposeWebDAV   = "webdav"
 )
 
 var (
@@ -821,4 +822,54 @@ func normalizeEmail(s string) string { return strings.ToLower(strings.TrimSpace(
 
 func mirrorUser(u pocketbase.User) store.User {
 	return store.User{ID: u.ID, Email: u.Email, Name: u.Name, Role: u.Role, Created: u.Created}
+}
+
+// NewWebDAVPassword makes a random WebDAV password for the admin, stores only its
+// hash and returns the plaintext once.
+func (s *Service) NewWebDAVPassword(ctx context.Context, userID string) (string, error) {
+	pass := RandomToken()
+	if err := s.st.SetWebDAVPassword(ctx, userID, TokenHash(s.opts.Secret, purposeWebDAV, pass), s.now()); err != nil {
+		return "", err
+	}
+	return pass, nil
+}
+
+// ClearWebDAVPassword removes the user's WebDAV password.
+func (s *Service) ClearWebDAVPassword(ctx context.Context, userID string) error {
+	return s.st.ClearWebDAVPassword(ctx, userID)
+}
+
+// WebDAVPasswordSet reports whether the user has a WebDAV password and when it was made.
+func (s *Service) WebDAVPasswordSet(ctx context.Context, userID string) (created time.Time, ok bool, err error) {
+	_, created, ok, err = s.st.WebDAVPassword(ctx, userID)
+	return created, ok, err
+}
+
+// WebDAVConfigured reports whether any admin has a stored WebDAV password.
+func (s *Service) WebDAVConfigured(ctx context.Context) bool {
+	hashes, err := s.st.AdminWebDAVHashes(ctx)
+	if err != nil {
+		s.log.Error("read webdav passwords", "err", err)
+		return false
+	}
+	return len(hashes) > 0
+}
+
+// CheckWebDAVPassword reports whether pass matches the stored WebDAV password of an admin.
+func (s *Service) CheckWebDAVPassword(ctx context.Context, pass string) bool {
+	if pass == "" {
+		return false
+	}
+	hashes, err := s.st.AdminWebDAVHashes(ctx)
+	if err != nil {
+		s.log.Error("read webdav passwords", "err", err)
+		return false
+	}
+	want := TokenHash(s.opts.Secret, purposeWebDAV, pass)
+	for _, h := range hashes {
+		if subtle.ConstantTimeCompare([]byte(h), []byte(want)) == 1 {
+			return true
+		}
+	}
+	return false
 }

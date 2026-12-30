@@ -254,5 +254,15 @@
   "stats_gone": "удалён",
   "stats_window_pick": "Период",
   "stats_error_title": "Аналитика недоступна",
-  "stats_error_text": "Не получилось прочитать таблицы аналитики. Попробуйте позже."
+  "stats_error_text": "Не получилось прочитать таблицы аналитики. Попробуйте позже.",
+  "acc_webdav_title": "WebDAV",
+  "acc_webdav_hint": "Пароль для синхронизации vault из Obsidian через WebDAV (/dav/): имя пользователя любое, пароль этот.",
+  "acc_webdav_shown": "Новый пароль WebDAV (показывается один раз):",
+  "acc_webdav_set": "Пароль WebDAV задан: {date}.",
+  "acc_webdav_gen": "Создать пароль WebDAV",
+  "acc_webdav_regen": "Новый пароль WebDAV",
+  "acc_webdav_clear": "Убрать пароль WebDAV",
+  "acc_webdav_env": "Общий WEBDAV_PASSWORD из окружения тоже работает.",
+  "acc_ok_webdav_clear": "Пароль WebDAV убран",
+  "acc_err_webdav": "Не получилось изменить пароль WebDAV"
 }
