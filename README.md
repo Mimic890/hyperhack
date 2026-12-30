@@ -208,14 +208,14 @@ All settings come from environment variables in `.env`. [.env.example](.env.exam
 | `RATE_LIMIT_SEARCH` | `30/1m` | Per client, `/search`. |
 | `RATE_LIMIT_REINDEX` | `5/1m` | Per client, `/reindex`. |
 | `RATE_LIMIT_DAV` | `600/1m` | Per client, `/dav/*`. |
-| `METRICS_ALLOW` | loopback and private ranges | Comma-separated CIDRs allowed to read `/metrics`. |
-| `REINDEX_ALLOW` | loopback and private ranges | Comma-separated CIDRs allowed to call `/reindex`. |
-| `TRUSTED_PROXIES` | empty | IPs or CIDRs allowed to set `X-Forwarded-For`. See [Caddy](#caddy). |
+| `METRICS_ALLOW` | empty (nobody) | Comma-separated CIDRs allowed to read `/metrics`, e.g. `127.0.0.1/32` or the Prometheus container. |
+| `REINDEX_ALLOW` | empty (nobody) | Comma-separated CIDRs allowed to call `/reindex`. |
+| `TRUSTED_PROXIES` | `127.0.0.0/8,::1/128` | IPs or CIDRs allowed to set `X-Forwarded-For`; loopback covers Caddy on the same host. See [Caddy](#caddy). |
 | `MAX_POST_BYTES` | `1048576` (1 MiB) | Vault content limit: larger `.md` files are skipped. |
 | `MAX_ASSET_BYTES` | `52428800` (50 MiB) | Vault content limit: larger assets are skipped. |
 | `MAX_OBJECTS` | `10000` | Vault content limit: maximum files read per scan. |
 
-Rates are `count/period`, for example `10/1m`. The private ranges are `127.0.0.0/8`, `::1/128`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and `fc00::/7`.
+Rates are `count/period`, for example `10/1m`. Both allow lists are closed by default; add the scraping and reindexing addresses explicitly (the private ranges are `127.0.0.0/8`, `::1/128`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and `fc00::/7`).
 
 ## Writing posts
 
@@ -415,6 +415,7 @@ This is [Caddyfile.example](Caddyfile.example). Replace `example.com`:
 
 ```caddyfile
 {
+	admin off
 	order crowdsec first
 	order rate_limit after crowdsec
 	crowdsec {
@@ -471,7 +472,7 @@ example.com {
 
 ### TRUSTED_PROXIES
 
-Behind Caddy the service sees Caddy's address, not the reader's. Without `TRUSTED_PROXIES`, every reader shares one rate limit and one visitor hash. With it, the service reads the client IP from `X-Forwarded-For`. If the variable is empty and a request carries `X-Forwarded-For`, the service logs one WARN at startup of that request, so the mistake is visible in the logs.
+Behind Caddy the service sees Caddy's address, not the reader's. `TRUSTED_PROXIES` defaults to loopback (`127.0.0.0/8`, `::1/128`), so a Caddy on the same host works out of the box; with it, the service reads the client IP from `X-Forwarded-For`. If Caddy runs in Docker, set this to the Compose gateway or Caddy's network subnet — otherwise every reader shares one rate limit and one visitor hash and the service logs one WARN when it sees `X-Forwarded-For` from an untrusted peer.
 
 With Caddy on the host and the port published on `127.0.0.1:8080`, requests reach the container from the Docker network gateway. Find it with:
 

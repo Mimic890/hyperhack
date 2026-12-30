@@ -22,15 +22,20 @@ const (
 	davMaxBytes = 1024
 )
 
-// setDavPassword gives a fresh admin the known davPassword and returns the vault folder.
-func setDavPassword(t *testing.T, s *testSite) string {
+// setDavPassword gives a fresh PocketBase admin the known davPassword and returns the vault folder.
+func setDavPassword(t *testing.T, s *testSite, pb *fakePB) string {
 	t.Helper()
 	ctx := context.Background()
-	if err := s.d.Store.UpsertUser(ctx, store.User{ID: "adm", Email: "adm@example.com", Name: "Adm", Role: store.RoleAdmin, Created: time.Now()}); err != nil {
+	pu, err := pb.CreateUser(ctx, "adm@example.com", "very-secret-password-1", "Adm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pb.setRole(pu.ID, store.RoleAdmin)
+	if err := s.d.Store.UpsertUser(ctx, store.User{ID: pu.ID, Email: pu.Email, Name: pu.Name, Role: store.RoleAdmin, Created: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	hash := auth.TokenHash([]byte(s.cfg.AuthSecret), "webdav", davPassword)
-	if err := s.d.Store.SetWebDAVPassword(ctx, "adm", hash, time.Now()); err != nil {
+	if err := s.d.Store.SetWebDAVPassword(ctx, pu.ID, hash, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	return s.cfg.VaultDir
@@ -39,9 +44,9 @@ func setDavPassword(t *testing.T, s *testSite) string {
 // newDavSite is an accounts-on site with the admin's personal WebDAV password set.
 func newDavSite(t *testing.T) (*testSite, string) {
 	t.Helper()
-	s, _, _ := accountsSite(t)
+	s, pb, _ := accountsSite(t)
 	s.cfg.MaxAssetBytes = davMaxBytes
-	return s, setDavPassword(t, s)
+	return s, setDavPassword(t, s, pb)
 }
 
 func (s *testSite) dav(method, path, user, pass string, body []byte, hdr map[string]string) *httptest.ResponseRecorder {
@@ -188,8 +193,8 @@ func TestDavMaxAssetBytes(t *testing.T) {
 }
 
 func TestDavRateLimit(t *testing.T) {
-	s, _, _ := accountsSite(t, func(c *config.Config) { c.RateDav = config.Rate{N: 1, Per: time.Minute} })
-	setDavPassword(t, s)
+	s, pb, _ := accountsSite(t, func(c *config.Config) { c.RateDav = config.Rate{N: 1, Per: time.Minute} })
+	setDavPassword(t, s, pb)
 	if rec := s.dav("GET", "/dav/", "", "", nil, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("first request = %d, want 401", rec.Code)
 	}

@@ -9,6 +9,7 @@
 # CROWDSEC_API_URL and CROWDSEC_API_KEY come from Caddy's environment.
 # The CrowdSec LAPI also defaults to port 8080: move one of them if both run on the host.
 {
+	admin off
 	order crowdsec first
 	order rate_limit after crowdsec
 	crowdsec {

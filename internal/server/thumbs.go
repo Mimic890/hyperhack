@@ -40,7 +40,7 @@ func ThumbURL(vault string, key, size string) string {
 }
 
 // maxThumbPixels refuses covers too large to decode inside the container memory limit.
-const maxThumbPixels = 40 << 20
+const maxThumbPixels = 16 << 20
 
 // thumbs renders small WebP copies of image assets into DATA_DIR/thumbs and serves them.
 // Files are named after the source key and its size+mtime, so a changed asset gets a new

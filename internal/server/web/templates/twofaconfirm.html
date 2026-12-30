@@ -1,0 +1,16 @@
+{{define "title"}}{{if eq .Acc.Confirm "totp"}}{{t "twofa_enable_totp"}}{{else}}{{t "twofa_enable_email"}}{{end}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="auth">
+  <h1>{{if eq .Acc.Confirm "totp"}}{{t "twofa_enable_totp"}}{{else}}{{t "twofa_enable_email"}}{{end}}</h1>
+  <p>{{t "twofa_confirm_hint"}}</p>
+  {{- with .Acc.Error}}
+  <p class="auth-error" role="alert">{{t .}}</p>
+  {{- end}}
+  <form class="auth-form" method="post" action="{{if eq .Acc.Confirm "totp"}}/account/2fa/totp{{else}}/account/2fa/email{{end}}">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field"><span>{{t "password"}}</span><input type="password" name="password" required maxlength="128" autocomplete="current-password" autofocus></label>
+    <button class="specular-button" type="submit">{{template "speclight"}}{{t "continue"}}</button>
+  </form>
+  <p class="auth-alt"><a href="/account">{{t "back_to_account"}}</a></p>
+</section>
+{{end}}

@@ -265,5 +265,7 @@
   "acc_err_webdav": "Could not change the WebDAV password",
   "err_mail_send": "Could not send the email to this address. Check the address or try another one.",
   "account_settings": "Settings",
-  "back": "Back"
+  "back": "Back",
+  "twofa_confirm_hint": "Confirm your account password to continue.",
+  "login_ok_verified": "Email confirmed. Sign in."
 }

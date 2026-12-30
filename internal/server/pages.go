@@ -205,7 +205,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 		p.tmpl[l] = map[string]*template.Template{}
 		names := []string{"home", "post", "error", "search", "tag"}
 		if p.auth != nil {
-			names = append(names, "login", "twofa", "register", "forgot", "reset", "account", "admin", "totp", "email2fa", "recovery", "message",
+			names = append(names, "login", "twofa", "register", "forgot", "reset", "account", "admin", "totp", "email2fa", "twofaconfirm", "recovery", "message",
 				"editor", "preview", "homeedit", "uploaded", "stats")
 		}
 		for _, name := range names {

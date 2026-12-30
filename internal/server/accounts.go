@@ -25,13 +25,13 @@ const (
 
 // accountData is what the sign-in and account templates need.
 type accountData struct {
-	Email, Name, Next, Error, Notice, Token, Method, Secret, TwoFA string
-	QR                                                             template.URL
-	Recovery                                                       []string
-	RecoveryLeft                                                   int
-	Admin, Remember                                                bool
-	WebDAVSet                                                      bool
-	WebDAVCreated, WebDAVShown                                     string
+	Email, Name, Next, Error, Notice, Token, Method, Secret, TwoFA, Confirm string
+	QR                                                                      template.URL
+	Recovery                                                                []string
+	RecoveryLeft                                                            int
+	Admin, Remember                                                         bool
+	WebDAVSet                                                               bool
+	WebDAVCreated, WebDAVShown                                              string
 }
 
 // accountRoutes registers the sign-in, account and admin routes; accounts must be on.
@@ -55,8 +55,10 @@ func (p *pages) accountRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /account/logout-all", p.accountLogoutAll)
 	mux.HandleFunc("POST /account/delete", p.accountDelete)
 	mux.HandleFunc("GET /account/2fa/totp", p.accountTOTP)
+	mux.HandleFunc("POST /account/2fa/totp", p.accountTOTPStart)
 	mux.HandleFunc("POST /account/2fa/totp/activate", p.accountTOTPActivate)
 	mux.HandleFunc("GET /account/2fa/email", p.accountEmail2FA)
+	mux.HandleFunc("POST /account/2fa/email", p.accountEmail2FAStart)
 	mux.HandleFunc("POST /account/2fa/email/activate", p.accountEmail2FAActivate)
 	mux.HandleFunc("POST /account/2fa/disable", p.accountDisable2FA)
 	mux.HandleFunc("POST /account/webdav/new", p.accountWebDAVNew)
@@ -177,6 +179,7 @@ func (p *pages) loginForm(w http.ResponseWriter, r *http.Request) {
 }
 
 var loginNotices = map[string]string{
+	"verified":     "login_ok_verified",
 	"reset":        "login_ok_reset",
 	"logout_all":   "login_ok_logout_all",
 	"webdav_clear": "acc_ok_webdav_clear",
@@ -364,12 +367,8 @@ func (p *pages) verify(w http.ResponseWriter, r *http.Request) {
 		p.accountPage(w, http.StatusBadRequest, "message", d)
 		return
 	}
-	if in, err := p.auth.SignIn(r.Context(), u.ID, false); err == nil {
-		p.setCookie(w, cookieSession, in.Token, in.MaxAge)
-	} else {
-		p.log.Error("verify sign-in", "err", err)
-	}
-	http.Redirect(w, r, "/account?ok=verified", http.StatusSeeOther)
+	_ = u
+	http.Redirect(w, r, "/login?ok=verified", http.StatusSeeOther)
 }
 
 func (p *pages) forgotForm(w http.ResponseWriter, r *http.Request) {
@@ -676,10 +675,34 @@ func (p *pages) totpPage(w http.ResponseWriter, r *http.Request, status int, sec
 	p.accountPage(w, status, "totp", d)
 }
 
-func (p *pages) accountTOTP(w http.ResponseWriter, r *http.Request) {
-	a, ok := p.authOf(r)
-	if !ok {
+// confirm2FA asks for the account password before a second factor can be set up:
+// a stolen session cookie alone must not attach a new authenticator.
+func (p *pages) confirm2FA(w http.ResponseWriter, r *http.Request, method, errKey string, status int) {
+	if _, ok := p.authOf(r); !ok {
 		http.Redirect(w, r, "/login?next=/account", http.StatusSeeOther)
+		return
+	}
+	d := p.data(r)
+	d.Acc.Confirm, d.Acc.Error = method, errKey
+	p.accountPage(w, status, "twofaconfirm", d)
+}
+
+func (p *pages) accountTOTP(w http.ResponseWriter, r *http.Request) {
+	p.confirm2FA(w, r, "totp", "", http.StatusOK)
+}
+
+func (p *pages) accountTOTPStart(w http.ResponseWriter, r *http.Request) {
+	a, ok := p.accountAction(w, r)
+	if !ok {
+		return
+	}
+	if err := p.auth.CheckPassword(r.Context(), a.User.ID, r.PostFormValue("password")); err != nil {
+		if errors.Is(err, auth.ErrInvalidCredentials) {
+			p.confirm2FA(w, r, "totp", "acc_err_password", http.StatusUnauthorized)
+			return
+		}
+		p.log.Error("confirm password", "err", err)
+		p.errorPage(w, r, http.StatusServiceUnavailable)
 		return
 	}
 	secret, _, err := p.auth.StartTOTP(r.Context(), a.User.ID, a.User.Email)
@@ -730,9 +753,21 @@ func (p *pages) email2faPage(w http.ResponseWriter, r *http.Request, status int,
 }
 
 func (p *pages) accountEmail2FA(w http.ResponseWriter, r *http.Request) {
-	a, ok := p.authOf(r)
+	p.confirm2FA(w, r, "email", "", http.StatusOK)
+}
+
+func (p *pages) accountEmail2FAStart(w http.ResponseWriter, r *http.Request) {
+	a, ok := p.accountAction(w, r)
 	if !ok {
-		http.Redirect(w, r, "/login?next=/account", http.StatusSeeOther)
+		return
+	}
+	if err := p.auth.CheckPassword(r.Context(), a.User.ID, r.PostFormValue("password")); err != nil {
+		if errors.Is(err, auth.ErrInvalidCredentials) {
+			p.confirm2FA(w, r, "email", "acc_err_password", http.StatusUnauthorized)
+			return
+		}
+		p.log.Error("confirm password", "err", err)
+		p.errorPage(w, r, http.StatusServiceUnavailable)
 		return
 	}
 	err := p.auth.StartEmail2FA(r.Context(), a.User.ID)

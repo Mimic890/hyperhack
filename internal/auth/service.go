@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"crypto/subtle"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/url"
@@ -51,6 +52,7 @@ var (
 	ErrTwoFAOn            = errors.New("second factor already enabled")
 	ErrThrottled          = errors.New("too many attempts")
 	ErrMailDelivery       = errors.New("could not send the email")
+	ErrUserGone           = errors.New("user no longer exists")
 )
 
 // Identity is what the service needs from PocketBase. Tests replace it with a fake.
@@ -260,9 +262,13 @@ func (s *Service) VerifyMFA(ctx context.Context, mfaToken, code string) (in Sign
 	}
 	code = NormalizeCode(code)
 	valid := false
+	var tf store.TwoFA
+	var oldRecovery, newRecovery string
+	usedRecovery := false
 	switch ch.Method {
 	case TwoFactorTOTP:
-		tf, has, err := s.st.TwoFA(ctx, ch.UserID)
+		var has bool
+		tf, has, err = s.st.TwoFA(ctx, ch.UserID)
 		if err != nil {
 			return SignIn{}, ch.Next, err
 		}
@@ -270,11 +276,9 @@ func (s *Service) VerifyMFA(ctx context.Context, mfaToken, code string) (in Sign
 			valid = true
 		} else if has && len(code) > 6 {
 			if rest, used := matchRecovery(s.opts.Secret, tf.Recovery, code); used {
-				tf.Recovery = rest
-				if err := s.st.SaveTwoFA(ctx, tf); err != nil {
-					return SignIn{}, ch.Next, err
-				}
-				valid = true
+				old, _ := json.Marshal(tf.Recovery)
+				next, _ := json.Marshal(rest)
+				oldRecovery, newRecovery, usedRecovery, valid = string(old), string(next), true, true
 			}
 		}
 	case TwoFactorEmail:
@@ -283,24 +287,31 @@ func (s *Service) VerifyMFA(ctx context.Context, mfaToken, code string) (in Sign
 			subtle.ConstantTimeCompare([]byte(want), []byte(ch.CodeHash)) == 1
 	}
 	if !valid {
-		s.failAttempt(ctx, ch)
+		if err := s.st.BumpChallenge(ctx, ch.TokenHash, maxAttempts); err != nil {
+			s.log.Warn("bump challenge", "err", err)
+		}
 		return SignIn{}, ch.Next, ErrMFA
 	}
-	if err := s.st.DeleteChallenge(ctx, hash); err != nil {
+	// The challenge is claimed atomically before a session exists: two parallel
+	// requests with the same correct code (or recovery code) cannot both win.
+	claimed, err := s.st.ClaimChallenge(ctx, ch.TokenHash, maxAttempts)
+	if err != nil {
 		return SignIn{}, ch.Next, err
+	}
+	if !claimed {
+		return SignIn{}, ch.Next, ErrMFA
+	}
+	if usedRecovery {
+		ok, err := s.st.TakeRecovery(ctx, ch.UserID, oldRecovery, newRecovery)
+		if err != nil {
+			return SignIn{}, ch.Next, err
+		}
+		if !ok {
+			return SignIn{}, ch.Next, ErrMFA
+		}
 	}
 	in, err = s.newSession(ctx, ch.UserID, ch.Remember)
 	return in, ch.Next, err
-}
-
-// failAttempt counts a wrong code and drops the challenge after too many.
-func (s *Service) failAttempt(ctx context.Context, ch store.Challenge) {
-	ch.Attempts++
-	if ch.Attempts >= maxAttempts {
-		_ = s.st.DeleteChallenge(ctx, ch.TokenHash)
-		return
-	}
-	_ = s.st.UpdateChallenge(ctx, ch)
 }
 
 // ResendMFA sends a fresh email code for a pending sign-in. It returns how long to
@@ -362,6 +373,25 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Auth, bool) {
 		}
 	}
 	return a, true
+}
+
+// RefreshUser re-reads the user from PocketBase, so a role change or deletion
+// takes effect on live admin sessions and WebDAV passwords. A user gone from
+// PocketBase loses every stored session.
+func (s *Service) RefreshUser(ctx context.Context, userID string) (store.User, error) {
+	u, err := s.id.GetUser(ctx, userID)
+	if errors.Is(err, pocketbase.ErrNotFound) {
+		_ = s.st.DeleteSessionsOf(ctx, userID)
+		return store.User{}, ErrUserGone
+	}
+	if err != nil {
+		return store.User{}, err
+	}
+	mu := mirrorUser(u)
+	if err := s.st.UpsertUser(ctx, mu); err != nil {
+		return store.User{}, err
+	}
+	return mu, nil
 }
 
 // Logout ends one session.
@@ -816,8 +846,13 @@ func matchRecovery(secret []byte, hashes []string, code string) ([]string, bool)
 // slash, with no backslash, scheme or second slash.
 func LocalNext(next string) string {
 	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") ||
-		strings.ContainsAny(next, "\\\r\n") || strings.Contains(next, "://") {
+		strings.Contains(next, "://") {
 		return "/"
+	}
+	for i := 0; i < len(next); i++ {
+		if c := next[i]; c < 0x20 || c == 0x7f || c == '\\' {
+			return "/"
+		}
 	}
 	return next
 }
@@ -851,7 +886,7 @@ func (s *Service) WebDAVPasswordSet(ctx context.Context, userID string) (created
 
 // WebDAVConfigured reports whether any admin has a stored WebDAV password.
 func (s *Service) WebDAVConfigured(ctx context.Context) bool {
-	hashes, err := s.st.AdminWebDAVHashes(ctx)
+	hashes, err := s.st.WebDAVHashes(ctx)
 	if err != nil {
 		s.log.Error("read webdav passwords", "err", err)
 		return false
@@ -864,7 +899,7 @@ func (s *Service) CheckWebDAVPassword(ctx context.Context, pass string) bool {
 	if pass == "" {
 		return false
 	}
-	hashes, err := s.st.AdminWebDAVHashes(ctx)
+	hashes, err := s.st.WebDAVHashes(ctx)
 	if err != nil {
 		s.log.Error("read webdav passwords", "err", err)
 		return false
@@ -872,7 +907,13 @@ func (s *Service) CheckWebDAVPassword(ctx context.Context, pass string) bool {
 	want := TokenHash(s.opts.Secret, purposeWebDAV, pass)
 	for _, h := range hashes {
 		if subtle.ConstantTimeCompare([]byte(h), []byte(want)) == 1 {
-			return true
+			owner, ok, err := s.st.WebDAVOwner(ctx, h)
+			if err != nil || !ok {
+				continue
+			}
+			u, err := s.RefreshUser(ctx, owner)
+			// A demoted or deleted admin no longer opens /dav/.
+			return err == nil && u.Role == store.RoleAdmin
 		}
 	}
 	return false

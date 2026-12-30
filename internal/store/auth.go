@@ -310,6 +310,42 @@ func (s *Store) DeleteChallenge(ctx context.Context, tokenHash string) error {
 	return s.fail("delete challenge", err)
 }
 
+// ClaimChallenge removes a challenge that still has attempts left and reports
+// whether this caller won it, so a correct code issues at most one session.
+func (s *Store) ClaimChallenge(ctx context.Context, tokenHash string, maxAttempts int) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM mfa_challenges WHERE token_hash = ? AND attempts < ?`, tokenHash, maxAttempts)
+	if err != nil {
+		return false, s.fail("claim challenge", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, s.fail("claim challenge", err)
+	}
+	return n > 0, nil
+}
+
+// BumpChallenge counts a wrong code; at the limit the challenge is dropped.
+func (s *Store) BumpChallenge(ctx context.Context, tokenHash string, maxAttempts int) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE mfa_challenges SET attempts = attempts + 1 WHERE token_hash = ?`, tokenHash); err != nil {
+		return s.fail("bump challenge", err)
+	}
+	_, err := s.db.ExecContext(ctx, `DELETE FROM mfa_challenges WHERE token_hash = ? AND attempts >= ?`, tokenHash, maxAttempts)
+	return s.fail("bump challenge", err)
+}
+
+// TakeRecovery removes a used recovery code only if the stored list is still oldJSON.
+func (s *Store) TakeRecovery(ctx context.Context, userID, oldJSON, newJSON string) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `UPDATE user_2fa SET recovery = ? WHERE user_id = ? AND recovery = ?`, newJSON, userID, oldJSON)
+	if err != nil {
+		return false, s.fail("take recovery", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, s.fail("take recovery", err)
+	}
+	return n > 0, nil
+}
+
 // RecordUserView marks the post as seen by the user; first is true only the first time.
 func (s *Store) RecordUserView(ctx context.Context, userID, slug string) (first bool, err error) {
 	res, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO user_views (user_id, slug) VALUES (?, ?)`, userID, slug)
@@ -376,10 +412,23 @@ func (s *Store) ClearWebDAVPassword(ctx context.Context, userID string) error {
 	return s.fail("clear webdav password", err)
 }
 
-// AdminWebDAVHashes returns the WebDAV password hashes of every admin, for /dav/ Basic auth.
-func (s *Store) AdminWebDAVHashes(ctx context.Context) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT w.hash FROM webdav_passwords w
-		JOIN users u ON u.id = w.user_id WHERE u.role = ?`, RoleAdmin)
+// WebDAVOwner returns the user id whose WebDAV password hash matches, or false.
+func (s *Store) WebDAVOwner(ctx context.Context, hash string) (string, bool, error) {
+	var id string
+	err := s.db.QueryRowContext(ctx, `SELECT user_id FROM webdav_passwords WHERE hash = ?`, hash).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, s.fail("read webdav owner", err)
+	}
+	return id, true, nil
+}
+
+// WebDAVHashes returns every stored WebDAV password hash; the service checks the
+// owner's current PocketBase role on each match.
+func (s *Store) WebDAVHashes(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT hash FROM webdav_passwords`)
 	if err != nil {
 		return nil, s.fail("read webdav passwords", err)
 	}

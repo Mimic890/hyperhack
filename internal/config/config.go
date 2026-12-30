@@ -102,9 +102,6 @@ const placeholder = "change-me"
 
 var indexNowKeyRe = regexp.MustCompile(`^[a-zA-Z0-9-]{8,128}$`)
 
-// privateRanges is the default for METRICS_ALLOW and REINDEX_ALLOW: loopback and private ranges.
-const privateRanges = "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
-
 // Load reads the config through getenv (os.Getenv in production).
 // It returns every problem at once. Errors name variables, never their values.
 func Load(getenv func(string) string) (*Config, error) {
@@ -157,9 +154,9 @@ func Load(getenv func(string) string) (*Config, error) {
 		DefaultOGImage: l.asset("DEFAULT_OG_IMAGE"),
 		IndexNowKey:    l.match("INDEXNOW_KEY", indexNowKeyRe, "8–128 characters a-z, A-Z, 0-9 or -"),
 
-		MetricsAllow:   l.prefixes("METRICS_ALLOW", privateRanges),
-		ReindexAllow:   l.prefixes("REINDEX_ALLOW", privateRanges),
-		TrustedProxies: l.prefixes("TRUSTED_PROXIES", ""),
+		MetricsAllow:   l.prefixes("METRICS_ALLOW", ""),
+		ReindexAllow:   l.prefixes("REINDEX_ALLOW", ""),
+		TrustedProxies: l.prefixes("TRUSTED_PROXIES", "127.0.0.0/8,::1/128"),
 
 		MaxPostBytes:  int64(l.int("MAX_POST_BYTES", 1<<20, 1024, 64<<20)),
 		MaxAssetBytes: int64(l.int("MAX_ASSET_BYTES", 50<<20, 1024, 1<<30)),
