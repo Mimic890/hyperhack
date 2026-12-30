@@ -43,7 +43,7 @@
 /* Select: the menu pops out of the chip corner and the highlight pill glides between
    the theme rows; like the other interactions it runs with reduced motion too. */
 .glide-select .glide-select__trigger {
-  transition: background-color 100ms ease, transform 160ms var(--gs-ease-out);
+  transition: background-color 400ms ease, transform 160ms var(--gs-ease-out);
 }
 .glide-select .glide-select__option {
   transition: background-color 150ms ease;
