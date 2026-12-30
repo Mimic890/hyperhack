@@ -55,6 +55,17 @@
     });
   });
 
+  // A menu link to the page already open only closes the menu, no reload.
+  document.querySelectorAll(".user-menu-pop a[href]").forEach((a) => {
+    a.addEventListener("click", (e) => {
+      const url = new URL(a.href, location.href);
+      if (url.origin === location.origin && url.pathname === location.pathname && url.search === location.search) {
+        e.preventDefault();
+        a.closest(".user-menu-pop")?.hidePopover?.();
+      }
+    });
+  });
+
   // "Saved" notices from account, editor and login forms show as a short green toast.
   const noticeEls = [...document.querySelectorAll(".toast-src")];
   const notices = noticeEls.map((el) => el.textContent.trim()).filter(Boolean);

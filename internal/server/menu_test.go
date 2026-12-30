@@ -31,6 +31,16 @@ func TestUserMenu(t *testing.T) {
 	}
 	mustContain(t, main, `action="/account/logout-all"`, `action="/account/webdav/new"`)
 	// Saved notices are toast sources now.
+	// The link to the page already open is marked current (grey background like the theme rows).
+	mustContain(t, acc, `<a href="/account" aria-current="page">`)
+	if strings.Contains(acc, `<a href="/admin" aria-current="page">`) {
+		t.Error("the admin link is marked current on /account")
+	}
+	admPage := s.get("/admin", adm).Body.String()
+	mustContain(t, admPage, `<a href="/admin" aria-current="page">`)
+	if strings.Contains(admPage, `<a href="/account" aria-current="page">`) {
+		t.Error("the account link is marked current on /admin")
+	}
 	notice := s.get("/account?ok=name", adm).Body.String()
 	mustContain(t, notice, `class="auth-status toast-src"`, "Name saved")
 }

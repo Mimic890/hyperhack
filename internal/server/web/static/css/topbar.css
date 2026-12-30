@@ -252,9 +252,36 @@ svg.logo path {
   cursor: pointer;
 }
 .user-menu-pop a:hover,
-.user-menu-pop button:hover {
+.user-menu-pop button:hover,
+.user-menu-pop a[aria-current="page"] {
   background: color-mix(in srgb, var(--text) 9%, var(--raise));
 }
+.user-menu-pop a[aria-current="page"] {
+  font-weight: 600;
+}
+/* Server notices ("saved", "removed") appear as a short green toast in the corner. */
+.toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 60;
+  max-width: min(22rem, calc(100vw - 32px));
+  padding: 0.65rem 0.95rem;
+  border-radius: 12px;
+  background: #15803d;
+  color: #fff;
+  font-size: 0.93rem;
+  font-weight: 500;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.22);
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.toast.on {
+  opacity: 1;
+  transform: none;
+}
+
 
 /* Footer: the site name and the links that used to sit in the top bar. The bottom padding
    lifts the row off the bottom edge and leaves the room for the backlight; it shrinks
