@@ -453,7 +453,7 @@ func TestSessionAndLogin(t *testing.T) {
 	if page.Code != 200 {
 		t.Fatalf("account = %d", page.Code)
 	}
-	mustContain(t, page.Body.String(), "Ann", "ann@example.com", "Sign out on all devices", "Change password", "Two-factor", "Delete account")
+	mustContain(t, page.Body.String(), "Ann", "ann@example.com", "Sign out on all devices", "Change password", `data-dialog-open="change-password"`, `<dialog class="login-modal" id="change-password"`, "Two-factor", "Delete account")
 	// Logout ends the session and clears the cookie.
 	vals := url.Values{"csrf": {csrfFrom(t, page.Body.String())}}
 	rec := s.postForm(t, "/logout", vals, c)

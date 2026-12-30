@@ -25,13 +25,22 @@
 
     <section class="account-card">
       <h2>{{t "change_password"}}</h2>
-      <form class="auth-form" method="post" action="/account/password">
-        <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <label class="field"><span>{{t "current_password"}}</span><input type="password" name="current" required maxlength="71" autocomplete="current-password"></label>
-        <label class="field"><span>{{t "new_password"}}</span><input type="password" name="password" required minlength="8" maxlength="71" autocomplete="new-password"></label>
-        <label class="field"><span>{{t "password_again"}}</span><input type="password" name="password2" required minlength="8" maxlength="71" autocomplete="new-password"></label>
-        <button class="specular-button" type="submit">{{template "speclight"}}{{t "change_password"}}</button>
-      </form>
+      <p class="account-actions">
+        <button class="specular-button" type="button" data-dialog-open="change-password">{{template "speclight"}}{{t "change_password"}}</button>
+      </p>
+      <dialog class="login-modal" id="change-password" closedby="any" aria-labelledby="change-password-title">
+        <form class="auth-form" method="post" action="/account/password">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <h2 id="change-password-title">{{t "change_password"}}</h2>
+          <label class="field"><span>{{t "current_password"}}</span><input type="password" name="current" required maxlength="71" autocomplete="current-password"></label>
+          <label class="field"><span>{{t "new_password"}}</span><input type="password" name="password" required minlength="8" maxlength="71" autocomplete="new-password"></label>
+          <label class="field"><span>{{t "password_again"}}</span><input type="password" name="password2" required minlength="8" maxlength="71" autocomplete="new-password"></label>
+          <p class="account-actions">
+            <button class="specular-button" type="submit">{{template "speclight"}}{{t "change_password"}}</button>
+            <button class="specular-button" type="button" commandfor="change-password" command="close">{{template "speclight"}}{{t "cancel"}}</button>
+          </p>
+        </form>
+      </dialog>
     </section>
 
     <section class="account-card">
