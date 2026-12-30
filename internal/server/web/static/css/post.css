@@ -65,6 +65,12 @@ main > .post {
 .post-grid {
   margin-top: 2rem;
 }
+/* Reading column: 760px like the rest of the site; wide mode lifts the cap below. */
+.post-head,
+.post-grid {
+  width: min(100%, 760px);
+  margin-inline: auto;
+}
 
 /* Back to top and wide reading: post.js adds both buttons and toggles their state. */
 .to-top,
