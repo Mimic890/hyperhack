@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/altcha-org/altcha-lib-go/v2"
 
@@ -301,6 +302,51 @@ func (p *pages) apiVote(w http.ResponseWriter, r *http.Request) {
 	}
 	p.vlog.Debug("vote", "slug", post.Slug, "vote", req.Vote, "was", voteName(prev))
 	writeJSON(w, voteResponse{Likes: likes, Vote: req.Vote})
+}
+
+// rumBeacon is the browser timing report of one post page load, milliseconds.
+type rumBeacon struct {
+	Slug string `json:"slug"`
+	TTFB int    `json:"ttfb"`
+	LCP  int    `json:"lcp"`
+	Load int    `json:"load"`
+}
+
+// apiRUM handles POST /api/rum: TTFB, LCP and full load time of a post page.
+func (p *pages) apiRUM(w http.ResponseWriter, r *http.Request) {
+	if p.limit(p.lim.beacon, "beacon")(w, r) {
+		return
+	}
+	if !p.sameOrigin(r) {
+		p.mlog.Warn("origin check failed", "endpoint", "rum")
+		apiError(w, http.StatusForbidden)
+		return
+	}
+	var b rumBeacon
+	if status, err := decodeJSON(w, r, &b); err != nil {
+		apiError(w, status)
+		return
+	}
+	ok := b.Slug != "" && len(b.Slug) <= 200 &&
+		b.TTFB >= 0 && b.TTFB <= 60000 && b.LCP >= 0 && b.LCP <= 60000 && b.Load > 0 && b.Load <= 60000
+	if !ok {
+		apiError(w, http.StatusBadRequest)
+		return
+	}
+	ix := p.index()
+	if ix == nil {
+		apiError(w, http.StatusServiceUnavailable)
+		return
+	}
+	if ix.Get(b.Slug) == nil {
+		apiError(w, http.StatusNotFound)
+		return
+	}
+	if err := p.store.AddRUM(r.Context(), store.Day(time.Now()), b.Slug, store.RUMValue{TTFB: b.TTFB, LCP: b.LCP, Load: b.Load}); err != nil {
+		apiError(w, http.StatusServiceUnavailable)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // apiBeacon handles POST /api/beacon: one delta of a page view's metrics.

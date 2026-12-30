@@ -27,11 +27,17 @@ type Deps struct {
 	SyncStats func() vault.Stats
 	Auth      *auth.Service // nil: accounts are off
 	Vault     *vault.Vault  // content folder; the editor writes it
+	// FlushEvery > 0 moves the in-memory HTTP latency histograms into SQLite this
+	// often, for /admin/stats (main passes a minute; tests leave it off).
+	FlushEvery time.Duration
 }
 
 // New returns the root handler. log is the base logger; components are added here.
 func New(log *slog.Logger, cfg *config.Config, d Deps) http.Handler {
 	p := newPages(log, cfg, d)
+	if d.FlushEvery > 0 {
+		go p.flushLoop(d.FlushEvery)
+	}
 	ready := d.Ready
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.home)
@@ -56,6 +62,7 @@ func New(log *slog.Logger, cfg *config.Config, d Deps) http.Handler {
 	mux.HandleFunc("GET /api/altcha", p.apiAltcha)
 	mux.HandleFunc("POST /api/vote", p.apiVote)
 	mux.HandleFunc("POST /api/beacon", p.apiBeacon)
+	mux.HandleFunc("POST /api/rum", p.apiRUM)
 	mux.HandleFunc("GET /metrics", p.metricsPage)
 	mux.HandleFunc("GET /static/fonts/{file}", p.font)
 	mux.HandleFunc("GET /static/theme/{file}", p.theme)
@@ -66,7 +73,7 @@ func New(log *slog.Logger, cfg *config.Config, d Deps) http.Handler {
 		p.accountRoutes(mux)
 	}
 	// The "GET /" catch-all would answer GET on POST-only paths with 404; SPEC wants 405.
-	postOnly := []string{"/reindex", "/prefs", "/api/vote", "/api/beacon"}
+	postOnly := []string{"/reindex", "/prefs", "/api/vote", "/api/beacon", "/api/rum"}
 	if p.auth != nil {
 		postOnly = append(postOnly, "/login/2fa/resend", "/logout", "/account/name", "/account/password",
 			"/account/logout-all", "/account/delete", "/account/2fa/totp/activate",

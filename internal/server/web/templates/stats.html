@@ -1,0 +1,135 @@
+{{define "title"}}{{t "stats_title"}} - {{.Site.Name}}{{end}}
+{{define "main"}}
+<section class="stats">
+  <header class="admin-head">
+    <h1>{{t "stats_title"}}</h1>
+    <p class="account-actions">
+      {{- range .St.Windows}}
+      <a class="specular-button stats-win{{if eq . $.St.Days}} is-active{{end}}" href="/admin/stats?days={{.}}">{{t "stats_window" "n" .}}</a>
+      {{- end}}
+      <a class="specular-button" href="/admin">{{template "speclight"}}{{t "back_to_admin"}}</a>
+    </p>
+  </header>
+
+  <div class="stats-cards">
+    <div class="stats-card"><span class="stats-num">{{.St.Views}}</span><span class="stats-cap">{{t "stats_views"}}</span></div>
+    <div class="stats-card"><span class="stats-num">{{.St.Uniques}}</span><span class="stats-cap">{{t "stats_uniques"}}</span></div>
+    <div class="stats-card"><span class="stats-num">{{.St.Finished}}</span><span class="stats-cap">{{t "stats_finished"}}</span></div>
+    <div class="stats-card"><span class="stats-num">{{.St.Likes}}</span><span class="stats-cap">{{t "stats_likes"}}</span></div>
+    <div class="stats-card"><span class="stats-num">{{.St.AvgRead}}</span><span class="stats-cap">{{t "stats_avg_read"}}</span></div>
+  </div>
+
+  <section class="stats-card stats-chart">
+    <h2>{{t "stats_chart"}}</h2>
+    <p class="stats-legend"><span class="lg lg-views"></span>{{t "stats_legend_views"}} <span class="lg lg-uniques"></span>{{t "stats_legend_uniques"}}</p>
+    <svg class="chart" viewBox="0 0 {{printf "%.1f" .St.ChartW}} 40" preserveAspectRatio="none" role="img" aria-label="{{t "stats_chart"}}">
+      {{- range .St.Bars}}
+      <g><title>{{.Title}}</title>
+        <rect class="bar-views" x="{{.VX}}" y="{{.VY}}" width="1.2" height="{{.VH}}"></rect>
+        <rect class="bar-uniques" x="{{.UX}}" y="{{.UY}}" width="1" height="{{.UH}}"></rect>
+      </g>
+      {{- end}}
+    </svg>
+    <div class="chart-axis"><span>{{.St.From}}</span><span>{{.St.To}}</span></div>
+  </section>
+
+  <section class="stats-block">
+    <h2>{{t "stats_posts"}}</h2>
+    {{- if .St.Posts}}
+    <table class="stats-table">
+      <thead><tr>
+        <th>{{t "stats_post"}}</th><th>{{t "stats_views"}}</th><th>{{t "stats_likes_col"}}</th>
+        <th>{{t "stats_finished_col"}}</th><th>{{t "stats_avg_read_col"}}</th><th>{{t "stats_load_p95"}}</th>
+      </tr></thead>
+      <tbody>
+        {{- range .St.Posts}}
+        <tr>
+          <td><a href="{{.URL}}">{{.Title}}</a>{{if .Gone}} <span class="badge">{{t "stats_gone"}}</span>{{end}}</td>
+          <td>{{.Views}}</td><td>{{.Likes}}</td><td>{{.Finish}}</td><td>{{.AvgRead}}</td>
+          <td>{{if eq .LoadP95 "—"}}—{{else}}{{.LoadP95}} ms{{end}}</td>
+        </tr>
+        {{- end}}
+      </tbody>
+    </table>
+    {{- else}}<p class="auth-hint">{{t "stats_none"}}</p>{{end}}
+  </section>
+
+  <div class="stats-two">
+    <section class="stats-block">
+      <h2>{{t "stats_top"}}</h2>
+      {{- if .St.Top}}
+      <ol class="stats-bars">
+        {{- range .St.Top}}
+        <li><span class="sb-label"><a href="{{.URL}}">{{.Title}}</a></span><progress max="100" value="{{.Bar}}"></progress><b>{{.Views}}</b></li>
+        {{- end}}
+      </ol>
+      {{- else}}<p class="auth-hint">{{t "stats_none"}}</p>{{end}}
+    </section>
+    <section class="stats-block">
+      <h2>{{t "stats_zero"}}</h2>
+      {{- if .St.ZeroQueries}}
+      <ul class="stats-list">
+        {{- range .St.ZeroQueries}}
+        <li><span>{{.Query}}</span><b>{{.N}}</b></li>
+        {{- end}}
+      </ul>
+      {{- else}}<p class="auth-hint">{{t "stats_none"}}</p>{{end}}
+    </section>
+  </div>
+
+  <div class="stats-two">
+    <section class="stats-block">
+      <h2>{{t "stats_sources"}}</h2>
+      {{- if .St.Sources}}
+      <ul class="stats-list">
+        {{- range .St.Sources}}
+        <li><span>{{.Label}}</span><progress max="100" value="{{.Pct}}"></progress><b>{{.N}}</b></li>
+        {{- end}}
+      </ul>
+      {{- else}}<p class="auth-hint">{{t "stats_none"}}</p>{{end}}
+    </section>
+    <section class="stats-block">
+      <h2>{{t "stats_devices"}}</h2>
+      {{- if .St.Devices}}
+      <ul class="stats-list">
+        {{- range .St.Devices}}
+        <li><span>{{.Label}}</span><progress max="100" value="{{.Pct}}"></progress><b>{{.N}}</b></li>
+        {{- end}}
+      </ul>
+      {{- else}}<p class="auth-hint">{{t "stats_none"}}</p>{{end}}
+    </section>
+  </div>
+
+  <section class="stats-block">
+    <h2>{{t "stats_rum"}}</h2>
+    {{- if .St.RUM}}
+    <table class="stats-table">
+      <thead><tr><th>{{t "stats_route"}}</th><th>{{t "stats_requests"}}</th><th>{{t "stats_avg"}}</th><th>p95</th><th>p99</th></tr></thead>
+      <tbody>
+        {{- range .St.RUM}}
+        <tr>
+          <td>{{if eq .Metric "ttfb"}}{{t "stats_ttfb"}}{{else if eq .Metric "lcp"}}{{t "stats_lcp"}}{{else}}{{t "stats_load"}}{{end}}</td>
+          <td>{{.N}}</td><td>{{if eq .Avg "—"}}—{{else}}{{.Avg}} ms{{end}}</td>
+          <td>{{if eq .P95 "—"}}—{{else}}{{.P95}} ms{{end}}</td><td>{{if eq .P99 "—"}}—{{else}}{{.P99}} ms{{end}}</td>
+        </tr>
+        {{- end}}
+      </tbody>
+    </table>
+    {{- else}}<p class="auth-hint">{{t "stats_none"}}</p>{{end}}
+  </section>
+
+  <section class="stats-block">
+    <h2>{{t "stats_routes"}}</h2>
+    {{- if .St.Routes}}
+    <table class="stats-table">
+      <thead><tr><th>{{t "stats_route"}}</th><th>{{t "stats_requests"}}</th><th>{{t "stats_avg"}}</th><th>p95</th><th>p99</th></tr></thead>
+      <tbody>
+        {{- range .St.Routes}}
+        <tr><td><code>{{.Route}}</code></td><td>{{.N}}</td><td>{{.Avg}} ms</td><td>{{.P95}} ms</td><td>{{.P99}} ms</td></tr>
+        {{- end}}
+      </tbody>
+    </table>
+    {{- else}}<p class="auth-hint">{{t "stats_none"}}</p>{{end}}
+  </section>
+</section>
+{{end}}

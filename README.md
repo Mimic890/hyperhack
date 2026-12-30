@@ -15,6 +15,7 @@ You write posts in Obsidian or any Markdown editor. The blog reads them from a v
 - Each post shows its reading time, view count and likes (a heart reaction). Likes are anonymous with an ALTCHA proof of work, or one per signed-in user when accounts are on.
 - Optional accounts: sign-in, registration, password reset, second factor, an account page and the post editor at `/admin` (admin only). Auth forms need JavaScript for ALTCHA.
 - Private per-post metrics on `/metrics` (Prometheus format), with a Grafana dashboard.
+- Admin analytics at `/admin/stats` (accounts on, admin only): 7/30/90-day windows of views, unique visitors, per-post stats, browser timings and server latency, from SQLite. Post pages report their timings to `POST /api/rum`.
 
 The design is in [SPEC.md](SPEC.md).
 
@@ -146,6 +147,16 @@ Signed in as an admin, `/admin` lists every post in the vault, including drafts 
 - **Drafts** may have no date and stay hidden. A date/time in the future schedules the post: it and its assets stay hidden from the site, RSS and search until then, and the service checks every 30 seconds and publishes it without a restart. A published post with no date gets the current date and time in the chosen timezone. The timezone is an IANA zone like `Europe/Moscow` or an offset like `+03:00`; empty means UTC.
 - Saving writes the post atomically and rescans at once, so it is searchable and in RSS immediately. `home.md` is saved as is. Admin POSTs share `RATE_LIMIT_ADMIN`.
 
+### Analytics
+
+Admins get `/admin/stats` (linked from `/admin`, same access rules as the rest of `/admin`; `404` with accounts off). It shows one window at a time: `?days=7`, `30` (default) or `90`; unknown values fall back to `30`.
+
+- Summary cards: views in the window, unique visitors summed per day, finished reads, current likes and average reading time.
+- A server-rendered inline SVG bar chart of views and unique visitors per day: no JS and no external libraries.
+- Per-post table (title, views, current likes, finished %, average reading time, RUM full-load p95), top 5 by views, top 10 zero-result search queries, all-time traffic source and device shares, RUM summary (TTFB, LCP, full load: N, avg, p95, p99) and server latency per route (top 12 by requests: N, avg, p95, p99).
+
+The numbers come from SQLite. Views, net likes, reading time and finished reads are aggregated per post and day in `daily_stats`, and site-wide unique visitors per day live in `daily_uniques`; both are kept forever. Browser timings come from `POST /api/rum`, which the post script calls once per page load with TTFB, LCP and full load time (same-origin JSON, ≤ 4 KiB, same rate limit as the beacon, `204`; a slug that is not a published post is `404`), and are stored in `rum`. Server latency uses the same per-route histograms as `/metrics`, written to `http_daily` every minute. `rum` and `http_daily` are kept `ANALYTICS_RETENTION_DAYS` days (default 90); stored search queries are kept `SEARCH_RETENTION_DAYS` days (default 90). Source and device shares are all-time from the counters table.
+
 ## Configuration
 
 All settings come from environment variables in `.env`. [.env.example](.env.example) lists them all. The service checks every value at startup. If any value is invalid, it prints every problem and exits with code 1. Errors name the variable, never its value.
@@ -180,6 +191,8 @@ All settings come from environment variables in `.env`. [.env.example](.env.exam
 | `ALTCHA_MAX_NUMBER` | `100000` | Challenge difficulty, 1 000 to 10 000 000. |
 | `READING_WPM` | `200` | Words per minute for the reading time, 50 to 1000. |
 | `POPULAR_DAYS` | `30` | "Popular": most views in the last N days. The list size is set in `home.md`. |
+| `ANALYTICS_RETENTION_DAYS` | `90` | Days kept for browser timings (RUM) and server latency history. 1 to 3650. |
+| `SEARCH_RETENTION_DAYS` | `90` | Days kept for stored search queries. 1 to 3650; at most 10 000 rows. |
 | `PAGE_SIZE` | `10` | Posts per page on tag pages, and on the main page unless `home.md` sets `limit`. |
 | `RSS_LIMIT` | `20` | Posts in `/rss.xml`. |
 | `PREFETCH_AHEAD` | `3` | On touch screens, how many articles below the visible ones are loaded ahead. 0 turns it off. |
@@ -190,7 +203,7 @@ All settings come from environment variables in `.env`. [.env.example](.env.exam
 | `DATA_DIR` | `/data` | SQLite folder (`hyperhack.db`). |
 | `VAULT_DIR` | `/vault` | Vault folder: posts, assets and `home.md`. |
 | `RATE_LIMIT_VOTE` | `10/1m` | Per client, `/api/altcha` and `/api/vote` together. |
-| `RATE_LIMIT_BEACON` | `30/1m` | Per client, `/api/beacon`. |
+| `RATE_LIMIT_BEACON` | `30/1m` | Per client, `/api/beacon` and `/api/rum`. |
 | `RATE_LIMIT_SEARCH` | `30/1m` | Per client, `/search`. |
 | `RATE_LIMIT_REINDEX` | `5/1m` | Per client, `/reindex`. |
 | `RATE_LIMIT_DAV` | `600/1m` | Per client, `/dav/*`. |
@@ -524,9 +537,9 @@ The `Post` variable filters the post panels.
 
 The `hyperhack_sync_*` metrics describe vault scans: the start of the last scan, the end of the last successful one, failed scans and the number of files in the vault.
 
-The post counters are stored in SQLite and survive restarts. The search and HTTP counters are in memory and restart from zero. `increase()` and `rate()` handle both. Average time on page is `read_seconds / read_views`. The `vote="like"` counter and `hyperhack_post_likes` are the current like count: a new like adds one and removing a like takes one off.
+The post counters are stored in SQLite and survive restarts. The search and HTTP counters on `/metrics` are in memory and restart from zero. `increase()` and `rate()` handle both. The per-route HTTP histograms are also flushed to SQLite once a minute, so `/admin/stats` charts server latency across restarts (see [Analytics](#analytics)). Average time on page is `read_seconds / read_views`. The `vote="like"` counter and `hyperhack_post_likes` are the current like count: a new like adds one and removing a like takes one off.
 
-Views and read depth count once per visitor per post per day. A visitor is a daily HMAC of the IP (IPv6 `/64`) and the user agent. It lives in memory only, and raw IPs are never stored or logged. Signed-in readers are counted once per post ever instead; readers without JS are not counted.
+Views and read depth count once per visitor per post per day. A visitor is a daily HMAC of the IP (IPv6 `/64`) and the user agent. It lives in memory only, and raw IPs are never stored or logged. Signed-in readers are counted once per post ever instead; readers without JS are not counted. Daily per-post totals and site-wide unique visitors (`daily_uniques`) are kept permanently in SQLite and shown at `/admin/stats`.
 
 ## Logs
 
@@ -535,7 +548,7 @@ JSON to stdout, one record per line, with `time`, `level`, `msg` and `component`
 ## Backups
 
 - `vault/` is the content: posts, `assets/` and `home.md`. Back it up; it is your Obsidian vault, or keep it in git.
-- `data/` holds the SQLite counters (views, votes, search stats) and the thumbnail cache; with accounts on it also holds PocketBase's data in `data/pb`. Back up the database, and `data/pb` too when accounts are enabled. For a consistent SQLite copy, stop the container or copy `hyperhack.db` together with `hyperhack.db-wal` and `hyperhack.db-shm`.
+- `data/` holds the SQLite counters (views, votes, search stats, daily analytics, browser timings and server latency) and the thumbnail cache; with accounts on it also holds PocketBase's data in `data/pb`. Back up the database, and `data/pb` too when accounts are enabled. For a consistent SQLite copy, stop the container or copy `hyperhack.db` together with `hyperhack.db-wal` and `hyperhack.db-shm`.
 
 ## Rotating secrets
 

@@ -22,6 +22,7 @@ var cssSources = []string{
 	"widgets.css",
 	"auth.css",
 	"admin.css",
+	"stats.css",
 	"mobile.css",
 	"interactions.css",
 	"specular.css",

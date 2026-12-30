@@ -54,6 +54,7 @@ func (p *pages) editorRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/new", p.adminNew)
 	mux.HandleFunc("GET /admin/edit", p.adminEdit)
 	mux.HandleFunc("GET /admin/home", p.adminHome)
+	mux.HandleFunc("GET /admin/stats", p.adminStats)
 	mux.HandleFunc("POST /admin/save", p.adminSave)
 	mux.HandleFunc("POST /admin/preview", p.adminPreview)
 	mux.HandleFunc("POST /admin/delete", p.adminDelete)

@@ -98,7 +98,7 @@ func TestStore(t *testing.T) {
 	if top, _ := s.TopSearches(ctx, 10, true); len(top) != 2 || top[0].Query != "kubernetes" {
 		t.Errorf("top zero = %v", top)
 	}
-	must(s.Prune(ctx, "2026-10-01", "2026-11-02", 1))
+	must(s.Prune(ctx, "2026-10-01", "2026-11-02", "2026-11-02", 1))
 	if top, _ := s.TopSearches(ctx, 10, false); len(top) != 1 || top[0].Query != "go" {
 		t.Errorf("after prune = %v", top)
 	}

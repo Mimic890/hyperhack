@@ -91,9 +91,10 @@ type pageData struct {
 	Accounts bool
 	Acc      accountData
 
-	// Admin pages: the editor form data and the rendered preview body.
+	// Admin pages: the editor form data, the rendered preview body and the stats.
 	Ed      editorData
 	Preview template.HTML
+	St      statsData
 
 	Tag   string // tag page
 	Query string
@@ -205,7 +206,7 @@ func newPages(log *slog.Logger, cfg *config.Config, d Deps) *pages {
 		names := []string{"home", "post", "error", "search", "tag"}
 		if p.auth != nil {
 			names = append(names, "login", "twofa", "register", "forgot", "reset", "account", "admin", "totp", "email2fa", "recovery", "message",
-				"editor", "preview", "homeedit", "uploaded")
+				"editor", "preview", "homeedit", "uploaded", "stats")
 		}
 		for _, name := range names {
 			t := template.Must(template.New("").Funcs(funcs(msgs[l], cfg.ReadingWPM, p.thumbs.URL)).
