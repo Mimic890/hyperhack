@@ -50,6 +50,7 @@ var (
 	ErrMFA                = errors.New("invalid or expired code")
 	ErrTwoFAOn            = errors.New("second factor already enabled")
 	ErrThrottled          = errors.New("too many attempts")
+	ErrMailDelivery       = errors.New("could not send the email")
 )
 
 // Identity is what the service needs from PocketBase. Tests replace it with a fake.
@@ -156,7 +157,10 @@ func (s *Service) Register(ctx context.Context, name, email, password string) er
 	if err := s.st.UpsertUser(ctx, mirrorUser(u)); err != nil {
 		return err
 	}
-	return s.sendVerify(ctx, u)
+	if err := s.sendVerify(ctx, u); err != nil {
+		return errors.Join(ErrMailDelivery, err)
+	}
+	return nil
 }
 
 // Verify confirms the email with the link token and returns the verified user.

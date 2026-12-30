@@ -116,6 +116,11 @@
   background: var(--raise);
 }
 
+.auth-status:empty,
+.auth-error:empty {
+  display: none;
+}
+
 .auth-error {
   border-color: color-mix(in srgb, #dc2626 45%, var(--line));
   color: #b91c1c;
@@ -333,4 +338,29 @@
   border-radius: 8px;
   overflow-wrap: anywhere;
   user-select: all;
+}
+
+/* Auth pages: nothing is text-selectable except the values inside fields and code. */
+.auth,
+.account,
+.notice,
+.login-modal {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.auth input,
+.auth textarea,
+.auth code,
+.account input,
+.account textarea,
+.account code,
+.notice input,
+.notice textarea,
+.notice code,
+.login-modal input,
+.login-modal textarea,
+.login-modal code {
+  -webkit-user-select: text;
+  user-select: text;
 }

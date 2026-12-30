@@ -147,6 +147,7 @@ func (f *fakePB) setRole(id, role string) {
 type mailSpy struct {
 	mu   sync.Mutex
 	msgs []spyMsg
+	fail error
 }
 
 type spyMsg struct{ To, Subject, Body string }
@@ -154,6 +155,9 @@ type spyMsg struct{ To, Subject, Body string }
 func (m *mailSpy) Send(_ context.Context, to, subject, body string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.fail != nil {
+		return m.fail
+	}
 	m.msgs = append(m.msgs, spyMsg{to, subject, body})
 	return nil
 }
@@ -875,4 +879,26 @@ func TestSweepRemovesUnverified(t *testing.T) {
 	if _, err := pb.GetUser(ctx, u2.ID); err != nil {
 		t.Error("verified account was deleted by the sweep")
 	}
+}
+
+func TestRegisterMailFailure(t *testing.T) {
+	s, pb, ml := accountsSite(t)
+	ml.fail = errors.New("mail: 550 mailbox does not exist")
+	vals := url.Values{"name": {"Mail Fail"}, "email": {"nobody@hyperhack.ru"}, "password": {"very-secret-password-1"}, "password2": {"very-secret-password-1"}, "altcha": {altchaValue(t, s)}}
+	rec := s.postForm(t, "/register", vals)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("register mail fail = %d", rec.Code)
+	}
+	mustContain(t, rec.Body.String(), "Could not send the email to this address.")
+	if strings.Contains(rec.Body.String(), "accounts service") {
+		t.Error("generic unavailable message shown for a mail failure")
+	}
+	// The pending account can be registered again once mail works.
+	ml.fail = nil
+	vals.Set("altcha", altchaValue(t, s))
+	rec = s.postForm(t, "/register", vals)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Check your email") {
+		t.Errorf("retry register = %d", rec.Code)
+	}
+	_ = pb
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -157,5 +158,16 @@ func TestFlushHTTP(t *testing.T) {
 	rows, err = s.d.Store.HTTPRows(context.Background(), day, day)
 	if err != nil || len(rows) != 1 || rows[0].N != 1 {
 		t.Errorf("after second flush = %+v, %v", rows, err)
+	}
+}
+
+func TestStatsCSSScoped(t *testing.T) {
+	b, err := webFS.ReadFile("web/static/css/stats.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The home popular block has its own .stats span; the stats page must not style bare .stats.
+	if regexp.MustCompile(`(?m)^\.stats(\s|,|\{)`).Match(b) {
+		t.Error("stats.css styles bare .stats; scope it under .analytics or a stats-* class")
 	}
 }

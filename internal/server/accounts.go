@@ -339,6 +339,10 @@ func (p *pages) register(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, auth.ErrInvalidInput):
 		renderErr(http.StatusBadRequest, "err_invalid_fields")
 		return
+	case errors.Is(err, auth.ErrMailDelivery):
+		p.log.Warn("register: mail not delivered", "err", err)
+		renderErr(http.StatusServiceUnavailable, "err_mail_send")
+		return
 	case err != nil:
 		p.log.Error("register", "err", err)
 		renderErr(http.StatusServiceUnavailable, "err_unavailable")
