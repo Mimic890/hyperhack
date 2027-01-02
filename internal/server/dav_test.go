@@ -190,6 +190,30 @@ func TestDavMaxAssetBytes(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(vault, "big-chunked.md")); !os.IsNotExist(err) {
 		t.Errorf("oversized chunked upload left a partial file: %v", err)
 	}
+	// The same over-limit chunked PUT must not touch an existing file.
+	if rec := s.dav("PUT", "/dav/keep.md", "any", davPassword, []byte("keep me"), nil); rec.Code != http.StatusCreated {
+		t.Fatalf("PUT keep.md = %d %q", rec.Code, rec.Body.String())
+	}
+	r = httptest.NewRequest("PUT", "/dav/keep.md", bytes.NewReader(big))
+	r.ContentLength = -1
+	r.SetBasicAuth("any", davPassword)
+	rec = httptest.NewRecorder()
+	s.h.ServeHTTP(rec, r)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("oversized PUT over an existing file = %d, want 413", rec.Code)
+	}
+	if got, err := os.ReadFile(filepath.Join(vault, "keep.md")); err != nil || string(got) != "keep me" {
+		t.Errorf("existing file after failed PUT = %q, %v; want %q", got, err, "keep me")
+	}
+	entries, err := os.ReadDir(vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".dav-") {
+			t.Errorf("leftover upload temp %q", e.Name())
+		}
+	}
 }
 
 func TestDavRateLimit(t *testing.T) {

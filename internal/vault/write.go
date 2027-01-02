@@ -111,9 +111,19 @@ func (v *Vault) DeletePost(ctx context.Context, key string) (trashKey string, er
 
 // SaveAsset streams an upload into assets/ under a safe unique name.
 func (v *Vault) SaveAsset(ctx context.Context, name string, r io.Reader) (key string, err error) {
-	if v.Stats().Files >= int64(v.opts.MaxObjects) {
+	v.saveMu.Lock()
+	files := v.Stats().Files + int64(v.uploading)
+	if files >= int64(v.opts.MaxObjects) {
+		v.saveMu.Unlock()
 		return "", fmt.Errorf("vault is full: %d files, limit %d", v.Stats().Files, v.opts.MaxObjects)
 	}
+	v.uploading++
+	v.saveMu.Unlock()
+	defer func() {
+		v.saveMu.Lock()
+		v.uploading--
+		v.saveMu.Unlock()
+	}()
 	base := path.Base(strings.ReplaceAll(name, "\\", "/"))
 	rawExt := path.Ext(base)
 	ext := strings.ToLower(rawExt)
@@ -160,12 +170,19 @@ func (v *Vault) SaveAsset(ctx context.Context, name string, r io.Reader) (key st
 			final = fmt.Sprintf("%s-%d%s", stem, i, ext)
 		}
 		assetKey := "assets/" + final
-		if _, err := root.Lstat(assetKey); err == nil {
+		// O_EXCL reserves the name atomically, so parallel uploads never share one.
+		f, err := root.OpenFile(assetKey, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if errors.Is(err, fs.ErrExist) {
 			continue
-		} else if !errors.Is(err, fs.ErrNotExist) {
+		}
+		if err != nil {
+			return "", err
+		}
+		if err := f.Close(); err != nil {
 			return "", err
 		}
 		if err := root.Rename(tmp, assetKey); err != nil {
+			_ = root.Remove(assetKey)
 			return "", err
 		}
 		renamed = true

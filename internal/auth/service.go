@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -89,6 +90,7 @@ type Options struct {
 const (
 	maxAccountFailures = 10
 	failureWindow      = 15 * time.Minute
+	maxFailureEntries  = 10_000
 )
 
 type failureEntry struct {
@@ -136,18 +138,32 @@ func (s *Service) failureBlocked(kind, key string) bool {
 func (s *Service) addFailure(kind, key string) {
 	s.failMu.Lock()
 	defer s.failMu.Unlock()
-	if len(s.fails) > 10_000 {
-		now := s.now()
+	now := s.now()
+	if len(s.fails) >= maxFailureEntries {
+		type entry struct {
+			k     string
+			since time.Time
+		}
+		fresh := make([]entry, 0, len(s.fails))
 		for k, e := range s.fails {
 			if now.Sub(e.since) > failureWindow {
 				delete(s.fails, k)
+			} else {
+				fresh = append(fresh, entry{k, e.since})
+			}
+		}
+		if len(s.fails) >= maxFailureEntries {
+			// All entries are fresh: drop the oldest tenth so a flood of keys cannot grow the map.
+			slices.SortFunc(fresh, func(a, b entry) int { return a.since.Compare(b.since) })
+			for _, e := range fresh[:len(fresh)/10+1] {
+				delete(s.fails, e.k)
 			}
 		}
 	}
 	k := kind + ":" + key
 	e, ok := s.fails[k]
-	if !ok || s.now().Sub(e.since) > failureWindow {
-		e = failureEntry{since: s.now()}
+	if !ok || now.Sub(e.since) > failureWindow {
+		e = failureEntry{since: now}
 	}
 	e.n++
 	s.fails[k] = e
