@@ -3,6 +3,7 @@ package vault
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"image"
 	"image/png"
 	"log/slog"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -460,6 +462,59 @@ func TestSaveAssetLimits(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(fullDir, "assets", "x.png")); !os.IsNotExist(err) {
 		t.Errorf("full vault got an asset, err = %v", err)
+	}
+}
+
+func TestSaveAssetConcurrent(t *testing.T) {
+	dir := t.TempDir()
+	v := newTestVault(t, dir, Options{})
+	ctx := context.Background()
+	const n = 8
+	keys := make([]string, n)
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			keys[i], errs[i] = v.SaveAsset(ctx, "same.png", strings.NewReader(fmt.Sprintf("upload-%d", i)))
+		})
+	}
+	wg.Wait()
+	seen := map[string]bool{}
+	for i := range n {
+		if errs[i] != nil {
+			t.Fatal(errs[i])
+		}
+		if seen[keys[i]] {
+			t.Errorf("two uploads got the same key %q", keys[i])
+		}
+		seen[keys[i]] = true
+		got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(keys[i])))
+		if want := fmt.Sprintf("upload-%d", i); err != nil || string(got) != want {
+			t.Errorf("%s = %q, %v; want %q", keys[i], got, err, want)
+		}
+	}
+	if !strings.HasPrefix(keys[n-1], "assets/same") {
+		t.Errorf("last key = %q", keys[n-1])
+	}
+}
+
+func TestSaveAssetMaxObjectsConcurrent(t *testing.T) {
+	dir := t.TempDir()
+	v := newTestVault(t, dir, Options{MaxObjects: 2})
+	ctx := context.Background()
+	const n = 8
+	var wg sync.WaitGroup
+	var ok atomic.Int64
+	for i := range n {
+		wg.Go(func() {
+			if _, err := v.SaveAsset(ctx, fmt.Sprintf("up%d.png", i), strings.NewReader("x")); err == nil {
+				ok.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if ok.Load() != 2 {
+		t.Errorf("uploads accepted = %d with MaxObjects 2", ok.Load())
 	}
 }
 

@@ -82,6 +82,9 @@ type Vault struct {
 
 	lastAttempt, lastSuccess atomic.Int64 // unix seconds
 	errors, files            atomic.Int64
+
+	saveMu    sync.Mutex // guards uploading next to the scanned file count
+	uploading int        // SaveAsset calls between the limit check and the returned Sync
 }
 
 type cached struct {

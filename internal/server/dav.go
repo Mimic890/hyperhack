@@ -3,15 +3,21 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/net/webdav"
 )
+
+// davSeq keeps staged upload names unique within the process.
+var davSeq atomic.Uint64
 
 // davTimeout replaces the server ReadTimeout and WriteTimeout: a large upload can take longer.
 const davTimeout = 10 * time.Minute
@@ -52,7 +58,7 @@ func (p *pages) dav() http.Handler {
 		_ = rc.SetWriteDeadline(deadline)
 		body := &maxBodyReader{ReadCloser: http.MaxBytesReader(w, r.Body, p.cfg.MaxAssetBytes)}
 		r.Body = body
-		fs := davFS{root: root}
+		fs := &davFS{root: root}
 		h := &webdav.Handler{
 			Prefix:     "/dav",
 			FileSystem: fs,
@@ -61,19 +67,29 @@ func (p *pages) dav() http.Handler {
 				p.log.Debug("dav", "method", r.Method, "path", r.URL.Path, "err", err)
 			},
 		}
-		if r.Method == http.MethodPut && r.ContentLength < 0 {
-			// webdav turns a failed body copy into 405; hold its small PUT reply
-			// so an over-limit chunked upload can answer 413 instead.
+		if r.Method == http.MethodPut {
+			// A PUT writes to a temp file and replaces the target only once the body
+			// fits, so a failed or over-limit upload never destroys the old file.
+			fs.stage = true
 			held := &heldResponse{ResponseWriter: w}
 			h.ServeHTTP(held, r)
-			if body.tooLarge {
-				_ = fs.RemoveAll(r.Context(), strings.TrimPrefix(r.URL.Path, "/dav")) // drop the partial file
-				http.Error(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
-				return
-			}
 			status := held.status
 			if status == 0 {
 				status = http.StatusOK
+			}
+			switch {
+			case body.tooLarge:
+				status = http.StatusRequestEntityTooLarge
+			case status == http.StatusCreated && fs.pending != "":
+				if err := root.Rename(fs.pending, fs.target); err != nil {
+					p.log.Error("dav rename", "err", err)
+					status = http.StatusInternalServerError
+				} else {
+					fs.pending = ""
+				}
+			}
+			if fs.pending != "" {
+				_ = root.Remove(fs.pending)
 			}
 			w.WriteHeader(status)
 			if status != http.StatusNoContent {
@@ -120,7 +136,12 @@ func (w *heldResponse) Write([]byte) (int, error) {
 }
 
 // davFS maps WebDAV paths to the vault through an os.Root, which refuses escapes.
-type davFS struct{ root *os.Root }
+type davFS struct {
+	root    *os.Root
+	stage   bool   // a PUT is being served: writes go to a temp file
+	pending string // temp file holding the PUT body
+	target  string // vault path the staged body replaces
+}
 
 // name turns a WebDAV path like "/foo.md" into a name inside the root; "/" is ".".
 func (f davFS) name(name string) string {
@@ -131,22 +152,31 @@ func (f davFS) name(name string) string {
 	return name
 }
 
-func (f davFS) Mkdir(_ context.Context, name string, _ os.FileMode) error {
+func (f *davFS) Mkdir(_ context.Context, name string, _ os.FileMode) error {
 	return f.root.Mkdir(f.name(name), 0o700)
 }
 
-func (f davFS) OpenFile(_ context.Context, name string, flag int, _ os.FileMode) (webdav.File, error) {
-	return f.root.OpenFile(f.name(name), flag, 0o600)
+func (f *davFS) OpenFile(_ context.Context, name string, flag int, _ os.FileMode) (webdav.File, error) {
+	key := f.name(name)
+	if !f.stage || flag&(os.O_WRONLY|os.O_RDWR) == 0 {
+		return f.root.OpenFile(key, flag, 0o600)
+	}
+	tmp, file, err := davTemp(f.root, path.Dir(key))
+	if err != nil {
+		return nil, err
+	}
+	f.pending, f.target = tmp, key
+	return file, nil
 }
 
-func (f davFS) RemoveAll(_ context.Context, name string) error {
+func (f *davFS) RemoveAll(_ context.Context, name string) error {
 	if name = f.name(name); name == "." {
 		return os.ErrInvalid
 	}
 	return f.root.RemoveAll(name)
 }
 
-func (f davFS) Rename(_ context.Context, oldName, newName string) error {
+func (f *davFS) Rename(_ context.Context, oldName, newName string) error {
 	oldName, newName = f.name(oldName), f.name(newName)
 	if oldName == "." || newName == "." {
 		return os.ErrInvalid
@@ -154,6 +184,18 @@ func (f davFS) Rename(_ context.Context, oldName, newName string) error {
 	return f.root.Rename(oldName, newName)
 }
 
-func (f davFS) Stat(_ context.Context, name string) (os.FileInfo, error) {
+func (f *davFS) Stat(_ context.Context, name string) (os.FileInfo, error) {
 	return f.root.Stat(f.name(name))
+}
+
+// davTemp creates a hidden temp file next to the target; the vault scanner skips dotfiles.
+func davTemp(root *os.Root, dir string) (string, *os.File, error) {
+	for range 100 {
+		name := path.Join(dir, fmt.Sprintf(".dav-%d-%d.tmp", os.Getpid(), davSeq.Add(1)))
+		f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if !errors.Is(err, fs.ErrExist) {
+			return name, f, err
+		}
+	}
+	return "", nil, errors.New("cannot create a temp file")
 }
